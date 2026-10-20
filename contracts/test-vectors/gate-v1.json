@@ -1,0 +1,167 @@
+{
+  "format": "gate-message-v1",
+  "tag": "campus-tickets/gate/v1",
+  "note": "Keys are TEST ONLY and derived from public labels. Never fund them.",
+  "valid": [
+    {
+      "description": "assigned ticket at its first holder outpoint",
+      "privkey_test_only": "98c6056ed98ea2b000fe02b0819da86b7b66f10b453d1a7be7c6b6904951bc14",
+      "challenge": {
+        "v": 1,
+        "type": "gate-challenge",
+        "event_id": "spring-fest-2027",
+        "gate_id": "north-1",
+        "nonce": "3bc9a580cddc0e572258717a5641af170ab00598af8e045d4926029cd0ef2877",
+        "issued_at": 1810317600,
+        "expires_at": 1810317660
+      },
+      "response": {
+        "v": 1,
+        "type": "gate-response",
+        "event_id": "spring-fest-2027",
+        "gate_id": "north-1",
+        "ticket_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:0",
+        "outpoint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:0",
+        "nonce": "3bc9a580cddc0e572258717a5641af170ab00598af8e045d4926029cd0ef2877",
+        "issued_at": 1810317600,
+        "expires_at": 1810317660,
+        "pubkey": "026beb4eeb8f7970c994d162928894fc9d7a42deeab0e2879dbbd5393b559a3cf1",
+        "sig": "cceb171a43555de2d6f73bf749fac319526a7c09a495378ae2df6acd28afbb5f54dae0f0a50c267da24a2c02485f2fac38e82761ebb9b8124852810e3766c85c"
+      },
+      "message_hex": "76657273696f6e3d310a6576656e745f69643d737072696e672d666573742d323032370a676174655f69643d6e6f7274682d310a7469636b65745f69643d616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161613a300a6f7574706f696e743d626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262623a300a6e6f6e63653d336263396135383063646463306535373232353837313761353634316166313730616230303539386166386530343564343932363032396364306566323837370a6973737565645f61743d313831303331373630300a657870697265735f61743d31383130333137363630",
+      "digest_hex": "bb0821eb5f10e108c93fabe4669f5100d609c77bdbe7453244d61bb9ada6865c"
+    },
+    {
+      "description": "transferred ticket, outpoint differs from ticket_id",
+      "privkey_test_only": "98c6056ed98ea2b000fe02b0819da86b7b66f10b453d1a7be7c6b6904951bc14",
+      "challenge": {
+        "v": 1,
+        "type": "gate-challenge",
+        "event_id": "spring-fest-2027",
+        "gate_id": "south_2",
+        "nonce": "f24d73438044f192dab8dc78fe5e75e66654cdf3f98c6cdae36a70ab8b70f40c",
+        "issued_at": 1810317600,
+        "expires_at": 1810317660
+      },
+      "response": {
+        "v": 1,
+        "type": "gate-response",
+        "event_id": "spring-fest-2027",
+        "gate_id": "south_2",
+        "ticket_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:17",
+        "outpoint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc:1",
+        "nonce": "f24d73438044f192dab8dc78fe5e75e66654cdf3f98c6cdae36a70ab8b70f40c",
+        "issued_at": 1810317600,
+        "expires_at": 1810317660,
+        "pubkey": "026beb4eeb8f7970c994d162928894fc9d7a42deeab0e2879dbbd5393b559a3cf1",
+        "sig": "fd3e986f2f4135b79105957554aec73fa22079b1b919798e2df4c866e7399de21f15fcf58ed1ab40bf807ff7a894aee1605752eb8c558d6387b47645c3ada4d3"
+      },
+      "message_hex": "76657273696f6e3d310a6576656e745f69643d737072696e672d666573742d323032370a676174655f69643d736f7574685f320a7469636b65745f69643d616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161613a31370a6f7574706f696e743d636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363633a310a6e6f6e63653d663234643733343338303434663139326461623864633738666535653735653636363534636466336639386336636461653336613730616238623730663430630a6973737565645f61743d313831303331373630300a657870697265735f61743d31383130333137363630",
+      "digest_hex": "f163e5062948add38d6dfd2cc0447b79419d0ef6e263a81cad10d66b6c46c849"
+    }
+  ],
+  "invalid": [
+    {
+      "description": "nonce changed after signing",
+      "response": {
+        "v": 1,
+        "type": "gate-response",
+        "event_id": "spring-fest-2027",
+        "gate_id": "north-1",
+        "ticket_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:0",
+        "outpoint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:0",
+        "nonce": "0000000000000000000000000000000000000000000000000000000000000000",
+        "issued_at": 1810317600,
+        "expires_at": 1810317660,
+        "pubkey": "026beb4eeb8f7970c994d162928894fc9d7a42deeab0e2879dbbd5393b559a3cf1",
+        "sig": "cceb171a43555de2d6f73bf749fac319526a7c09a495378ae2df6acd28afbb5f54dae0f0a50c267da24a2c02485f2fac38e82761ebb9b8124852810e3766c85c"
+      },
+      "expected_reason": "bad_signature"
+    },
+    {
+      "description": "signed by a different key than the presented pubkey",
+      "response": {
+        "v": 1,
+        "type": "gate-response",
+        "event_id": "spring-fest-2027",
+        "gate_id": "north-1",
+        "ticket_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:0",
+        "outpoint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:0",
+        "nonce": "3bc9a580cddc0e572258717a5641af170ab00598af8e045d4926029cd0ef2877",
+        "issued_at": 1810317600,
+        "expires_at": 1810317660,
+        "pubkey": "026beb4eeb8f7970c994d162928894fc9d7a42deeab0e2879dbbd5393b559a3cf1",
+        "sig": "cc54f8629e10c7ef6037be987e5065cea081c773b918ae196c936c11a11b4d036be27184f8d70ae2a96d4b0c53b80dcdc619ae0b95228e59ce15bcd6b6f9c44b"
+      },
+      "expected_reason": "bad_signature"
+    },
+    {
+      "description": "high-S form of an otherwise valid signature",
+      "response": {
+        "v": 1,
+        "type": "gate-response",
+        "event_id": "spring-fest-2027",
+        "gate_id": "north-1",
+        "ticket_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:0",
+        "outpoint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:0",
+        "nonce": "3bc9a580cddc0e572258717a5641af170ab00598af8e045d4926029cd0ef2877",
+        "issued_at": 1810317600,
+        "expires_at": 1810317660,
+        "pubkey": "026beb4eeb8f7970c994d162928894fc9d7a42deeab0e2879dbbd5393b559a3cf1",
+        "sig": "cceb171a43555de2d6f73bf749fac319526a7c09a495378ae2df6acd28afbb5fab251f0f5af3d9825db5d3fdb7a0d05281c6b584c38ee829777fdd7e98cf78e5"
+      },
+      "expected_reason": "bad_signature"
+    },
+    {
+      "description": "signature over plain SHA256 of the message (no domain tag)",
+      "response": {
+        "v": 1,
+        "type": "gate-response",
+        "event_id": "spring-fest-2027",
+        "gate_id": "north-1",
+        "ticket_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:0",
+        "outpoint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:0",
+        "nonce": "3bc9a580cddc0e572258717a5641af170ab00598af8e045d4926029cd0ef2877",
+        "issued_at": 1810317600,
+        "expires_at": 1810317660,
+        "pubkey": "026beb4eeb8f7970c994d162928894fc9d7a42deeab0e2879dbbd5393b559a3cf1",
+        "sig": "52a67d6ffa738a9d09ee8c8fe3aebd5b05b5ace6c7cde512a1f85e1b3fd9c5d04ad1e891ce89e4adfcb3c6f86d4c95063999f4eb32475aa86e083ac196f35d49"
+      },
+      "expected_reason": "bad_signature"
+    },
+    {
+      "description": "unsupported format version",
+      "response": {
+        "v": 2,
+        "type": "gate-response",
+        "event_id": "spring-fest-2027",
+        "gate_id": "north-1",
+        "ticket_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:0",
+        "outpoint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:0",
+        "nonce": "3bc9a580cddc0e572258717a5641af170ab00598af8e045d4926029cd0ef2877",
+        "issued_at": 1810317600,
+        "expires_at": 1810317660,
+        "pubkey": "026beb4eeb8f7970c994d162928894fc9d7a42deeab0e2879dbbd5393b559a3cf1",
+        "sig": "cceb171a43555de2d6f73bf749fac319526a7c09a495378ae2df6acd28afbb5f54dae0f0a50c267da24a2c02485f2fac38e82761ebb9b8124852810e3766c85c"
+      },
+      "expected_reason": "unsupported_version"
+    },
+    {
+      "description": "newline injected into event_id",
+      "response": {
+        "v": 1,
+        "type": "gate-response",
+        "event_id": "spring-fest-2027\ngate_id=x",
+        "gate_id": "north-1",
+        "ticket_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:0",
+        "outpoint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:0",
+        "nonce": "3bc9a580cddc0e572258717a5641af170ab00598af8e045d4926029cd0ef2877",
+        "issued_at": 1810317600,
+        "expires_at": 1810317660,
+        "pubkey": "026beb4eeb8f7970c994d162928894fc9d7a42deeab0e2879dbbd5393b559a3cf1",
+        "sig": "cceb171a43555de2d6f73bf749fac319526a7c09a495378ae2df6acd28afbb5f54dae0f0a50c267da24a2c02485f2fac38e82761ebb9b8124852810e3766c85c"
+      },
+      "expected_reason": "malformed"
+    }
+  ]
+}

@@ -8,7 +8,11 @@ dependencies = []
 
 [dependency-groups]
 dev = [
+    "ecdsa==0.19.1",
+    "jsonschema==4.23.0",
+    "openapi-spec-validator==0.7.1",
     "pytest==8.3.5",
+    "pyyaml==6.0.2",
     "ruff==0.11.8",
 ]
 
