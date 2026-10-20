@@ -4,7 +4,9 @@ version = "0.1.0"
 description = "Concert tickets on Bitcoin signet for campus events (monorepo root)"
 readme = "README.md"
 requires-python = "==3.12.*"
-dependencies = []
+dependencies = [
+    "campus-tickets-model",
+]
 
 [dependency-groups]
 dev = [
@@ -21,6 +23,9 @@ package = false
 # Dependency policy: resolve nothing published on or after the cutoff.
 exclude-newer = "2026-06-05T00:00:00Z"
 required-version = "==0.7.3"
+
+[tool.uv.sources]
+campus-tickets-model = { workspace = true }
 
 [tool.uv.workspace]
 members = ["services/*", "packages/model"]

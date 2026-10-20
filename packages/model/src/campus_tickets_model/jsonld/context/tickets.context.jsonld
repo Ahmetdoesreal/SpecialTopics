@@ -1,0 +1,55 @@
+{
+  "@context": {
+    "@version": 1.1,
+    "@protected": true,
+    "schema": "https://schema.org/",
+    "ct": "https://campus-tickets.example/ns#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+
+    "id": "@id",
+    "type": "@type",
+
+    "MusicEvent": "schema:MusicEvent",
+    "Offer": "schema:Offer",
+    "Ticket": "schema:Ticket",
+    "Place": "schema:Place",
+    "Organization": "schema:Organization",
+    "EventScheduled": "schema:EventScheduled",
+    "EventCancelled": "schema:EventCancelled",
+    "InStock": "schema:InStock",
+    "SoldOut": "schema:SoldOut",
+
+    "name": "schema:name",
+    "description": "schema:description",
+    "url": { "@id": "schema:url", "@type": "@id" },
+    "startDate": { "@id": "schema:startDate", "@type": "xsd:dateTime" },
+    "endDate": { "@id": "schema:endDate", "@type": "xsd:dateTime" },
+    "eventStatus": { "@id": "schema:eventStatus", "@type": "@vocab" },
+    "location": { "@id": "schema:location", "@type": "@id" },
+    "address": "schema:address",
+    "organizer": { "@id": "schema:organizer", "@type": "@id" },
+    "maximumAttendeeCapacity": { "@id": "schema:maximumAttendeeCapacity", "@type": "xsd:integer" },
+    "offers": { "@id": "schema:offers", "@type": "@id" },
+
+    "price": { "@id": "schema:price", "@type": "xsd:decimal" },
+    "priceCurrency": "schema:priceCurrency",
+    "availability": { "@id": "schema:availability", "@type": "@vocab" },
+    "validFrom": { "@id": "schema:validFrom", "@type": "xsd:dateTime" },
+    "itemOffered": { "@id": "schema:itemOffered", "@type": "@id" },
+
+    "issuedBy": { "@id": "schema:issuedBy", "@type": "@id" },
+    "dateIssued": { "@id": "schema:dateIssued", "@type": "xsd:dateTime" },
+    "totalPrice": { "@id": "schema:totalPrice", "@type": "xsd:decimal" },
+    "ticketNumber": "schema:ticketNumber",
+
+    "forEvent": { "@id": "ct:forEvent", "@type": "@id" },
+    "resaleCap": { "@id": "ct:resaleCap", "@type": "xsd:decimal" },
+    "maxTransfers": { "@id": "ct:maxTransfers", "@type": "xsd:integer" },
+    "ticketStatus": { "@id": "ct:ticketStatus", "@type": "xsd:string" },
+    "mintOutpoint": { "@id": "ct:mintOutpoint", "@type": "xsd:string" },
+    "outpoint": { "@id": "ct:outpoint", "@type": "xsd:string" },
+    "holderPubkey": { "@id": "ct:holderPubkey", "@type": "xsd:string" },
+    "transferCount": { "@id": "ct:transferCount", "@type": "xsd:integer" },
+    "lockHeight": { "@id": "ct:lockHeight", "@type": "xsd:integer" }
+  }
+}
