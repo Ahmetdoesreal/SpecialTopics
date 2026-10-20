@@ -1,0 +1,34 @@
+[project]
+name = "campus-tickets"
+version = "0.1.0"
+description = "Concert tickets on Bitcoin signet for campus events (monorepo root)"
+readme = "README.md"
+requires-python = "==3.12.*"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest==8.3.5",
+    "ruff==0.11.8",
+]
+
+[tool.uv]
+package = false
+# Dependency policy: resolve nothing published on or after the cutoff.
+exclude-newer = "2026-06-05T00:00:00Z"
+required-version = "==0.7.3"
+
+[tool.uv.workspace]
+members = ["services/*", "packages/model"]
+
+[tool.pytest.ini_options]
+testpaths = ["contracts/tests", "tests"]
+addopts = "-ra --strict-markers"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = ["node_modules"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

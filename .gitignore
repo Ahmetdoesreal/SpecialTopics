@@ -1,1 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Node
+node_modules/
+coverage/
+.vite/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Bitcoin node data
+docker/**/data/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
 *.DS_Store
