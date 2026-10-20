@@ -7,7 +7,10 @@ context is always resolved locally and parsing never touches the network.
 
 Oxigraph keeps typed literals in canonical form: values survive a round trip
 but their lexical form may change (``"250.00"^^xsd:decimal`` reads back as
-``"250"``). Compare records by value, not by lexical form.
+``"250"``). Compare records by value, not by lexical form. Oxigraph also
+returns ``xsd:string`` literals as simple literals (identical in RDF 1.1);
+the datatype is restored on read for terms the shared context declares as
+``xsd:string``, so records compact back to the same terms.
 """
 
 from __future__ import annotations
@@ -17,9 +20,16 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from campus_tickets_model import graph_to_jsonld, jsonld_to_graph, parse, serialize
+from campus_tickets_model import (
+    graph_to_jsonld,
+    jsonld_to_graph,
+    load_context,
+    parse,
+    serialize,
+)
 from pyoxigraph import NamedNode, RdfFormat, Store
-from rdflib import Graph, URIRef
+from rdflib import Graph, Literal, URIRef
+from rdflib.namespace import XSD
 
 # Absolute http(s) IRI without characters that could break out of <...> in SPARQL.
 _IRI = re.compile(r"https?://[^\s<>\"{}|\\^`]+", re.ASCII)
@@ -29,6 +39,26 @@ def _check_iri(iri: Any) -> str:
     if not isinstance(iri, str) or not _IRI.fullmatch(iri):
         raise ValueError(f"record id must be an absolute http(s) IRI, got {iri!r}")
     return iri
+
+
+def _string_typed_predicates() -> set[URIRef]:
+    context = load_context()["@context"]
+    prefixes = {k: v for k, v in context.items() if isinstance(v, str) and v.endswith(("/", "#"))}
+    predicates = set()
+    for definition in context.values():
+        if isinstance(definition, dict) and definition.get("@type") == "xsd:string":
+            prefix, _, local = definition["@id"].partition(":")
+            predicates.add(URIRef(prefixes[prefix] + local))
+    return predicates
+
+
+def _restore_string_datatypes(graph: Graph) -> Graph:
+    predicates = _string_typed_predicates()
+    for s, p, o in list(graph):
+        if p in predicates and isinstance(o, Literal) and o.datatype is None and not o.language:
+            graph.remove((s, p, o))
+            graph.add((s, p, Literal(str(o), datatype=XSD.string)))
+    return graph
 
 
 class TicketStore:
@@ -88,7 +118,7 @@ class TicketStore:
         if not self._store.contains_named_graph(node):
             return None
         data = self._store.dump(format=RdfFormat.N_TRIPLES, from_graph=node)
-        return parse(data.decode("utf-8"), "nt")
+        return _restore_string_datatypes(parse(data.decode("utf-8"), "nt"))
 
     def get(self, iri: str) -> dict[str, Any] | None:
         """The record as compacted JSON-LD (shared context URL), or None."""
