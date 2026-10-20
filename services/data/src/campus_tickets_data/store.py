@@ -1,14 +1,34 @@
 """Oxigraph store for ticket records (DATA-01).
 
 Each JSON-LD record lives in its own named graph, named after the record's
-root ``id``. Writing a record replaces that graph atomically.
+root ``id``. Writing a record replaces that graph atomically. Conversion
+between JSON-LD and RDF goes through the MODEL-02 helpers, so the shared
+context is always resolved locally and parsing never touches the network.
+
+Oxigraph keeps typed literals in canonical form: values survive a round trip
+but their lexical form may change (``"250.00"^^xsd:decimal`` reads back as
+``"250"``). Compare records by value, not by lexical form.
 """
 
 from __future__ import annotations
 
+import re
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
-from pyoxigraph import Store
+from campus_tickets_model import graph_to_jsonld, jsonld_to_graph, parse, serialize
+from pyoxigraph import NamedNode, RdfFormat, Store
+from rdflib import Graph, URIRef
+
+# Absolute http(s) IRI without characters that could break out of <...> in SPARQL.
+_IRI = re.compile(r"https?://[^\s<>\"{}|\\^`]+", re.ASCII)
+
+
+def _check_iri(iri: Any) -> str:
+    if not isinstance(iri, str) or not _IRI.fullmatch(iri):
+        raise ValueError(f"record id must be an absolute http(s) IRI, got {iri!r}")
+    return iri
 
 
 class TicketStore:
@@ -27,3 +47,63 @@ class TicketStore:
         """Persist pending writes (no-op for in-memory stores)."""
         if self.path is not None:
             self._store.flush()
+
+    # --- Writing -------------------------------------------------------------
+
+    def put(self, document: dict[str, Any]) -> str:
+        """Store a JSON-LD record under its root ``id``, replacing any previous version."""
+        iri = _check_iri(document.get("id") if isinstance(document, dict) else None)
+        graph = jsonld_to_graph(document)
+        if (URIRef(iri), None, None) not in graph:
+            raise ValueError(f"record {iri} produced no triples about itself")
+        triples = serialize(graph, "nt")
+        # One update request: the old graph is dropped and the new one inserted atomically.
+        self._store.update(
+            f"DROP SILENT GRAPH <{iri}> ;\nINSERT DATA {{ GRAPH <{iri}> {{\n{triples}}} }}"
+        )
+        return iri
+
+    def delete(self, iri: str) -> bool:
+        """Remove a record; returns False if it was not stored."""
+        node = NamedNode(_check_iri(iri))
+        if not self._store.contains_named_graph(node):
+            return False
+        self._store.remove_graph(node)
+        return True
+
+    # --- Reading -------------------------------------------------------------
+
+    def __contains__(self, iri: object) -> bool:
+        try:
+            return self._store.contains_named_graph(NamedNode(_check_iri(iri)))
+        except ValueError:
+            return False
+
+    def __len__(self) -> int:
+        return sum(1 for _ in self._store.named_graphs())
+
+    def get_graph(self, iri: str) -> Graph | None:
+        """The record as an rdflib graph, or None if it is not stored."""
+        node = NamedNode(_check_iri(iri))
+        if not self._store.contains_named_graph(node):
+            return None
+        data = self._store.dump(format=RdfFormat.N_TRIPLES, from_graph=node)
+        return parse(data.decode("utf-8"), "nt")
+
+    def get(self, iri: str) -> dict[str, Any] | None:
+        """The record as compacted JSON-LD (shared context URL), or None."""
+        graph = self.get_graph(iri)
+        return graph_to_jsonld(graph) if graph is not None else None
+
+    def records(self, rdf_type: str | None = None) -> list[str]:
+        """Sorted record IRIs, optionally only those whose root has ``rdf_type``."""
+        if rdf_type is None:
+            return sorted(graph.value for graph in self._store.named_graphs())
+        type_iri = _check_iri(rdf_type)
+        solutions = self._store.query(
+            f"SELECT DISTINCT ?g WHERE {{ GRAPH ?g {{ ?g a <{type_iri}> }} }}"
+        )
+        return sorted(solution["g"].value for solution in solutions)
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self.records())
