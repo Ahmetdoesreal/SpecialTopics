@@ -17,6 +17,8 @@
   },
   "devDependencies": {
     "@eslint/js": "9.26.0",
+    "@noble/curves": "1.9.0",
+    "@noble/hashes": "1.8.0",
     "eslint": "9.26.0",
     "globals": "16.0.0",
     "vitest": "3.1.2"
