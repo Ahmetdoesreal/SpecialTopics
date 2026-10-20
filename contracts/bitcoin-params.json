@@ -1,0 +1,22 @@
+{
+  "$schema": "./schemas/bitcoin-params.schema.json",
+  "version": 1,
+  "networks": ["regtest", "signet"],
+  "ticket_output_value_sat": 1000,
+  "dust_limit_sat": {
+    "p2wpkh": 294,
+    "p2wsh": 330
+  },
+  "mint_output_type": "p2wpkh",
+  "holder_output_type": "p2wsh",
+  "holder_script": "2-of-2 (holder + club), CLTV holder-only branch after lock height",
+  "cltv": {
+    "anchor": "event_end_block",
+    "default_delta_blocks": 288,
+    "configurable": true
+  },
+  "resale": {
+    "max_transfers": 3,
+    "cap_must_not_exceed_original_price": true
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://campus-tickets.example/contracts/gate-ticket-list.schema.json",
+  "title": "GateTicketList",
+  "description": "Valid ticket/UTXO list downloaded by the gate before an event (GATE-07) for offline verification (GATE-08).",
+  "type": "object",
+  "required": ["event_id", "generated_at", "tickets"],
+  "properties": {
+    "event_id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "block_height": { "type": "integer", "minimum": 0 },
+    "tickets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ticket_id", "outpoint", "holder_pubkey", "witness_script_hex"],
+        "properties": {
+          "ticket_id": { "type": "string", "pattern": "^[0-9a-f]{64}:[0-9]{1,10}$" },
+          "outpoint": { "type": "string", "pattern": "^[0-9a-f]{64}:[0-9]{1,10}$" },
+          "holder_pubkey": { "type": "string", "pattern": "^0[23][0-9a-f]{64}$" },
+          "witness_script_hex": { "type": "string", "pattern": "^([0-9a-f]{2})+$" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

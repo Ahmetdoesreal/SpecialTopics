@@ -1,0 +1,368 @@
+openapi: 3.1.0
+info:
+  title: Campus Concert Tickets API
+  version: 0.1.0
+  description: |
+    Single source of truth for the HTTP API exposed by `services/api`.
+    Errors use `application/problem+json` (see `schemas/error.schema.json`).
+    Gate message format v1 is defined in `gate-message-v1.md`.
+    Prices are integers in minor currency units (e.g. kuruş). Payment
+    collection is outside the system; organizers confirm payment manually.
+servers:
+  - url: http://localhost:8000
+    description: Local development
+tags:
+  - name: events
+  - name: tickets
+  - name: gate
+
+paths:
+  /events:
+    get:
+      tags: [events]
+      operationId: listEvents
+      summary: List events
+      responses:
+        "200":
+          description: Events
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Event" }
+    post:
+      tags: [events]
+      operationId: createEvent
+      summary: Create an event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventInput" }
+            example:
+              name: Spring Fest 2027
+              venue: Main Campus Amphitheatre
+              starts_at: "2027-05-14T18:00:00Z"
+              ends_at: "2027-05-14T23:00:00Z"
+              capacity: 300
+              price: 25000
+              currency: TRY
+              resale_cap: 25000
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /events/{event_id}:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    get:
+      tags: [events]
+      operationId: getEvent
+      summary: Get an event
+      responses:
+        "200":
+          description: Event
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [events]
+      operationId: replaceEvent
+      summary: Replace an event (only while status is draft)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [events]
+      operationId: deleteEvent
+      summary: Delete an event (only while status is draft)
+      responses:
+        "204":
+          description: Deleted
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /events/{event_id}/mint:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    post:
+      tags: [events]
+      operationId: mintEventTickets
+      summary: Mint one ticket output per seat, locked to the club key (P2WPKH)
+      responses:
+        "202":
+          description: Mint job accepted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MintJob" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /events/{event_id}/gate-tickets:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    get:
+      tags: [gate]
+      operationId: getGateTicketList
+      summary: Valid ticket list for offline gate verification
+      responses:
+        "200":
+          description: Ticket list
+          content:
+            application/json:
+              schema: { $ref: "./schemas/gate-ticket-list.schema.json" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /tickets:
+    get:
+      tags: [tickets]
+      operationId: listTickets
+      summary: List tickets, optionally filtered by event or holder key
+      parameters:
+        - name: event_id
+          in: query
+          schema: { $ref: "#/components/schemas/Slug" }
+        - name: holder_pubkey
+          in: query
+          schema: { $ref: "#/components/schemas/PubKey" }
+      responses:
+        "200":
+          description: Tickets
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Ticket" }
+
+  /tickets/{ticket_id}:
+    parameters:
+      - $ref: "#/components/parameters/TicketId"
+    get:
+      tags: [tickets]
+      operationId: getTicket
+      summary: Get a ticket
+      responses:
+        "200":
+          description: Ticket
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ticket" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /tickets/{ticket_id}/assign:
+    parameters:
+      - $ref: "#/components/parameters/TicketId"
+    post:
+      tags: [tickets]
+      operationId: assignTicket
+      summary: Move an unassigned ticket to the buyer's P2WSH(holder + club, CLTV) output
+      description: The club signs alone; the buyer only provides a public key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [holder_pubkey]
+              properties:
+                holder_pubkey: { $ref: "#/components/schemas/PubKey" }
+              additionalProperties: false
+      responses:
+        "200":
+          description: Assigned
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ticket" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /gate/challenge:
+    post:
+      tags: [gate]
+      operationId: createGateChallenge
+      summary: Issue a single-use gate challenge (format v1)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event_id, gate_id]
+              properties:
+                event_id: { $ref: "#/components/schemas/Slug" }
+                gate_id: { $ref: "#/components/schemas/Slug" }
+              additionalProperties: false
+      responses:
+        "201":
+          description: Challenge
+          content:
+            application/json:
+              schema: { $ref: "./schemas/gate-challenge.schema.json" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /gate/verify:
+    post:
+      tags: [gate]
+      operationId: verifyGateResponse
+      summary: Verify a signed wallet response (format v1)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./schemas/gate-response.schema.json" }
+      responses:
+        "200":
+          description: Verification result (accepted or rejected with a reason)
+          content:
+            application/json:
+              schema: { $ref: "./schemas/gate-response.schema.json#/$defs/GateVerifyResult" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+components:
+  parameters:
+    EventId:
+      name: event_id
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/Slug" }
+    TicketId:
+      name: ticket_id
+      in: path
+      required: true
+      description: Mint outpoint `txid:vout`; stable for the ticket's whole life.
+      schema: { $ref: "#/components/schemas/Outpoint" }
+
+  responses:
+    NotFound:
+      description: Not found
+      content:
+        application/problem+json:
+          schema: { $ref: "./schemas/error.schema.json" }
+    Conflict:
+      description: Conflict with current state
+      content:
+        application/problem+json:
+          schema: { $ref: "./schemas/error.schema.json" }
+    ValidationError:
+      description: Validation failed
+      content:
+        application/problem+json:
+          schema: { $ref: "./schemas/error.schema.json" }
+          example:
+            type: /problems/validation
+            title: Validation failed
+            status: 422
+            code: validation_failed
+            errors:
+              - field: /resale_cap
+                code: resale_cap_exceeds_price
+                message: resale_cap must not exceed price
+
+  schemas:
+    Slug:
+      type: string
+      pattern: "^[A-Za-z0-9_-]{1,64}$"
+    Outpoint:
+      type: string
+      pattern: "^[0-9a-f]{64}:[0-9]{1,10}$"
+    Txid:
+      type: string
+      pattern: "^[0-9a-f]{64}$"
+    PubKey:
+      type: string
+      description: Compressed secp256k1 public key (33 bytes hex)
+      pattern: "^0[23][0-9a-f]{64}$"
+
+    EventInput:
+      type: object
+      required: [name, starts_at, ends_at, capacity, price, currency, resale_cap]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        venue: { type: string, maxLength: 200 }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        capacity: { type: integer, minimum: 1, maximum: 300 }
+        price: { type: integer, minimum: 0, description: Minor currency units }
+        currency: { type: string, pattern: "^[A-Z]{3}$" }
+        resale_cap:
+          type: integer
+          minimum: 0
+          description: Maximum resale price in minor units; must not exceed price.
+      additionalProperties: false
+
+    Event:
+      allOf:
+        - $ref: "#/components/schemas/EventInput"
+        - type: object
+          required: [id, status, max_transfers]
+          properties:
+            id: { $ref: "#/components/schemas/Slug" }
+            status:
+              type: string
+              enum: [draft, minting, minted, finished]
+            max_transfers: { type: integer, const: 3 }
+            mint_txid:
+              oneOf:
+                - $ref: "#/components/schemas/Txid"
+                - type: "null"
+
+    MintJob:
+      type: object
+      required: [event_id, status, ticket_count]
+      properties:
+        event_id: { $ref: "#/components/schemas/Slug" }
+        status:
+          type: string
+          enum: [pending, broadcast, confirmed, failed]
+        ticket_count: { type: integer, minimum: 0 }
+        txid:
+          oneOf:
+            - $ref: "#/components/schemas/Txid"
+            - type: "null"
+      additionalProperties: false
+
+    Ticket:
+      type: object
+      required: [id, event_id, outpoint, status, transfer_count]
+      properties:
+        id: { $ref: "#/components/schemas/Outpoint" }
+        iri:
+          type: string
+          description: Stable IRI, /ticket/{txid}:{vout} of the mint outpoint
+        event_id: { $ref: "#/components/schemas/Slug" }
+        outpoint:
+          $ref: "#/components/schemas/Outpoint"
+        status:
+          type: string
+          enum: [unassigned, assigned, used, void]
+        holder_pubkey:
+          oneOf:
+            - $ref: "#/components/schemas/PubKey"
+            - type: "null"
+        transfer_count: { type: integer, minimum: 0, maximum: 3 }
+        lock_height:
+          type: integer
+          minimum: 0
+          description: CLTV height after which the holder alone controls the output
+        checked_in_at:
+          oneOf:
+            - { type: string, format: date-time }
+            - type: "null"
+      additionalProperties: false

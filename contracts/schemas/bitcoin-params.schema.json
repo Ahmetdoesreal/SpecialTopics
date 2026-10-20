@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://campus-tickets.example/contracts/bitcoin-params.schema.json",
+  "title": "BitcoinParams",
+  "type": "object",
+  "required": ["version", "networks", "ticket_output_value_sat", "dust_limit_sat", "mint_output_type", "holder_output_type", "cltv", "resale"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "networks": {
+      "type": "array",
+      "items": { "enum": ["regtest", "signet"] },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "ticket_output_value_sat": { "type": "integer", "minimum": 1 },
+    "dust_limit_sat": {
+      "type": "object",
+      "required": ["p2wpkh", "p2wsh"],
+      "properties": {
+        "p2wpkh": { "type": "integer", "minimum": 0 },
+        "p2wsh": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "mint_output_type": { "const": "p2wpkh" },
+    "holder_output_type": { "const": "p2wsh" },
+    "holder_script": { "type": "string" },
+    "cltv": {
+      "type": "object",
+      "required": ["anchor", "default_delta_blocks", "configurable"],
+      "properties": {
+        "anchor": { "const": "event_end_block" },
+        "default_delta_blocks": { "type": "integer", "minimum": 1 },
+        "configurable": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "resale": {
+      "type": "object",
+      "required": ["max_transfers", "cap_must_not_exceed_original_price"],
+      "properties": {
+        "max_transfers": { "type": "integer", "minimum": 0 },
+        "cap_must_not_exceed_original_price": { "const": true }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

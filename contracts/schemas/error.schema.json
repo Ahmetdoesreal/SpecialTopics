@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://campus-tickets.example/contracts/error.schema.json",
+  "title": "Problem",
+  "description": "RFC 9457 problem details (application/problem+json) with a stable machine code and optional field errors.",
+  "type": "object",
+  "required": ["type", "title", "status", "code"],
+  "properties": {
+    "type": { "type": "string", "format": "uri-reference", "description": "Problem type URI, e.g. /problems/validation" },
+    "title": { "type": "string" },
+    "status": { "type": "integer", "minimum": 400, "maximum": 599 },
+    "detail": { "type": "string" },
+    "instance": { "type": "string" },
+    "code": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{1,63}$",
+      "description": "Stable machine-readable error code, e.g. validation_failed, not_found, rule_violation"
+    },
+    "errors": {
+      "type": "array",
+      "description": "Field-level errors (e.g. SHACL violations mapped to request fields).",
+      "items": {
+        "type": "object",
+        "required": ["field", "code", "message"],
+        "properties": {
+          "field": { "type": "string", "description": "JSON pointer into the request body, e.g. /capacity" },
+          "code": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,63}$" },
+          "message": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
