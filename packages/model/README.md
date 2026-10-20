@@ -23,3 +23,17 @@ Bu URL yayınlanmaz; işleyiciler belgeyi paketten yükler
 | `holderPubkey` | `ct:holderPubkey` | 33 bayt sıkıştırılmış secp256k1 anahtarı (hex). Kişisel veri içermez. |
 
 Örnek kayıtlar: `src/campus_tickets_model/jsonld/examples/`.
+
+## RDF yardımcıları (MODEL-02)
+
+`campus_tickets_model.rdf` (RDFLib 7.6.0):
+
+| Fonksiyon | İş |
+| --- | --- |
+| `jsonld_to_graph(doc)` | JSON-LD kaydını grafa çevirir. Context URL'si paketten çözülür; başka bir uzak context `RemoteContextError` verir (ağa çıkılmaz). |
+| `graph_to_jsonld(graph)` | Ortak context'i kullanır. Boş düğüm içeren graflarda tüm üçlüleri korumak için genişletilmiş gösterim üretir. |
+| `serialize(graph, fmt)` | `json-ld`, `turtle` veya `nt` (satırları sıralı N-Triples) çıktısı. |
+| `parse(data, fmt)` | Aynı üç biçimi grafa okur. |
+
+`MEDIA_TYPES`, `Accept` eşlemesi için medya türü → biçim tablosudur (HTTP ucu `API-05`'te).
+Zaman damgaları grafta normalleşir (`Z` → `+00:00`); karşılaştırmalar graf düzeyinde yapılır.
