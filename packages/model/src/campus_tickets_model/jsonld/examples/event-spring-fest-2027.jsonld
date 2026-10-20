@@ -1,0 +1,32 @@
+{
+  "@context": "https://campus-tickets.example/contexts/tickets.jsonld",
+  "id": "https://campus-tickets.example/event/spring-fest-2027",
+  "type": "MusicEvent",
+  "name": "Spring Fest 2027",
+  "description": "Open-air campus concert with three student bands.",
+  "startDate": "2027-05-14T18:00:00Z",
+  "endDate": "2027-05-14T23:00:00Z",
+  "eventStatus": "EventScheduled",
+  "maximumAttendeeCapacity": 300,
+  "location": {
+    "id": "https://campus-tickets.example/place/main-amphitheatre",
+    "type": "Place",
+    "name": "Main Campus Amphitheatre",
+    "address": "Main Campus, Building A"
+  },
+  "organizer": {
+    "id": "https://campus-tickets.example/org/music-club",
+    "type": "Organization",
+    "name": "Campus Music Club"
+  },
+  "offers": {
+    "id": "https://campus-tickets.example/event/spring-fest-2027/offer",
+    "type": "Offer",
+    "price": "250.00",
+    "priceCurrency": "TRY",
+    "availability": "InStock",
+    "validFrom": "2027-04-01T09:00:00Z",
+    "resaleCap": "250.00",
+    "maxTransfers": 3
+  }
+}

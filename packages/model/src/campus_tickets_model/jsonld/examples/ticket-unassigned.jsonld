@@ -1,0 +1,15 @@
+{
+  "@context": "https://campus-tickets.example/contexts/tickets.jsonld",
+  "id": "https://campus-tickets.example/ticket/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:1",
+  "type": "Ticket",
+  "forEvent": "https://campus-tickets.example/event/spring-fest-2027",
+  "issuedBy": "https://campus-tickets.example/org/music-club",
+  "dateIssued": "2027-04-01T09:30:00Z",
+  "ticketNumber": "1",
+  "totalPrice": "250.00",
+  "priceCurrency": "TRY",
+  "ticketStatus": "unassigned",
+  "mintOutpoint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:1",
+  "outpoint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:1",
+  "transferCount": 0
+}
