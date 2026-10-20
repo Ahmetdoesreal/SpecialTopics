@@ -1,0 +1,39 @@
+# Local development stack. INFRA-00 provides the regtest node only;
+# DATA-12 extends this file to the full stack (API + Oxigraph + bitcoind).
+name: campus-tickets
+
+services:
+  bitcoind:
+    build:
+      context: ./bitcoind
+    image: campus-tickets/bitcoind:29.0
+    # Regtest-only RPC credentials; override via environment, never reuse elsewhere.
+    command:
+      - -regtest
+      - -printtoconsole
+      - -server
+      - -txindex=1
+      - -fallbackfee=0.0002
+      - -rpcbind=0.0.0.0
+      - -rpcallowip=0.0.0.0/0
+      - -rpcuser=${BITCOIN_RPC_USER:-regtest}
+      - -rpcpassword=${BITCOIN_RPC_PASSWORD:-regtest}
+    ports:
+      # Bound to localhost only.
+      - "127.0.0.1:18443:18443"
+    volumes:
+      - bitcoind-regtest:/home/bitcoin/.bitcoin
+    healthcheck:
+      test:
+        - CMD
+        - bitcoin-cli
+        - -regtest
+        - -rpcuser=${BITCOIN_RPC_USER:-regtest}
+        - -rpcpassword=${BITCOIN_RPC_PASSWORD:-regtest}
+        - getblockchaininfo
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  bitcoind-regtest:
