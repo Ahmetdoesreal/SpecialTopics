@@ -68,3 +68,10 @@
   border-top: 1px solid var(--ct-color-border);
   color: var(--ct-color-text-muted);
 }
+
+.ct-qr {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--ct-radius-sm);
+}
