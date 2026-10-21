@@ -8,6 +8,7 @@ exclude-newer = "2026-06-05T00:00:00Z"
 [manifest]
 members = [
     "campus-tickets",
+    "campus-tickets-chain",
     "campus-tickets-data",
     "campus-tickets-model",
 ]
@@ -26,6 +27,7 @@ name = "campus-tickets"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "campus-tickets-chain" },
     { name = "campus-tickets-data" },
     { name = "campus-tickets-model" },
 ]
@@ -42,6 +44,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "campus-tickets-chain", editable = "services/chain" },
     { name = "campus-tickets-data", editable = "services/data" },
     { name = "campus-tickets-model", editable = "packages/model" },
 ]
@@ -55,6 +58,11 @@ dev = [
     { name = "pyyaml", specifier = "==6.0.2" },
     { name = "ruff", specifier = "==0.11.8" },
 ]
+
+[[package]]
+name = "campus-tickets-chain"
+version = "0.1.0"
+source = { editable = "services/chain" }
 
 [[package]]
 name = "campus-tickets-data"
