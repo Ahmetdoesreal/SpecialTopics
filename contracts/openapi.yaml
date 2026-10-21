@@ -51,9 +51,26 @@ paths:
       responses:
         "201":
           description: Created
+          headers:
+            Location:
+              description: Path of the new event, /events/{event_id}
+              schema: { type: string }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Event" }
+              example:
+                id: spring-fest-2027
+                name: Spring Fest 2027
+                venue: Main Campus Amphitheatre
+                starts_at: "2027-05-14T18:00:00Z"
+                ends_at: "2027-05-14T23:00:00Z"
+                capacity: 300
+                price: 25000
+                currency: TRY
+                resale_cap: 25000
+                status: draft
+                max_transfers: 3
+                mint_txid: null
         "422": { $ref: "#/components/responses/ValidationError" }
 
   /events/{event_id}:
@@ -69,6 +86,19 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Event" }
+              example:
+                id: spring-fest-2027
+                name: Spring Fest 2027
+                venue: Main Campus Amphitheatre
+                starts_at: "2027-05-14T18:00:00Z"
+                ends_at: "2027-05-14T23:00:00Z"
+                capacity: 300
+                price: 25000
+                currency: TRY
+                resale_cap: 25000
+                status: draft
+                max_transfers: 3
+                mint_txid: null
         "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [events]
@@ -255,11 +285,23 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "./schemas/error.schema.json" }
+          example:
+            type: /problems/not-found
+            title: Not found
+            status: 404
+            code: not_found
+            detail: No event with id spring-fest-2027
     Conflict:
       description: Conflict with current state
       content:
         application/problem+json:
           schema: { $ref: "./schemas/error.schema.json" }
+          example:
+            type: /problems/conflict
+            title: Conflict
+            status: 409
+            code: event_not_editable
+            detail: event spring-fest-2027 is minted; only draft events can change
     ValidationError:
       description: Validation failed
       content:
@@ -290,7 +332,8 @@ components:
       description: Compressed secp256k1 public key (33 bytes hex)
       pattern: "^0[23][0-9a-f]{64}$"
 
-    EventInput:
+    EventFields:
+      description: Fields an organizer sets. Shared by EventInput and Event.
       type: object
       required: [name, starts_at, ends_at, capacity, price, currency, resale_cap]
       properties:
@@ -305,13 +348,18 @@ components:
           type: integer
           minimum: 0
           description: Maximum resale price in minor units; must not exceed price.
-      additionalProperties: false
+
+    EventInput:
+      # unevaluatedProperties (not additionalProperties) so the closed shape still
+      # composes: Event extends the same fields without being rejected.
+      $ref: "#/components/schemas/EventFields"
+      unevaluatedProperties: false
 
     Event:
       allOf:
-        - $ref: "#/components/schemas/EventInput"
+        - $ref: "#/components/schemas/EventFields"
         - type: object
-          required: [id, status, max_transfers]
+          required: [id, status, max_transfers, mint_txid]
           properties:
             id: { $ref: "#/components/schemas/Slug" }
             status:
@@ -322,6 +370,7 @@ components:
               oneOf:
                 - $ref: "#/components/schemas/Txid"
                 - type: "null"
+      unevaluatedProperties: false
 
     MintJob:
       type: object
