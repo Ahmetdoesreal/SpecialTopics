@@ -1,0 +1,140 @@
+// @vitest-environment jsdom
+// WALLET-01: first-run wallet creation screen.
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { IDBFactory } from "fake-indexeddb";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { App } from "../../apps/wallet/src/App.jsx";
+import { openWalletStore } from "../../apps/wallet/src/keys/storage.js";
+
+afterEach(cleanup);
+
+function options(indexedDB = new IDBFactory(), extra = {}) {
+  return {
+    openStore: () => openWalletStore({ indexedDB }),
+    storage: { persist: vi.fn().mockResolvedValue(true) },
+    now: () => new Date("2027-05-01T10:00:00Z"),
+    ...extra,
+  };
+}
+
+async function renderApp(walletOptions, clipboard) {
+  // Stable options object: useWallet reopens the store when openStore changes.
+  const result = render(<App walletOptions={walletOptions} clipboard={clipboard} />);
+  await screen.findByRole("heading", { name: /Cüzdan oluştur|Bilet anahtarınız/ });
+  return result;
+}
+
+describe("WalletSetup", () => {
+  it("shows the unencrypted/signet warning before creating a wallet", async () => {
+    render(<App walletOptions={options()} />);
+    expect(screen.getByRole("status").textContent).toMatch(/yükleniyor/);
+    await screen.findByRole("heading", { name: "Cüzdan oluştur" });
+    expect(screen.getByRole("alert").textContent).toMatch(/şifrelenmeden saklanır/);
+    expect(screen.getByRole("alert").textContent).toMatch(/signet/);
+  });
+
+  it("creates a wallet, shows its key as QR and text, and keeps it after reload", async () => {
+    const indexedDB = new IDBFactory();
+    const walletOptions = options(indexedDB);
+    await renderApp(walletOptions);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Cüzdan oluştur" }));
+    });
+    await screen.findByRole("heading", { name: "Bilet anahtarınız" });
+    const key = document.querySelector(".wallet__key").textContent;
+    expect(key).toMatch(/^0[23][0-9a-f]{64}$/);
+    expect(screen.getByRole("img", { name: "Bilet anahtarı QR kodu" })).toBeTruthy();
+    expect(walletOptions.storage.persist).toHaveBeenCalledOnce();
+
+    // The recovery phrase must never reach the DOM (backup screen is WALLET-02).
+    const store = await openWalletStore({ indexedDB });
+    const { mnemonic } = await store.load();
+    store.close();
+    for (const word of new Set(mnemonic.split(" "))) {
+      expect(document.body.textContent).not.toMatch(new RegExp(`\\b${word}\\b`));
+    }
+
+    cleanup();
+    await renderApp(options(indexedDB));
+    expect(screen.queryByRole("button", { name: "Cüzdan oluştur" })).toBeNull();
+    expect(document.querySelector(".wallet__key").textContent).toBe(key);
+  });
+
+  it("copies the key and announces it", async () => {
+    const clipboard = { writeText: vi.fn().mockResolvedValue(undefined) };
+    const indexedDB = new IDBFactory();
+    await renderApp(options(indexedDB));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Cüzdan oluştur" }));
+    });
+    cleanup();
+    await renderApp(options(indexedDB), clipboard);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Anahtarı kopyala" }));
+    });
+    const key = document.querySelector(".wallet__key").textContent;
+    expect(clipboard.writeText).toHaveBeenCalledWith(key);
+    expect(screen.getByText("Anahtar kopyalandı.")).toBeTruthy();
+  });
+
+  it("announces a failed copy", async () => {
+    const clipboard = { writeText: vi.fn().mockRejectedValue(new Error("no")) };
+    const indexedDB = new IDBFactory();
+    const store = await openWalletStore({ indexedDB });
+    await store.create({
+      network: "signet",
+      path: "m/84'/1'/0'/0/0",
+      publicKey: "02".padEnd(66, "a"),
+      mnemonic: "x",
+      encrypted: false,
+      createdAt: "2027-05-01T10:00:00.000Z",
+    });
+    store.close();
+    await renderApp(options(indexedDB), clipboard);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Anahtarı kopyala" }));
+    });
+    expect(screen.getByText("Kopyalanamadı.")).toBeTruthy();
+  });
+
+  it("hides the copy button without a clipboard", async () => {
+    const indexedDB = new IDBFactory();
+    await renderApp(options(indexedDB));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Cüzdan oluştur" }));
+    });
+    await screen.findByRole("heading", { name: "Bilet anahtarınız" });
+    expect(screen.queryByRole("button", { name: "Anahtarı kopyala" })).toBeNull();
+  });
+
+  it("explains when storage is unavailable", async () => {
+    const walletOptions = options(undefined, {
+      openStore: () => openWalletStore({ indexedDB: null }),
+    });
+    render(<App walletOptions={walletOptions} />);
+    await screen.findByText("Cüzdan kullanılamıyor.");
+    expect(screen.getByRole("button", { name: "Cüzdan oluştur" }).disabled).toBe(true);
+  });
+
+  it("shows an error when saving fails", async () => {
+    const failing = {
+      load: async () => null,
+      create: async () => {
+        throw new Error("quota");
+      },
+      close: vi.fn(),
+    };
+    await renderApp(options(undefined, { openStore: async () => failing }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Cüzdan oluştur" }));
+    });
+    expect(screen.getByText("Cüzdan kullanılamıyor.")).toBeTruthy();
+  });
+
+  it("closes the store on unmount", async () => {
+    const store = { load: async () => null, close: vi.fn() };
+    const { unmount } = await renderApp(options(undefined, { openStore: async () => store }));
+    unmount();
+    expect(store.close).toHaveBeenCalledOnce();
+  });
+});
