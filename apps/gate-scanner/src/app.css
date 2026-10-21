@@ -1,0 +1,17 @@
+.gate {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: var(--ct-space-md);
+  min-height: 100dvh;
+  box-sizing: border-box;
+}
+
+.gate__header h1 {
+  margin: 0 0 var(--ct-space-md);
+  font-size: 1.25rem;
+}
+
+.gate__main {
+  display: grid;
+  gap: var(--ct-space-md);
+}
