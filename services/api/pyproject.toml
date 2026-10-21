@@ -1,0 +1,17 @@
+[project]
+name = "campus-tickets-api"
+version = "0.1.0"
+description = "HTTP API for campus concert tickets (FastAPI); contract in contracts/openapi.yaml"
+readme = "README.md"
+requires-python = "==3.12.*"
+dependencies = [
+    "fastapi==0.136.3",
+    "uvicorn==0.49.0",
+]
+
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/campus_tickets_api"]

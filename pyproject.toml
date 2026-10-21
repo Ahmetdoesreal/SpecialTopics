@@ -5,6 +5,7 @@ description = "Concert tickets on Bitcoin signet for campus events (monorepo roo
 readme = "README.md"
 requires-python = "==3.12.*"
 dependencies = [
+    "campus-tickets-api",
     "campus-tickets-chain",
     "campus-tickets-data",
     "campus-tickets-model",
@@ -13,6 +14,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "ecdsa==0.19.1",
+    "httpx2==2.3.0",
     "jsonschema==4.23.0",
     "openapi-spec-validator==0.7.1",
     "pytest==8.3.5",
@@ -27,6 +29,7 @@ exclude-newer = "2026-06-05T00:00:00Z"
 required-version = "==0.7.3"
 
 [tool.uv.sources]
+campus-tickets-api = { workspace = true }
 campus-tickets-chain = { workspace = true }
 campus-tickets-data = { workspace = true }
 campus-tickets-model = { workspace = true }
