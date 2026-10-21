@@ -1,0 +1,135 @@
+"""/events CRUD (contracts/openapi.yaml, operationIds listEvents ... deleteEvent)."""
+
+from __future__ import annotations
+
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Body, Depends, Path, Request, Response
+
+from campus_tickets_api.events.models import Event
+from campus_tickets_api.events.repository import (
+    EventNotEditableError,
+    EventNotFoundError,
+    InMemoryEventRepository,
+)
+from campus_tickets_api.events.validation import validate_event_input
+from campus_tickets_api.problems import conflict, not_found, validation_failed
+
+router = APIRouter(prefix="/events", tags=["events"])
+
+EventId = Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+JsonBody = Annotated[Any, Body()]
+EXAMPLE_INPUT = {
+    "name": "Spring Fest 2027",
+    "venue": "Main Campus Amphitheatre",
+    "starts_at": "2027-05-14T18:00:00Z",
+    "ends_at": "2027-05-14T23:00:00Z",
+    "capacity": 300,
+    "price": 25000,
+    "currency": "TRY",
+    "resale_cap": 25000,
+}
+EVENT_INPUT_BODY = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            "application/json": {
+                "schema": {"$ref": "#/components/schemas/EventInput"},
+                "example": EXAMPLE_INPUT,
+            }
+        },
+    }
+}
+PROBLEM = {"content": {"application/problem+json": {}}}
+
+
+def get_repository(request: Request) -> InMemoryEventRepository:
+    return request.app.state.events
+
+
+Repository = Annotated[InMemoryEventRepository, Depends(get_repository)]
+
+
+def _checked(body: Any) -> dict[str, Any]:
+    errors = validate_event_input(body)
+    if errors:
+        raise validation_failed(errors)
+    return body
+
+
+def _missing(event_id: str):
+    return not_found(f"No event with id {event_id}")
+
+
+@router.get("", operation_id="listEvents", summary="List events", response_model=list[Event])
+def list_events(repo: Repository) -> list[dict[str, Any]]:
+    return repo.list()
+
+
+@router.post(
+    "",
+    operation_id="createEvent",
+    summary="Create an event",
+    status_code=201,
+    response_model=Event,
+    response_model_exclude_unset=True,
+    openapi_extra=EVENT_INPUT_BODY,
+    responses={422: PROBLEM},
+)
+def create_event(repo: Repository, request: Request, response: Response, body: JsonBody):
+    event = repo.create(_checked(body))
+    response.headers["Location"] = str(request.url_for("getEvent", event_id=event["id"]).path)
+    return event
+
+
+@router.get(
+    "/{event_id}",
+    name="getEvent",
+    operation_id="getEvent",
+    summary="Get an event",
+    response_model=Event,
+    response_model_exclude_unset=True,
+    responses={404: PROBLEM},
+)
+def get_event(repo: Repository, event_id: EventId):
+    try:
+        return repo.get(event_id)
+    except EventNotFoundError:
+        raise _missing(event_id) from None
+
+
+@router.put(
+    "/{event_id}",
+    operation_id="replaceEvent",
+    summary="Replace an event (only while status is draft)",
+    response_model=Event,
+    response_model_exclude_unset=True,
+    openapi_extra=EVENT_INPUT_BODY,
+    responses={404: PROBLEM, 409: PROBLEM, 422: PROBLEM},
+)
+def replace_event(repo: Repository, event_id: EventId, body: JsonBody):
+    try:
+        repo.get(event_id)  # 404 before 422: a missing event is the bigger problem
+        return repo.replace(event_id, _checked(body))
+    except EventNotFoundError:
+        raise _missing(event_id) from None
+    except EventNotEditableError as exc:
+        raise conflict("event_not_editable", str(exc)) from None
+
+
+@router.delete(
+    "/{event_id}",
+    operation_id="deleteEvent",
+    summary="Delete an event (only while status is draft)",
+    status_code=204,
+    response_class=Response,
+    responses={404: PROBLEM, 409: PROBLEM},
+)
+def delete_event(repo: Repository, event_id: EventId) -> Response:
+    try:
+        repo.delete(event_id)
+    except EventNotFoundError:
+        raise _missing(event_id) from None
+    except EventNotEditableError as exc:
+        raise conflict("event_not_editable", str(exc)) from None
+    return Response(status_code=204)
