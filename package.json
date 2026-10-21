@@ -19,8 +19,14 @@
     "@eslint/js": "9.26.0",
     "@noble/curves": "1.9.0",
     "@noble/hashes": "1.8.0",
+    "@testing-library/dom": "10.4.0",
+    "@testing-library/react": "16.3.0",
     "eslint": "9.26.0",
+    "eslint-plugin-react": "7.37.5",
     "globals": "16.0.0",
+    "jsdom": "26.1.0",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
     "vitest": "3.1.2"
   }
 }
