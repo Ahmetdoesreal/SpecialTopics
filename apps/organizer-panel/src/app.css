@@ -14,3 +14,17 @@
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 0 var(--ct-space-md);
 }
+
+.panel__main {
+  display: grid;
+  gap: var(--ct-space-lg);
+}
+
+.panel__created {
+  margin: 0;
+  padding-left: var(--ct-space-lg);
+}
+
+.panel form .ct-notice {
+  margin-bottom: var(--ct-space-md);
+}
