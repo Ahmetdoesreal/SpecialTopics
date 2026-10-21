@@ -15,3 +15,34 @@
   display: grid;
   gap: var(--ct-space-md);
 }
+
+.gate__camera {
+  display: grid;
+  gap: var(--ct-space-md);
+}
+
+.gate__hint {
+  margin: 0;
+  color: var(--ct-color-text-muted);
+}
+
+.gate__scans {
+  margin: 0;
+  padding-left: var(--ct-space-lg);
+  display: grid;
+  gap: var(--ct-space-sm);
+}
+
+.gate__scans code {
+  word-break: break-all;
+  color: var(--ct-color-text);
+}
+
+.gate__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
