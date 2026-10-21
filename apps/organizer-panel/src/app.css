@@ -1,0 +1,16 @@
+.panel {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--ct-space-lg) var(--ct-space-md);
+}
+
+.panel__header h1 {
+  margin: 0 0 var(--ct-space-lg);
+  font-size: 1.5rem;
+}
+
+.panel__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0 var(--ct-space-md);
+}
