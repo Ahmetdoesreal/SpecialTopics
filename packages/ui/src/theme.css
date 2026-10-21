@@ -1,0 +1,48 @@
+/* Dark theme for the campus ticket apps. Mirrors src/tokens.js (checked by tests). */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ct-color-bg: #0b0d12;
+  --ct-color-surface: #151922;
+  --ct-color-surface-raised: #1d2230;
+  --ct-color-border: #2a3142;
+  --ct-color-border-strong: #6b7590;
+  --ct-color-text: #f2f4f8;
+  --ct-color-text-muted: #a7b0c0;
+  --ct-color-primary: #7aa2ff;
+  --ct-color-on-primary: #0b0d12;
+  --ct-color-secondary: #2a3142;
+  --ct-color-on-secondary: #f2f4f8;
+  --ct-color-danger: #ff6b6b;
+  --ct-color-on-danger: #0b0d12;
+  --ct-color-success: #3ddc84;
+  --ct-color-on-success: #0b0d12;
+  --ct-color-warning: #ffc857;
+  --ct-color-on-warning: #0b0d12;
+  --ct-color-focus: #ffd166;
+  --ct-radius-sm: 6px;
+  --ct-radius-md: 10px;
+  --ct-radius-lg: 16px;
+  --ct-space-xs: 4px;
+  --ct-space-sm: 8px;
+  --ct-space-md: 16px;
+  --ct-space-lg: 24px;
+  --ct-space-xl: 32px;
+  --ct-font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ct-font-size-base: 16px;
+  --ct-font-size-large: 20px;
+}
+
+body {
+  margin: 0;
+  background: var(--ct-color-bg);
+  color: var(--ct-color-text);
+  font-family: var(--ct-font-family);
+  font-size: var(--ct-font-size-base);
+  line-height: 1.5;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ct-color-focus);
+  outline-offset: 2px;
+}
