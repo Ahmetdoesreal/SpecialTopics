@@ -1,0 +1,70 @@
+/* Component styles; requires theme.css for the --ct-* variables. */
+
+.ct-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ct-space-sm);
+  min-height: 44px; /* touch target */
+  padding: 0 var(--ct-space-md);
+  border: 1px solid transparent;
+  border-radius: var(--ct-radius-md);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ct-button--lg {
+  min-height: 56px;
+  padding: 0 var(--ct-space-lg);
+  font-size: var(--ct-font-size-large);
+}
+
+.ct-button--full {
+  width: 100%;
+}
+
+.ct-button--primary {
+  background: var(--ct-color-primary);
+  color: var(--ct-color-on-primary);
+}
+
+.ct-button--secondary {
+  background: var(--ct-color-secondary);
+  color: var(--ct-color-on-secondary);
+  border-color: var(--ct-color-border-strong);
+}
+
+.ct-button--danger {
+  background: var(--ct-color-danger);
+  color: var(--ct-color-on-danger);
+}
+
+.ct-button:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.ct-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ct-card {
+  background: var(--ct-color-surface);
+  color: var(--ct-color-text);
+  border: 1px solid var(--ct-color-border);
+  border-radius: var(--ct-radius-lg);
+  padding: var(--ct-space-lg);
+}
+
+.ct-card__title {
+  margin: 0 0 var(--ct-space-md);
+  font-size: var(--ct-font-size-large);
+}
+
+.ct-card__footer {
+  margin-top: var(--ct-space-lg);
+  padding-top: var(--ct-space-md);
+  border-top: 1px solid var(--ct-color-border);
+  color: var(--ct-color-text-muted);
+}
