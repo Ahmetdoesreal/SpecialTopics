@@ -10,7 +10,6 @@ import {
   assertValid,
   validateEvent,
   validateEventInput,
-  validateEventSchemaAsWritten,
   validateProblem,
 } from "./contract.js";
 
@@ -136,14 +135,5 @@ describe("slugify", () => {
     const slug = slugify("Çok ".repeat(40));
     expect(slug).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
     expect(`${slug}-999`).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
-  });
-});
-
-describe("contracts/openapi.yaml Event schema", () => {
-  it("KNOWN BUG: rejects every event because EventInput forbids extra properties", async () => {
-    // When contracts/ is fixed this assertion fails: switch contract.js back to the
-    // Event schema directly and delete this test.
-    const event = await createMockApi().createEvent(INPUT);
-    expect(validateEventSchemaAsWritten(event)).toBe(false);
   });
 });

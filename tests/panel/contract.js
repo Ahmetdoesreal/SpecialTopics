@@ -16,25 +16,7 @@ ajv.addSchema(openapi, "openapi");
 
 export const validateEventInput = ajv.getSchema("openapi#/components/schemas/EventInput");
 
-// KNOWN CONTRACT BUG: Event is allOf[EventInput, {id, status, ...}], but EventInput
-// has additionalProperties: false, so the combined schema rejects every event.
-// Until contracts/ is fixed (an API/INFRA task), check each half as intended.
-export const validateEventSchemaAsWritten = ajv.getSchema("openapi#/components/schemas/Event");
-const validateEventServerFields = ajv.getSchema("openapi#/components/schemas/Event/allOf/1");
-const SERVER_FIELDS = ["id", "status", "max_transfers", "mint_txid"];
-
-export function validateEvent(event) {
-  if (event === null || typeof event !== "object") return false;
-  const input = { ...event };
-  const server = {};
-  for (const key of SERVER_FIELDS) {
-    if (key in input) server[key] = input[key];
-    delete input[key];
-  }
-  const ok = validateEventInput(input) && validateEventServerFields(server);
-  validateEvent.errors = validateEventInput.errors ?? validateEventServerFields.errors;
-  return ok;
-}
+export const validateEvent = ajv.getSchema("openapi#/components/schemas/Event");
 export const validateProblem = ajv.compile(errorSchema);
 
 export function assertValid(validate, value) {
