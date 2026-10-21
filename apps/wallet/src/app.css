@@ -15,3 +15,30 @@
   display: grid;
   gap: var(--ct-space-md);
 }
+
+.wallet__hint {
+  margin: 0;
+  color: var(--ct-color-text-muted);
+}
+
+.wallet__qr {
+  display: flex;
+  justify-content: center;
+  margin: var(--ct-space-md) 0;
+}
+
+.wallet__key {
+  display: block;
+  margin-bottom: var(--ct-space-md);
+  word-break: break-all;
+  color: var(--ct-color-text);
+}
+
+.wallet__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
