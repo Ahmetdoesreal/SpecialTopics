@@ -17,7 +17,8 @@ from campus_tickets_api.problems import conflict, not_found, validation_failed
 
 router = APIRouter(prefix="/events", tags=["events"])
 
-EventId = Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+# No pattern: an id that is not a Slug cannot exist, so it is a 404 rather than a 422.
+EventId = Annotated[str, Path()]
 JsonBody = Annotated[Any, Body()]
 EXAMPLE_INPUT = {
     "name": "Spring Fest 2027",

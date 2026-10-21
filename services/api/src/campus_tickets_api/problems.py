@@ -98,6 +98,11 @@ def install(app: FastAPI) -> None:
                     {"field": "", "code": "invalid_json", "message": "Body is not valid JSON"}
                 )
                 continue
+            if error.get("type") == "missing" and tuple(error.get("loc", ())) == ("body",):
+                errors.append(
+                    {"field": "", "code": "invalid_body", "message": "Body must be a JSON object"}
+                )
+                continue
             field = _pointer(tuple(error.get("loc", ())))
             errors.append({"field": field, "code": "invalid", "message": error["msg"]})
         return problem_response(validation_failed(errors))
