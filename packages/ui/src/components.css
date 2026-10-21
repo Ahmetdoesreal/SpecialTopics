@@ -75,3 +75,26 @@
   height: auto;
   border-radius: var(--ct-radius-sm);
 }
+
+.ct-scanner {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--ct-radius-lg);
+  background: #000000;
+  aspect-ratio: 1;
+}
+
+.ct-scanner video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ct-scanner[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 15%;
+  border: 3px solid var(--ct-color-focus);
+  border-radius: var(--ct-radius-md);
+  pointer-events: none;
+}

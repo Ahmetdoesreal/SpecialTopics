@@ -1,4 +1,5 @@
 export { Button, BUTTON_SIZES, BUTTON_VARIANTS } from "./Button.jsx";
 export { Card } from "./Card.jsx";
 export { QR_ERROR_LEVELS, QrCode, qrMatrix, qrPath } from "./QrCode.jsx";
+export { captureFrame, decodeImageData, QrScanner } from "./QrScanner.jsx";
 export { colors, cssVar, font, radii, space } from "./tokens.js";
