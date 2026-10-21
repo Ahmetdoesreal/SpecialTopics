@@ -1,0 +1,23 @@
+{
+  "name": "@campus-tickets/wallet",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Ticket holder wallet: signet keys, tickets and gate check-in signatures",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@campus-tickets/ui": "0.1.0",
+    "@scure/bip32": "2.2.0",
+    "@scure/bip39": "2.2.0",
+    "react": "19.1.0",
+    "react-dom": "19.1.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "4.4.1",
+    "vite": "6.4.3"
+  }
+}
