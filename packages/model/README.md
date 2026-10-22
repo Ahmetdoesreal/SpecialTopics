@@ -37,3 +37,25 @@ Bu URL yayınlanmaz; işleyiciler belgeyi paketten yükler
 
 `MEDIA_TYPES`, `Accept` eşlemesi için medya türü → biçim tablosudur (HTTP ucu `API-05`'te).
 Zaman damgaları grafta normalleşir (`Z` → `+00:00`); karşılaştırmalar graf düzeyinde yapılır.
+
+## SHACL şekilleri (MODEL-03)
+
+`campus_tickets_model.shacl` (pySHACL 0.31.0). Şekiller pakette Turtle olarak durur:
+
+| Dosya | Şekil | Hedef | Kurallar |
+| --- | --- | --- | --- |
+| `shacl/event.ttl` | `ct:EventShape` | `schema:MusicEvent` | tek `name` (1-200), `startDate` < `endDate` (`xsd:dateTime`), `eventStatus` ∈ {Scheduled, Cancelled}, kapasite 1-300, tek `organizer` ve tek `Offer`, en çok bir `Place` |
+| `shacl/resale.ttl` | `ct:ResaleRuleShape` | `schema:Offer` | `price` ≥ 0, `priceCurrency` ISO 4217, **`resaleCap` ≤ `price`**, **`maxTransfers` ≤ 3** |
+
+```python
+from campus_tickets_model.shacl import validate
+
+result = validate(record)           # JSON-LD kaydı ya da rdflib Graph
+result.conforms                     # bool
+result.violations                   # (Violation(focus_node, path, component, message, value, ...), ...)
+result.for_path(CT.resaleCap)       # tek alanın ihlalleri (API-02 alan eşlemesi için)
+```
+
+Ondalıklar sayı olarak karşılaştırılır (`"999.99"` ≤ `"1000"`), tarihler zaman dilimine göre.
+Bilet başına sınırlar (`transferCount` ≤ `maxTransfers`, kullanılmış bilet transfer edilemez)
+`MODEL-04`'teki TicketShape/TransferShape'tedir. Okunur ihlal mesajları `MODEL-05`'tedir.
