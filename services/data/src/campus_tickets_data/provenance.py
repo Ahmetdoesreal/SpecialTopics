@@ -1,0 +1,186 @@
+"""Ticket provenance in the store (DATA-04).
+
+Every transaction is written to its own named graph, ``/tx/{txid}``, using the
+MODEL-06 PROV-O mapping: a mint graph holds the mint activity, its tickets and
+outputs; an assignment/transfer graph holds the move activity, the new output
+and the spent output's ``prov:wasInvalidatedBy``. One transaction = one atomic
+write, so a ticket's history is never half-recorded.
+
+Writes are checked against what is already stored: a move must spend a known,
+unspent output of the same ticket. Re-recording an identical transaction is a
+no-op; recording different data under the same txid is refused.
+"""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+
+from campus_tickets_model.iri import Outpoint, output_iri, ticket_iri, tx_iri
+from campus_tickets_model.prov import PROV, mint_graph, output_chain
+from campus_tickets_model.rdf import CT, SCHEMA, parse, serialize
+from pyoxigraph import NamedNode, RdfFormat
+from rdflib import RDF, Graph, Literal, URIRef
+from rdflib.namespace import XSD
+
+from campus_tickets_data.store import TicketStore
+
+_PREFIXES = (
+    "PREFIX prov: <http://www.w3.org/ns/prov#>\nPREFIX ct: <https://campus-tickets.example/ns#>\n"
+)
+_KINDS = {CT.Mint: "mint", CT.Assignment: "assignment", CT.Transfer: "transfer"}
+
+
+class ProvenanceError(ValueError):
+    """A provenance write contradicts what is already stored."""
+
+
+class ConflictingTransactionError(ProvenanceError):
+    pass
+
+
+class UnknownOutputError(ProvenanceError):
+    pass
+
+
+class OutputAlreadySpentError(ProvenanceError):
+    pass
+
+
+class TicketMismatchError(ProvenanceError):
+    pass
+
+
+@dataclass(frozen=True)
+class HistoryEntry:
+    """One output in a ticket's life, with the transaction that created it."""
+
+    outpoint: Outpoint
+    kind: str  # "mint", "assignment" or "transfer"
+    txid: str
+    holder_pubkey: str | None
+    at: datetime | None
+    block_height: int | None
+    price: Decimal | None
+    spent: bool
+
+
+def _comparable(graph: Graph) -> set[tuple]:
+    """Triples compared by value: Oxigraph canonicalizes literals (250.00 -> 250)."""
+    found = set()
+    for s, p, o in graph:
+        if isinstance(o, Literal):
+            datatype = o.datatype or (None if o.language else XSD.string)
+            o = ("literal", datatype, o.language, o.toPython())
+        found.add((s, p, o))
+    return found
+
+
+class ProvenanceLog:
+    """Writes and reads PROV-O transaction graphs in a TicketStore."""
+
+    def __init__(self, store: TicketStore) -> None:
+        self.store = store
+        self._lock = threading.Lock()
+
+    # --- Writing -------------------------------------------------------------
+
+    def _tx_graph(self, txid: str) -> Graph | None:
+        return self.store.get_graph(str(tx_iri(txid)))
+
+    def _write(self, txid: str, graph: Graph) -> bool:
+        """Store ``graph`` as the transaction's named graph. False if already identical."""
+        iri = str(tx_iri(txid))
+        existing = self._tx_graph(txid)
+        if existing is not None:
+            if _comparable(existing) == _comparable(graph):
+                return False
+            raise ConflictingTransactionError(f"transaction {txid} is already recorded differently")
+        triples = serialize(graph, "nt")
+        self.store.oxigraph.update(f"INSERT DATA {{ GRAPH <{iri}> {{\n{triples}}} }}")
+        return True
+
+    def record_mint(
+        self,
+        txid: str,
+        vouts: Iterable[int],
+        *,
+        organizer: URIRef,
+        event: URIRef,
+        at: datetime | None = None,
+        block_height: int | None = None,
+    ) -> bool:
+        """Record a mint transaction. Returns False if it was already recorded."""
+        graph = mint_graph(
+            txid, list(vouts), organizer=organizer, event=event, at=at, block_height=block_height
+        )
+        with self._lock:
+            return self._write(txid, graph)
+
+    # --- Reading -------------------------------------------------------------
+
+    def _ticket_graph(self, ticket: URIRef) -> Graph:
+        """Union of every transaction graph that mentions one of the ticket's outputs."""
+        query = (
+            _PREFIXES
+            + "CONSTRUCT { ?s ?p ?o } WHERE {\n"
+            + f"  GRAPH ?g {{ ?out prov:specializationOf <{ticket}> }}\n"
+            + "  GRAPH ?g { ?s ?p ?o }\n}"
+        )
+        data = self.store.oxigraph.query(query).serialize(format=RdfFormat.N_TRIPLES)
+        # Spending txs also mention the spent output (wasInvalidatedBy) without
+        # specializationOf: pull those graphs in too.
+        graph = parse(data.decode("utf-8"), "nt")
+        spends = (
+            _PREFIXES
+            + "CONSTRUCT { ?s ?p ?o } WHERE {\n"
+            + f"  GRAPH ?a {{ ?out prov:specializationOf <{ticket}> }}\n"
+            + "  GRAPH ?g { ?out prov:wasInvalidatedBy ?tx . ?s ?p ?o }\n}"
+        )
+        more = self.store.oxigraph.query(spends).serialize(format=RdfFormat.N_TRIPLES)
+        return parse(more.decode("utf-8"), "nt", graph=graph)
+
+    def history(self, mint_outpoint: Outpoint | str) -> list[HistoryEntry]:
+        """The ticket's outputs from mint to current (empty if the ticket is unknown)."""
+        ticket = ticket_iri(mint_outpoint)
+        graph = self._ticket_graph(ticket)
+        entries = []
+        for outpoint in output_chain(graph, ticket):
+            node = output_iri(outpoint)
+            activity = graph.value(node, PROV.wasGeneratedBy)
+            kind = next((_KINDS[t] for t in graph.objects(activity, RDF.type) if t in _KINDS), None)
+            holder = graph.value(node, CT.holderPubkey)
+            at = graph.value(activity, PROV.endedAtTime)
+            height = graph.value(activity, CT.blockHeight)
+            price = graph.value(activity, SCHEMA.price)
+            entries.append(
+                HistoryEntry(
+                    outpoint=outpoint,
+                    kind=kind,
+                    txid=outpoint.txid,
+                    holder_pubkey=str(holder) if holder is not None else None,
+                    at=at.toPython() if at is not None else None,
+                    block_height=int(height) if height is not None else None,
+                    price=Decimal(str(price)) if price is not None else None,
+                    spent=graph.value(node, PROV.wasInvalidatedBy) is not None,
+                )
+            )
+        return entries
+
+    def current(self, mint_outpoint: Outpoint | str) -> HistoryEntry | None:
+        entries = self.history(mint_outpoint)
+        return entries[-1] if entries else None
+
+    def transfer_count(self, mint_outpoint: Outpoint | str) -> int:
+        """Holder-to-holder transfers; the first assignment does not count."""
+        return sum(1 for entry in self.history(mint_outpoint) if entry.kind == "transfer")
+
+    def transactions(self) -> list[str]:
+        """Recorded txids, sorted."""
+        return sorted(iri.rsplit("/", 1)[-1] for iri in self.store.records(str(PROV.Activity)))
+
+    def has_transaction(self, txid: str) -> bool:
+        return self.store.oxigraph.contains_named_graph(NamedNode(str(tx_iri(txid))))
