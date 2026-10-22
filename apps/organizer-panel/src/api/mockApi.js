@@ -96,8 +96,25 @@ export function slugify(name) {
 const clone = (value) => structuredClone(value);
 const wait = (ms) => (ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve());
 
-export function createMockApi({ latencyMs = 0 } = {}) {
+function problem(status, code, title, detail) {
+  const type = status === 404 ? "/problems/not-found" : "/problems/conflict";
+  return new ApiError({ type, title, status, code, detail });
+}
+
+function randomTxid() {
+  const bytes = new Uint8Array(32);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Contract-shaped in-memory API. Minting is simulated: the event goes
+ * draft -> minting (pending) -> minting + mint_txid (broadcast) -> minted, one
+ * step every `mintStepMs`; with `mintFailure` it falls back to draft instead.
+ */
+export function createMockApi({ latencyMs = 0, mintStepMs = 1500, mintFailure = false } = {}) {
   const events = new Map();
+  const jobs = new Map();
 
   function uniqueId(name) {
     const base = slugify(name);
@@ -140,16 +157,41 @@ export function createMockApi({ latencyMs = 0 } = {}) {
     async getEvent(id) {
       await wait(latencyMs);
       const event = events.get(id);
-      if (!event) {
-        throw new ApiError({
-          type: "/problems/not-found",
-          title: "Not found",
-          status: 404,
-          code: "not_found",
-          detail: `No event with id ${id}`,
-        });
-      }
+      if (!event) throw problem(404, "not_found", "Not found", `No event with id ${id}`);
       return clone(event);
+    },
+
+    /** POST /events/{id}/mint: 202 with a MintJob; progress shows on the event. */
+    async mintEvent(id) {
+      await wait(latencyMs);
+      const event = events.get(id);
+      if (!event) throw problem(404, "not_found", "Not found", `No event with id ${id}`);
+      if (event.status !== "draft") {
+        throw problem(409, "event_not_draft", "Conflict", `event ${id} is ${event.status}; only draft events can be minted`);
+      }
+      const job = { event_id: id, status: "pending", ticket_count: event.capacity, txid: null };
+      jobs.set(id, job);
+      event.status = "minting";
+      setTimeout(() => {
+        if (mintFailure) {
+          job.status = "failed";
+          event.status = "draft";
+          return;
+        }
+        job.status = "broadcast";
+        job.txid = randomTxid();
+        event.mint_txid = job.txid;
+        setTimeout(() => {
+          job.status = "confirmed";
+          event.status = "minted";
+        }, mintStepMs);
+      }, mintStepMs);
+      return clone(job);
+    },
+
+    /** Mock-only inspection helper (not in the contract). */
+    mintJob(id) {
+      return jobs.has(id) ? clone(jobs.get(id)) : null;
     },
   };
 }
