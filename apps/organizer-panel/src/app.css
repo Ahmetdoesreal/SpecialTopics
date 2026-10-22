@@ -28,3 +28,76 @@
 .panel form .ct-notice {
   margin-bottom: var(--ct-space-md);
 }
+
+.panel__mint {
+  display: grid;
+  gap: var(--ct-space-md);
+}
+
+.panel__hint {
+  margin: 0;
+  color: var(--ct-color-text-muted);
+}
+
+.panel__summary {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--ct-space-xs) var(--ct-space-md);
+  margin: 0;
+}
+
+.panel__summary dt {
+  color: var(--ct-color-text-muted);
+}
+
+.panel__summary dd {
+  margin: 0;
+}
+
+.panel__confirm {
+  display: flex;
+  gap: var(--ct-space-sm);
+  align-items: flex-start;
+}
+
+.panel__confirm input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.1rem 0 0;
+  flex: none;
+}
+
+.panel__progress {
+  width: 100%;
+  height: 0.75rem;
+  accent-color: var(--ct-color-primary);
+}
+
+.panel__stages {
+  margin: 0;
+  padding-left: var(--ct-space-lg);
+  color: var(--ct-color-text-muted);
+}
+
+.panel__stages li[data-done="true"] {
+  color: var(--ct-color-text);
+}
+
+.panel__txid,
+.panel__created code {
+  word-break: break-all;
+}
+
+.panel__status {
+  font-size: 0.875rem;
+  color: var(--ct-color-text-muted);
+}
+
+.panel__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
