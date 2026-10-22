@@ -5,6 +5,7 @@
     "schema": "https://schema.org/",
     "ct": "https://campus-tickets.example/ns#",
     "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "prov": "http://www.w3.org/ns/prov#",
 
     "id": "@id",
     "type": "@type",
@@ -50,6 +51,26 @@
     "outpoint": { "@id": "ct:outpoint", "@type": "xsd:string" },
     "holderPubkey": { "@id": "ct:holderPubkey", "@type": "xsd:string" },
     "transferCount": { "@id": "ct:transferCount", "@type": "xsd:integer" },
-    "lockHeight": { "@id": "ct:lockHeight", "@type": "xsd:integer" }
+    "lockHeight": { "@id": "ct:lockHeight", "@type": "xsd:integer" },
+
+    "Entity": "prov:Entity",
+    "Activity": "prov:Activity",
+    "Agent": "prov:Agent",
+    "TicketOutput": "ct:TicketOutput",
+    "Mint": "ct:Mint",
+    "Assignment": "ct:Assignment",
+    "Transfer": "ct:Transfer",
+    "used": { "@id": "prov:used", "@type": "@id" },
+    "generated": { "@id": "prov:generated", "@type": "@id" },
+    "wasGeneratedBy": { "@id": "prov:wasGeneratedBy", "@type": "@id" },
+    "wasDerivedFrom": { "@id": "prov:wasDerivedFrom", "@type": "@id" },
+    "wasInvalidatedBy": { "@id": "prov:wasInvalidatedBy", "@type": "@id" },
+    "specializationOf": { "@id": "prov:specializationOf", "@type": "@id" },
+    "wasAssociatedWith": { "@id": "prov:wasAssociatedWith", "@type": "@id" },
+    "wasAttributedTo": { "@id": "prov:wasAttributedTo", "@type": "@id" },
+    "startedAtTime": { "@id": "prov:startedAtTime", "@type": "xsd:dateTime" },
+    "endedAtTime": { "@id": "prov:endedAtTime", "@type": "xsd:dateTime" },
+    "txid": "ct:txid",
+    "blockHeight": { "@id": "ct:blockHeight", "@type": "xsd:integer" }
   }
 }

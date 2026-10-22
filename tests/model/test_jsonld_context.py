@@ -10,6 +10,7 @@ PREFIXES = {
     "schema": "https://schema.org/",
     "ct": "https://campus-tickets.example/ns#",
     "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "prov": "http://www.w3.org/ns/prov#",
 }
 KEYWORD_ALIASES = {"id": "@id", "type": "@type"}
 
@@ -41,7 +42,7 @@ def test_every_term_uses_a_known_prefix():
         if term in skip:
             continue
         prefix = term_iri(definition).split(":", 1)[0]
-        assert prefix in {"schema", "ct"}, f"{term} maps outside schema:/ct:"
+        assert prefix in {"schema", "ct", "prov"}, f"{term} maps outside schema:/ct:/prov:"
 
 
 def test_project_specific_terms_live_in_ct_namespace():
@@ -60,7 +61,30 @@ def test_project_specific_terms_live_in_ct_namespace():
         "holderPubkey",
         "transferCount",
         "lockHeight",
+        "TicketOutput",
+        "Mint",
+        "Assignment",
+        "Transfer",
+        "txid",
+        "blockHeight",
     }
+
+
+def test_provenance_terms_map_to_prov_o():
+    # MODEL-06: tickets' on-chain history is recorded with W3C PROV-O.
+    for term in ("Entity", "Activity", "Agent"):
+        assert CONTEXT[term] == f"prov:{term}"
+    for term in (
+        "used",
+        "generated",
+        "wasGeneratedBy",
+        "wasDerivedFrom",
+        "wasInvalidatedBy",
+        "specializationOf",
+        "wasAssociatedWith",
+        "wasAttributedTo",
+    ):
+        assert CONTEXT[term] == {"@id": f"prov:{term}", "@type": "@id"}
 
 
 @pytest.mark.parametrize(
@@ -72,6 +96,8 @@ def test_project_specific_terms_live_in_ct_namespace():
         ("resaleCap", "xsd:decimal"),
         ("maximumAttendeeCapacity", "xsd:integer"),
         ("transferCount", "xsd:integer"),
+        ("startedAtTime", "xsd:dateTime"),
+        ("blockHeight", "xsd:integer"),
     ],
 )
 def test_literal_terms_are_typed(term, datatype):
