@@ -59,3 +59,22 @@ result.for_path(CT.resaleCap)       # tek alanın ihlalleri (API-02 alan eşleme
 Ondalıklar sayı olarak karşılaştırılır (`"999.99"` ≤ `"1000"`), tarihler zaman dilimine göre.
 Bilet başına sınırlar (`transferCount` ≤ `maxTransfers`, kullanılmış bilet transfer edilemez)
 `MODEL-04`'teki TicketShape/TransferShape'tedir. Okunur ihlal mesajları `MODEL-05`'tedir.
+
+## Stable IRI'ler ve PROV-O (MODEL-06)
+
+`campus_tickets_model.iri` her şey için tek, kanonik IRI üretir (küçük harf txid, baştaki sıfırı olmayan vout):
+
+| IRI | Ne | Not |
+| --- | --- | --- |
+| `/ticket/{txid}:{vout}` | bilet | **mint** outpoint'inden; bilet ne kadar el değiştirirse değiştirsin aynı kalır |
+| `/output/{txid}:{vout}` | biletin tuttuğu her UTXO | |
+| `/tx/{txid}` | mint, atama veya transfer işlemi | |
+| `/event/{id}`, `/event/{id}/offer` | etkinlik, teklif | |
+| `/key/{pubkey}` | sahip anahtarı (`prov:Agent`) | kişisel veri değil |
+
+`campus_tickets_model.prov` bir biletin zincirdeki hayatını W3C PROV-O ile kurar:
+`mint_graph` (bir `ct:Mint` faaliyeti, vout başına bir bilet + çıktı) ve `move_graph`
+(`assignment` ya da `transfer`: eski çıktıyı `prov:used`, yenisini `prov:generated`;
+yeni çıktı eskisinden `prov:wasDerivedFrom`, eskisi `prov:wasInvalidatedBy`).
+`output_chain`, `current_output` ve `transfer_count` (ilk atama sayılmaz) grafı okur;
+çatallanan geçmiş hata verir. Graf yazma `DATA-04`'tedir.
