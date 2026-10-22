@@ -20,3 +20,23 @@ store.records("https://schema.org/Ticket")
   ortak context yerelden çözülür, ağa çıkılmaz.
 - Oxigraph tipli literal'leri kanonik biçimde saklar: değer korunur, yazım
   değişebilir (`"250.00"^^xsd:decimal` → `"250"`). Karşılaştırmalar değer üzerinden yapılmalıdır.
+
+## Bilet geçmişi, PROV-O (DATA-04)
+
+`campus_tickets_data.provenance.ProvenanceLog(store)` mint, atama ve transfer
+işlemlerini `MODEL-06` PROV-O eşlemesiyle yazar. Her işlem kendi adlandırılmış
+grafına (`/tx/{txid}`) tek seferde yazılır; böylece geçmiş hiçbir zaman yarım kalmaz.
+
+| Metot | İş |
+| --- | --- |
+| `record_mint(txid, vouts, organizer=, event=, at=, block_height=)` | vout başına bir bilet ve çıktı |
+| `record_move("assignment" \| "transfer", txid, mint_outpoint=, spent=, vout=, holder_pubkey=, price=)` | eski çıktıyı harcar, yenisini yazar |
+| `history(mint_outpoint)` | mint'ten güncele `HistoryEntry` listesi |
+| `current(...)`, `transfer_count(...)` | güncel çıktı; ilk atama hariç transfer sayısı |
+
+Yazmadan önce kontrol edilir: harcanan çıktı kayıtlı olmalı (`UnknownOutputError`),
+aynı bilete ait olmalı (`TicketMismatchError`) ve daha önce harcanmamış olmalı
+(`OutputAlreadySpentError`). Atama yalnızca mint çıktısını, transfer yalnızca
+atanmış çıktıyı harcayabilir. Aynı işlemi tekrar yazmak etkisizdir; aynı txid
+altında farklı veri `ConflictingTransactionError` verir. İş kuralları (en çok 3
+transfer, fiyat sınırı) `API-07`'dedir; bu katman zincirde olanı kaydeder.
