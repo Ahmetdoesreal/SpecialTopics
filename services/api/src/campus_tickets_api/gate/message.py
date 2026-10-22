@@ -30,7 +30,7 @@ MESSAGE_FIELDS = (
 )
 RESPONSE_FIELDS = ("v", "type", *MESSAGE_FIELDS, "pubkey", "sig")
 
-_SLUG = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+SLUG_PATTERN = _SLUG = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _OUTPOINT = re.compile(r"^[0-9a-f]{64}:[0-9]{1,10}$")
 _NONCE = re.compile(r"^[0-9a-f]{64}$")
 _PUBKEY = re.compile(r"^0[23][0-9a-f]{64}$")

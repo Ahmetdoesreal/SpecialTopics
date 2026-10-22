@@ -1,0 +1,92 @@
+"""Single-use gate challenges, in memory (v1)."""
+
+from __future__ import annotations
+
+import secrets
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from campus_tickets_api.gate.message import MAX_CHALLENGE_LIFETIME_S, VERSION
+
+DEFAULT_LIFETIME_S = 60
+
+
+@dataclass
+class _Issued:
+    event_id: str
+    gate_id: str
+    issued_at: int
+    expires_at: int
+    used: bool = False
+
+
+class ChallengeStore:
+    """Issues nonces and consumes each at most once."""
+
+    def __init__(
+        self,
+        *,
+        lifetime_s: int = DEFAULT_LIFETIME_S,
+        token: Callable[[], str] = lambda: secrets.token_hex(32),
+    ) -> None:
+        if not 0 < lifetime_s <= MAX_CHALLENGE_LIFETIME_S:
+            raise ValueError(f"lifetime must be 1..{MAX_CHALLENGE_LIFETIME_S} seconds")
+        self.lifetime_s = lifetime_s
+        self._token = token
+        self._issued: dict[str, _Issued] = {}
+        self._lock = threading.Lock()
+
+    def issue(self, event_id: str, gate_id: str, now: int) -> dict:
+        with self._lock:
+            self._forget_expired(now)
+            nonce = self._token()
+            while nonce in self._issued:
+                nonce = self._token()
+            record = _Issued(event_id, gate_id, now, now + self.lifetime_s)
+            self._issued[nonce] = record
+        return {
+            "v": VERSION,
+            "type": "gate-challenge",
+            "event_id": event_id,
+            "gate_id": gate_id,
+            "nonce": nonce,
+            "issued_at": record.issued_at,
+            "expires_at": record.expires_at,
+        }
+
+    def consume(self, response: dict) -> str | None:
+        """Mark the response's nonce used; returns None or a rejection reason.
+
+        The nonce must have been issued by this store for the same event, gate
+        and times. A matched nonce is burned even if a later check fails, so a
+        nonce can never be tried twice.
+        """
+        with self._lock:
+            record = self._issued.get(response["nonce"])
+            if record is None or (
+                record.event_id,
+                record.gate_id,
+                record.issued_at,
+                record.expires_at,
+            ) != (
+                response["event_id"],
+                response["gate_id"],
+                response["issued_at"],
+                response["expires_at"],
+            ):
+                return "unknown_nonce"
+            if record.used:
+                return "nonce_reused"
+            record.used = True
+            return None
+
+    def _forget_expired(self, now: int) -> None:
+        # Used or not, an expired nonce fails the expiry check first; keep a
+        # grace period so a late replay still reads as expired, not unknown.
+        cutoff = now - MAX_CHALLENGE_LIFETIME_S
+        for nonce in [n for n, r in self._issued.items() if r.expires_at < cutoff]:
+            del self._issued[nonce]
+
+    def __len__(self) -> int:
+        return len(self._issued)
