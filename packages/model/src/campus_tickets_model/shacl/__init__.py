@@ -1,0 +1,132 @@
+"""SHACL shapes and validation (MODEL-03).
+
+Shapes live next to this module as Turtle files and ship with the package:
+
+- ``event.ttl``  EventShape: schema:MusicEvent records
+- ``resale.ttl`` ResaleRuleShape: an Offer's price, resaleCap <= price, maxTransfers <= 3
+
+``validate`` takes a graph or a JSON-LD record and returns plain ``Violation``
+records, sorted for stable output, so callers (API-02) can map them to fields.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from functools import cache
+from importlib.resources import files
+from typing import Any
+
+from pyshacl import validate as pyshacl_validate
+from rdflib import RDF, Graph, Literal, Node, URIRef
+from rdflib.namespace import SH
+
+from campus_tickets_model.rdf import CT, jsonld_to_graph
+
+SHAPE_FILES = ("event.ttl", "resale.ttl")
+EVENT_SHAPE = CT.EventShape
+RESALE_RULE_SHAPE = CT.ResaleRuleShape
+MAX_TRANSFERS = 3
+
+
+def shapes_text(name: str) -> str:
+    if name not in SHAPE_FILES:
+        raise ValueError(f"unknown shapes file {name!r}; expected one of {SHAPE_FILES}")
+    return (files(__name__) / name).read_text(encoding="utf-8")
+
+
+@cache
+def _shapes() -> Graph:
+    graph = Graph(bind_namespaces="none")
+    for name in SHAPE_FILES:
+        graph.parse(data=shapes_text(name), format="turtle")
+    return graph
+
+
+def load_shapes() -> Graph:
+    """All shapes in one new graph (a copy: callers may modify it)."""
+    copy = Graph(bind_namespaces="none")
+    for prefix, namespace in _shapes().namespaces():
+        copy.bind(prefix, namespace)
+    for triple in _shapes():
+        copy.add(triple)
+    return copy
+
+
+def _text(node: Node | None) -> str | None:
+    return None if node is None else str(node)
+
+
+def _local(node: Node | None) -> str | None:
+    if node is None:
+        return None
+    text = str(node)
+    return text.rsplit("#", 1)[-1].rsplit("/", 1)[-1]
+
+
+@dataclass(frozen=True, order=True)
+class Violation:
+    """One sh:ValidationResult, as plain strings."""
+
+    focus_node: str
+    path: str | None
+    component: str | None  # e.g. "LessThanOrEqualsConstraintComponent"
+    message: str
+    value: str | None
+    source_shape: str | None
+    severity: str | None  # "Violation", "Warning" or "Info"
+
+
+@dataclass(frozen=True)
+class ValidationResult:
+    conforms: bool
+    violations: tuple[Violation, ...]
+    report: Graph
+
+    def for_path(self, path: URIRef | str) -> tuple[Violation, ...]:
+        return tuple(v for v in self.violations if v.path == str(path))
+
+
+def _violations(report: Graph) -> tuple[Violation, ...]:
+    found = []
+    for result in report.subjects(RDF.type, SH.ValidationResult):
+        message = report.value(result, SH.resultMessage)
+        value = report.value(result, SH.value)
+        found.append(
+            Violation(
+                focus_node=str(report.value(result, SH.focusNode)),
+                path=_text(report.value(result, SH.resultPath)),
+                component=_local(report.value(result, SH.sourceConstraintComponent)),
+                message=str(message) if isinstance(message, Literal) else "",
+                value=_text(value),
+                source_shape=_text(report.value(result, SH.sourceShape)),
+                severity=_local(report.value(result, SH.resultSeverity)),
+            )
+        )
+    return tuple(sorted(found, key=lambda v: (v.focus_node, v.path or "", v.component or "")))
+
+
+def validate(data: Graph | dict[str, Any] | list[Any]) -> ValidationResult:
+    """Validate a graph or JSON-LD record(s) against every shape (no inference)."""
+    graph = data if isinstance(data, Graph) else jsonld_to_graph(data)
+    conforms, report, _ = pyshacl_validate(
+        graph,
+        shacl_graph=_shapes(),
+        inference="none",
+        abort_on_first=False,
+        allow_infos=True,
+        allow_warnings=True,
+    )
+    return ValidationResult(conforms=bool(conforms), violations=_violations(report), report=report)
+
+
+__all__ = [
+    "EVENT_SHAPE",
+    "MAX_TRANSFERS",
+    "RESALE_RULE_SHAPE",
+    "SHAPE_FILES",
+    "ValidationResult",
+    "Violation",
+    "load_shapes",
+    "shapes_text",
+    "validate",
+]

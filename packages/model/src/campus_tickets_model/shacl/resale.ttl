@@ -1,0 +1,53 @@
+# ResaleRuleShape (MODEL-03): price and resale rules on an event's schema:Offer.
+#   - resaleCap <= price (a ticket is never resold above its original price)
+#   - maxTransfers is at most 3
+# Per-ticket limits (transferCount <= maxTransfers, no transfer after use) are
+# checked by TicketShape/TransferShape in MODEL-04.
+
+@prefix ct:     <https://campus-tickets.example/ns#> .
+@prefix schema: <https://schema.org/> .
+@prefix sh:     <http://www.w3.org/ns/shacl#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+
+ct:ResaleRuleShape
+    a sh:NodeShape ;
+    sh:targetClass schema:Offer ;
+    sh:name "ResaleRuleShape" ;
+    sh:property ct:ResaleRuleShape-price ,
+        ct:ResaleRuleShape-priceCurrency ,
+        ct:ResaleRuleShape-resaleCap ,
+        ct:ResaleRuleShape-maxTransfers .
+
+ct:ResaleRuleShape-price
+    sh:path schema:price ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:decimal ;
+    sh:minInclusive 0 ;
+    sh:message "An offer needs exactly one non-negative price (xsd:decimal)." .
+
+ct:ResaleRuleShape-priceCurrency
+    sh:path schema:priceCurrency ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:pattern "^[A-Z]{3}$" ;
+    sh:message "priceCurrency must be one ISO 4217 code such as TRY." .
+
+ct:ResaleRuleShape-resaleCap
+    sh:path ct:resaleCap ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:decimal ;
+    sh:minInclusive 0 ;
+    sh:lessThanOrEquals schema:price ;
+    sh:message "resaleCap must be one non-negative decimal that does not exceed price." .
+
+ct:ResaleRuleShape-maxTransfers
+    sh:path ct:maxTransfers ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:maxInclusive 3 ;
+    sh:message "maxTransfers must be one integer between 0 and 3." .
