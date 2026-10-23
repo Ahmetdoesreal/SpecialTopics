@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Path, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, Path, Request, Response
 
 from campus_tickets_api.events.models import Event
 from campus_tickets_api.events.repository import (
@@ -13,6 +13,8 @@ from campus_tickets_api.events.repository import (
     InMemoryEventRepository,
 )
 from campus_tickets_api.events.validation import validate_event_input
+from campus_tickets_api.mint.models import MintJob
+from campus_tickets_api.mint.service import EventNotMintableError
 from campus_tickets_api.problems import conflict, not_found, validation_failed
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -134,3 +136,23 @@ def delete_event(repo: Repository, event_id: EventId) -> Response:
     except EventNotEditableError as exc:
         raise conflict("event_not_editable", str(exc)) from None
     return Response(status_code=204)
+
+
+@router.post(
+    "/{event_id}/mint",
+    operation_id="mintEventTickets",
+    summary="Mint one ticket output per seat, locked to the club key (P2WPKH)",
+    status_code=202,
+    response_model=MintJob,
+    responses={404: PROBLEM, 409: PROBLEM},
+)
+def mint_event_tickets(request: Request, event_id: EventId, background: BackgroundTasks):
+    service = request.app.state.mint
+    try:
+        job = service.start(event_id)
+    except EventNotFoundError:
+        raise _missing(event_id) from None
+    except EventNotMintableError as exc:
+        raise conflict("event_not_draft", str(exc)) from None
+    background.add_task(service.run, event_id)
+    return job

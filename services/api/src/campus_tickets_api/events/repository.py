@@ -96,3 +96,10 @@ class InMemoryEventRepository:
             if mint_txid is not None:
                 event["mint_txid"] = mint_txid
             return copy.deepcopy(event)
+
+    def clear_mint_txid(self, event_id: str) -> None:
+        """Forget a failed mint's txid so the draft can be minted again."""
+        with self._lock:
+            if event_id not in self._events:
+                raise EventNotFoundError(event_id)
+            self._events[event_id]["mint_txid"] = None
