@@ -15,6 +15,7 @@ from campus_tickets_api.gate.challenges import ChallengeStore
 from campus_tickets_api.gate.router import router as gate_router
 from campus_tickets_api.mint.service import MintService
 from campus_tickets_api.tickets.repository import InMemoryTicketRepository
+from campus_tickets_api.tickets.router import router as tickets_router
 
 API_VERSION = "0.1.0"
 
@@ -44,6 +45,7 @@ def create_app(
     app.state.mint = MintService(app.state.events, app.state.tickets, app.state.chain)
     problems.install(app)
     app.include_router(events_router)
+    app.include_router(tickets_router)
     app.include_router(gate_router)
     return app
 

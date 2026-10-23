@@ -1,0 +1,157 @@
+"""/tickets endpoints (operationIds listTickets, getTicket, assignTicket)."""
+
+from __future__ import annotations
+
+import re
+import threading
+from typing import Annotated, Any
+
+from campus_tickets_model.iri import ticket_iri
+from fastapi import APIRouter, Body, Path, Query, Request
+
+from campus_tickets_api.chain import ChainError, lock_height_for
+from campus_tickets_api.events.validation import parse_date_time
+from campus_tickets_api.problems import ProblemError, conflict, not_found, validation_failed
+from campus_tickets_api.tickets.models import Ticket
+from campus_tickets_api.tickets.repository import TicketNotFoundError
+
+router = APIRouter(prefix="/tickets", tags=["tickets"])
+PROBLEM = {"content": {"application/problem+json": {}}}
+SLUG = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+PUBKEY = re.compile(r"^0[23][0-9a-f]{64}$")
+TicketId = Annotated[str, Path(description="Mint outpoint txid:vout")]
+ASSIGN_BODY = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            "application/json": {
+                "schema": {
+                    "type": "object",
+                    "required": ["holder_pubkey"],
+                    "properties": {"holder_pubkey": {"$ref": "#/components/schemas/PubKey"}},
+                    "additionalProperties": False,
+                },
+            }
+        },
+    }
+}
+# Assignment spends a chain output; serialize it so one ticket is never moved twice.
+_assign_lock = threading.Lock()
+
+
+def _public(ticket: dict[str, Any]) -> dict[str, Any]:
+    return {**ticket, "iri": str(ticket_iri(ticket["id"]))}
+
+
+def _query_error(name: str, message: str) -> ProblemError:
+    return validation_failed([{"field": name, "code": "invalid", "message": message}])
+
+
+@router.get(
+    "",
+    operation_id="listTickets",
+    summary="List tickets, optionally filtered by event or holder key",
+    response_model=list[Ticket],
+    response_model_exclude_unset=True,
+    responses={422: PROBLEM},
+)
+def list_tickets(
+    request: Request,
+    event_id: Annotated[str | None, Query()] = None,
+    holder_pubkey: Annotated[str | None, Query()] = None,
+):
+    # Field names (not JSON pointers): these are query parameters, not body fields.
+    if event_id is not None and not SLUG.fullmatch(event_id):
+        raise _query_error("event_id", "event_id must be a slug")
+    if holder_pubkey is not None and not PUBKEY.fullmatch(holder_pubkey):
+        raise _query_error("holder_pubkey", "holder_pubkey must be a compressed public key")
+    tickets = request.app.state.tickets.list(event_id=event_id, holder_pubkey=holder_pubkey)
+    return [_public(t) for t in tickets]
+
+
+def _ticket(request: Request, ticket_id: str) -> dict[str, Any]:
+    try:
+        return request.app.state.tickets.get(ticket_id)
+    except TicketNotFoundError:
+        raise not_found(f"No ticket with id {ticket_id}") from None
+
+
+@router.get(
+    "/{ticket_id}",
+    operation_id="getTicket",
+    summary="Get a ticket",
+    response_model=Ticket,
+    response_model_exclude_unset=True,
+    responses={404: PROBLEM},
+)
+def get_ticket(request: Request, ticket_id: TicketId):
+    return _public(_ticket(request, ticket_id))
+
+
+def _check_assign_body(body: Any) -> str:
+    if not isinstance(body, dict):
+        raise validation_failed(
+            [{"field": "", "code": "invalid_body", "message": "Body must be a JSON object"}]
+        )
+    errors = [
+        {"field": f"/{key}", "code": "unknown_field", "message": "Unknown field"}
+        for key in body
+        if key != "holder_pubkey"
+    ]
+    pubkey = body.get("holder_pubkey")
+    if "holder_pubkey" not in body:
+        errors.append(
+            {"field": "/holder_pubkey", "code": "required", "message": "Field is required"}
+        )
+    elif not (isinstance(pubkey, str) and PUBKEY.fullmatch(pubkey)):
+        errors.append(
+            {
+                "field": "/holder_pubkey",
+                "code": "invalid_pubkey",
+                "message": "holder_pubkey must be a compressed secp256k1 key (66 lower-case hex)",
+            }
+        )
+    if errors:
+        raise validation_failed(errors)
+    return pubkey
+
+
+@router.post(
+    "/{ticket_id}/assign",
+    operation_id="assignTicket",
+    summary="Move an unassigned ticket to the buyer's P2WSH(holder + club, CLTV) output",
+    description="The club signs alone; the buyer only provides a public key.",
+    response_model=Ticket,
+    response_model_exclude_unset=True,
+    openapi_extra=ASSIGN_BODY,
+    responses={404: PROBLEM, 409: PROBLEM, 422: PROBLEM, 502: PROBLEM},
+)
+def assign_ticket(request: Request, ticket_id: TicketId, body: Annotated[Any, Body()]):
+    state = request.app.state
+    _ticket(request, ticket_id)  # 404 before 422
+    holder_pubkey = _check_assign_body(body)
+    with _assign_lock:
+        ticket = _ticket(request, ticket_id)
+        if ticket["status"] != "unassigned":
+            raise conflict(
+                "ticket_not_unassigned",
+                f"ticket {ticket_id} is {ticket['status']}; "
+                "only unassigned tickets can be assigned",
+            )
+        event = state.events.get(ticket["event_id"])
+        ends_at = parse_date_time(event["ends_at"]).timestamp()
+        lock_height = lock_height_for(state.chain.tip_height(), state.clock(), ends_at)
+        try:
+            outpoint = state.chain.assign(ticket["outpoint"], holder_pubkey, lock_height)
+        except ChainError as exc:
+            raise ProblemError(
+                502, "chain_error", "Chain operation failed", detail=str(exc)
+            ) from None
+        updated = state.tickets.update(
+            ticket_id,
+            outpoint=outpoint,
+            holder_pubkey=holder_pubkey,
+            status="assigned",
+            lock_height=lock_height,
+        )
+    return _public(updated)

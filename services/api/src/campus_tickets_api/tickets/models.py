@@ -1,0 +1,24 @@
+"""Ticket response model (contracts/openapi.yaml#/components/schemas/Ticket)."""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+Outpoint = Annotated[str, Field(pattern=r"^[0-9a-f]{64}:[0-9]{1,10}$")]
+PubKey = Annotated[str, Field(pattern=r"^0[23][0-9a-f]{64}$")]
+
+
+class Ticket(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: Outpoint
+    iri: str | None = None
+    event_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+    outpoint: Outpoint
+    status: Literal["unassigned", "assigned", "used", "void"]
+    holder_pubkey: PubKey | None = None
+    transfer_count: Annotated[int, Field(ge=0, le=3)]
+    lock_height: Annotated[int, Field(ge=0)] | None = None
+    checked_in_at: str | None = None
