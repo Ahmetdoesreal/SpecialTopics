@@ -1,5 +1,6 @@
 import { Button, Card, Notice, QrCode } from "@campus-tickets/ui";
 import { useState } from "react";
+import { TicketList } from "../tickets/TicketList.jsx";
 import { useWallet } from "./useWallet.js";
 
 export function UnencryptedWarning() {
@@ -44,8 +45,8 @@ function PublicKey({ publicKey, clipboard }) {
   );
 }
 
-/** First-run wallet creation and the holder key once a wallet exists. */
-export function WalletSetup({ walletOptions, clipboard = globalThis.navigator?.clipboard }) {
+/** First-run wallet creation; once a wallet exists, its tickets (with `api`) and holder key. */
+export function WalletSetup({ walletOptions, api, clipboard = globalThis.navigator?.clipboard }) {
   const wallet = useWallet(walletOptions);
 
   if (wallet.status === "loading") {
@@ -55,6 +56,7 @@ export function WalletSetup({ walletOptions, clipboard = globalThis.navigator?.c
   if (wallet.status === "ready") {
     return (
       <>
+        {api && <TicketList api={api} publicKey={wallet.wallet.publicKey} />}
         <PublicKey publicKey={wallet.wallet.publicKey} clipboard={clipboard} />
         <UnencryptedWarning />
       </>

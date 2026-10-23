@@ -42,3 +42,73 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+.wallet__tickets {
+  display: grid;
+  gap: var(--ct-space-sm);
+}
+
+.wallet__tickets-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ct-space-sm);
+}
+
+.wallet__tickets-header h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.wallet__ticket-list {
+  display: grid;
+  gap: var(--ct-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wallet__ticket--used,
+.wallet__ticket--void {
+  opacity: 0.7;
+}
+
+.wallet__badge {
+  display: inline-block;
+  margin: 0 0 var(--ct-space-sm);
+  padding: var(--ct-space-xs) var(--ct-space-sm);
+  border-radius: var(--ct-radius-sm);
+  font-size: 0.875rem;
+  font-weight: 600;
+  background: var(--ct-color-surface-raised);
+  border: 1px solid var(--ct-color-border);
+}
+
+.wallet__badge--assigned {
+  color: var(--ct-color-success);
+}
+
+.wallet__badge--void {
+  color: var(--ct-color-danger);
+}
+
+.wallet__facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--ct-space-xs) var(--ct-space-sm);
+  margin: 0 0 var(--ct-space-sm);
+}
+
+.wallet__facts dt {
+  color: var(--ct-color-text-muted);
+}
+
+.wallet__facts dd {
+  margin: 0;
+}
+
+.wallet__ticket-id {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ct-color-text-muted);
+}
