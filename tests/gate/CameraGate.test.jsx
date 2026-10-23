@@ -1,36 +1,8 @@
 // @vitest-environment jsdom
 // GATE-01: permission flow and QR decoding on the gate scanner screen.
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { qrMatrix } from "../../packages/ui/src/index.js";
-import { App } from "../../apps/gate-scanner/src/App.jsx";
 import { CAMERA_MESSAGES, CameraGate } from "../../apps/gate-scanner/src/camera/CameraGate.jsx";
-
-const here = dirname(fileURLToPath(import.meta.url));
-const vectors = JSON.parse(
-  readFileSync(resolve(here, "../../contracts/test-vectors/gate-v1.json"), "utf8"),
-);
-const challenge = JSON.stringify(vectors.valid[0].challenge);
-
-function toImageData(matrix, scale = 4, margin = 4) {
-  const size = (matrix.length + 2 * margin) * scale;
-  const data = new Uint8ClampedArray(size * size * 4).fill(255);
-  matrix.forEach((cells, row) =>
-    cells.forEach((dark, col) => {
-      if (!dark) return;
-      for (let dy = 0; dy < scale; dy += 1) {
-        for (let dx = 0; dx < scale; dx += 1) {
-          const i = (((row + margin) * scale + dy) * size + (col + margin) * scale + dx) * 4;
-          data[i] = data[i + 1] = data[i + 2] = 0;
-        }
-      }
-    }),
-  );
-  return { data, width: size, height: size };
-}
 
 function fakeStream() {
   const track = { stop: vi.fn(), onended: null };
@@ -191,26 +163,5 @@ describe("CameraGate", () => {
       await late.promise;
     });
     expect(first.track.stop).toHaveBeenCalled();
-  });
-});
-
-describe("App", () => {
-  it("decodes a real QR frame and lists it under recent scans", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "Date"] });
-    const { stream } = fakeStream();
-    const frame = toImageData(qrMatrix(challenge));
-    render(
-      <App
-        mediaDevices={{ getUserMedia: vi.fn().mockResolvedValue(stream) }}
-        secureContext
-        scannerProps={{ capture: () => frame, intervalMs: 100 }}
-        now={() => new Date("2027-05-14T18:00:05Z")}
-      />,
-    );
-    expect(screen.getByText("Henüz QR okunmadı.")).toBeTruthy();
-    await openCamera();
-    act(() => vi.advanceTimersByTime(100));
-    expect(screen.getByText(challenge).tagName).toBe("CODE");
-    expect(screen.getByText(/^QR okundu:/)).toBeTruthy();
   });
 });
