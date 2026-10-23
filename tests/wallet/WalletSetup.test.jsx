@@ -8,6 +8,9 @@ import { openWalletStore } from "../../apps/wallet/src/keys/storage.js";
 
 afterEach(cleanup);
 
+// No tickets and no network: the ticket list (WALLET-04) is covered in tickets.test.jsx.
+const api = { listTickets: async () => [], getEvent: async () => null };
+
 function options(indexedDB = new IDBFactory(), extra = {}) {
   return {
     openStore: () => openWalletStore({ indexedDB }),
@@ -19,14 +22,14 @@ function options(indexedDB = new IDBFactory(), extra = {}) {
 
 async function renderApp(walletOptions, clipboard) {
   // Stable options object: useWallet reopens the store when openStore changes.
-  const result = render(<App walletOptions={walletOptions} clipboard={clipboard} />);
+  const result = render(<App walletOptions={walletOptions} clipboard={clipboard} api={api} />);
   await screen.findByRole("heading", { name: /Cüzdan oluştur|Bilet anahtarınız/ });
   return result;
 }
 
 describe("WalletSetup", () => {
   it("shows the unencrypted/signet warning before creating a wallet", async () => {
-    render(<App walletOptions={options()} />);
+    render(<App walletOptions={options()} api={api} />);
     expect(screen.getByRole("status").textContent).toMatch(/yükleniyor/);
     await screen.findByRole("heading", { name: "Cüzdan oluştur" });
     expect(screen.getByRole("alert").textContent).toMatch(/şifrelenmeden saklanır/);
@@ -111,7 +114,7 @@ describe("WalletSetup", () => {
     const walletOptions = options(undefined, {
       openStore: () => openWalletStore({ indexedDB: null }),
     });
-    render(<App walletOptions={walletOptions} />);
+    render(<App walletOptions={walletOptions} api={api} />);
     await screen.findByText("Cüzdan kullanılamıyor.");
     expect(screen.getByRole("button", { name: "Cüzdan oluştur" }).disabled).toBe(true);
   });

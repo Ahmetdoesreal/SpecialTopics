@@ -18,6 +18,7 @@ export const validateEventInput = ajv.getSchema("openapi#/components/schemas/Eve
 
 export const validateEvent = ajv.getSchema("openapi#/components/schemas/Event");
 export const validateMintJob = ajv.getSchema("openapi#/components/schemas/MintJob");
+export const validateTicket = ajv.getSchema("openapi#/components/schemas/Ticket");
 export const validateProblem = ajv.compile(errorSchema);
 
 export function assertValid(validate, value) {
