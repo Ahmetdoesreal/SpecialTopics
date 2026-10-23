@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import threading
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 from campus_tickets_api import create_app
@@ -19,6 +21,7 @@ from fastapi.testclient import TestClient
 from openapi_schemas import errors
 from test_contract_conformance import app_operations, contract_operations
 
+CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
 MINT_JOB = "#/components/schemas/MintJob"
 TICKET = "#/components/schemas/Ticket"
 PROBLEM = "./schemas/error.schema.json"
@@ -244,7 +247,12 @@ def test_assign_moves_the_output_to_the_buyer(api, chain, minted, event_input):
     assert api.get(f"/tickets/{ticket_id}").json() == ticket
 
 
-def test_lock_height_is_a_day_after_the_event():
+def test_lock_margin_matches_the_bitcoin_params():
+    params = json.loads((CONTRACTS / "bitcoin-params.json").read_text())
+    assert LOCK_MARGIN_BLOCKS == params["cltv"]["default_delta_blocks"]
+
+
+def test_lock_height_is_the_margin_after_the_event():
     assert lock_height_for(100, 0, 6000) == 100 + 10 + LOCK_MARGIN_BLOCKS
     assert lock_height_for(100, 0, 6001) == 100 + 11 + LOCK_MARGIN_BLOCKS
     # Event already over: only the margin.

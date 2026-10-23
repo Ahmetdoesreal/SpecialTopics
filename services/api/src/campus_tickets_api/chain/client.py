@@ -8,8 +8,9 @@ from typing import Protocol
 
 # Signet/mainnet target spacing; used to turn the event's end time into a height.
 BLOCK_INTERVAL_S = 600
-# One day of blocks after the event ends before the holder alone controls the output.
-LOCK_MARGIN_BLOCKS = 144
+# Blocks after the event's end block before the holder alone controls the output:
+# contracts/bitcoin-params.json cltv.default_delta_blocks (~48 hours).
+LOCK_MARGIN_BLOCKS = 288
 
 
 class ChainError(Exception):
@@ -45,6 +46,6 @@ class ChainClient(Protocol):
 
 
 def lock_height_for(tip_height: int, now: float, ends_at: float) -> int:
-    """CLTV height that expires a day after the event ends (estimated from block time)."""
+    """CLTV height: the event's estimated end block plus ``LOCK_MARGIN_BLOCKS``."""
     remaining = max(0.0, ends_at - now)
     return tip_height + math.ceil(remaining / BLOCK_INTERVAL_S) + LOCK_MARGIN_BLOCKS
