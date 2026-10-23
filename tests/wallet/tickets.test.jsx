@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // WALLET-04: the holder's tickets from GET /tickets?holder_pubkey=, as event cards.
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../apps/wallet/src/App.jsx";
@@ -270,7 +270,8 @@ describe("wallet app", () => {
     // Key derivation (BIP39 PBKDF2) can take over a second when the suite runs in parallel.
     await screen.findByRole("heading", { name: "Biletlerim" }, { timeout: 10_000 });
     const key = screen.getByText(/^0[23][0-9a-f]{64}$/).textContent;
-    expect(api.listTickets).toHaveBeenCalledWith(key);
+    // The list loads in an effect after the heading renders: wait for the request.
+    await waitFor(() => expect(api.listTickets).toHaveBeenCalledWith(key), { timeout: 5_000 });
     expect(await screen.findAllByRole("listitem")).toHaveLength(2);
   }, 15_000);
 });
