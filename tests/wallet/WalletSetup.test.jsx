@@ -8,6 +8,9 @@ import { openWalletStore } from "../../apps/wallet/src/keys/storage.js";
 
 afterEach(cleanup);
 
+// Creating a wallet derives the key (BIP39 PBKDF2); allow for a loaded test machine.
+const SLOW = { timeout: 10_000 };
+
 // No tickets and no network: the ticket list (WALLET-04) is covered in tickets.test.jsx.
 const api = { listTickets: async () => [], getEvent: async () => null };
 
@@ -43,7 +46,7 @@ describe("WalletSetup", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Cüzdan oluştur" }));
     });
-    await screen.findByRole("heading", { name: "Bilet anahtarınız" });
+    await screen.findByRole("heading", { name: "Bilet anahtarınız" }, SLOW);
     const key = document.querySelector(".wallet__key").textContent;
     expect(key).toMatch(/^0[23][0-9a-f]{64}$/);
     expect(screen.getByRole("img", { name: "Bilet anahtarı QR kodu" })).toBeTruthy();
@@ -106,7 +109,7 @@ describe("WalletSetup", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Cüzdan oluştur" }));
     });
-    await screen.findByRole("heading", { name: "Bilet anahtarınız" });
+    await screen.findByRole("heading", { name: "Bilet anahtarınız" }, SLOW);
     expect(screen.queryByRole("button", { name: "Anahtarı kopyala" })).toBeNull();
   });
 

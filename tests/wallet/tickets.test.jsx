@@ -267,9 +267,10 @@ describe("wallet app", () => {
     await screen.findByRole("heading", { name: "Cüzdan oluştur" });
     expect(api.listTickets).not.toHaveBeenCalled();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Cüzdan oluştur" })));
-    await screen.findByRole("heading", { name: "Biletlerim" });
+    // Key derivation (BIP39 PBKDF2) can take over a second when the suite runs in parallel.
+    await screen.findByRole("heading", { name: "Biletlerim" }, { timeout: 10_000 });
     const key = screen.getByText(/^0[23][0-9a-f]{64}$/).textContent;
     expect(api.listTickets).toHaveBeenCalledWith(key);
     expect(await screen.findAllByRole("listitem")).toHaveLength(2);
-  });
+  }, 15_000);
 });
