@@ -26,16 +26,17 @@
   color: var(--ct-color-text-muted);
 }
 
-.gate__scans {
-  margin: 0;
-  padding-left: var(--ct-space-lg);
+.gate__challenge {
   display: grid;
+  justify-items: center;
   gap: var(--ct-space-sm);
+  margin-bottom: var(--ct-space-md);
 }
 
-.gate__scans code {
-  word-break: break-all;
-  color: var(--ct-color-text);
+.gate__actions {
+  display: flex;
+  gap: var(--ct-space-sm);
+  flex-wrap: wrap;
 }
 
 .gate__sr-only {
