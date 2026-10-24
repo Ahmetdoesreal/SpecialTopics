@@ -101,3 +101,55 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+.panel__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ct-space-xs);
+  padding: var(--ct-space-xs) var(--ct-space-sm);
+  border: 1px solid var(--ct-color-border);
+  border-radius: var(--ct-radius-sm);
+  background: var(--ct-color-surface-raised);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.panel__badge--draft {
+  color: var(--ct-color-text-muted);
+}
+
+.panel__badge--minting {
+  color: var(--ct-color-warning);
+  border-color: var(--ct-color-warning);
+}
+
+.panel__badge--minted {
+  color: var(--ct-color-success);
+  border-color: var(--ct-color-success);
+}
+
+.panel__badge--finished {
+  color: var(--ct-color-text-muted);
+  border-style: dashed;
+}
+
+.panel__badge-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+  animation: panel-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes panel-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel__badge-dot {
+    animation: none;
+  }
+}
