@@ -195,7 +195,7 @@ describe("MintPanel", () => {
 });
 
 describe("App", () => {
-  it("lists created events with their status and updates it after minting", async () => {
+  it("shows the event's status badge and updates it while minting", async () => {
     const api = createMockApi({ mintStepMs: STEP });
     const event = await api.createEvent(INPUT);
     api.createEvent = vi.fn().mockResolvedValue(event);
@@ -207,11 +207,15 @@ describe("App", () => {
     fireEvent.change(screen.getByLabelText("Fiyat", { exact: false }), { target: { value: "250" } });
     fireEvent.change(screen.getByLabelText("Yeniden satış üst sınırı", { exact: false }), { target: { value: "250" } });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: /oluştur/i })));
-    expect(document.querySelector(".panel__status").textContent).toBe("draft");
+    const badge = () => document.querySelector(`[data-event-id="${event.id}"] [data-status]`);
+    expect(badge().textContent).toBe("Taslak");
 
     fireEvent.click(confirmBox());
     await act(async () => fireEvent.click(startButton()));
+    await advance(250);
+    expect(badge().dataset.status).toBe("minting");
     await advance(2 * STEP + 500);
-    expect(document.querySelector(".panel__status").textContent).toBe("minted");
+    expect(badge().dataset.status).toBe("minted");
+    expect(badge().textContent).toBe("Biletler hazır");
   });
 });

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 
 const contracts = resolve(dirname(fileURLToPath(import.meta.url)), "../../contracts");
-const openapi = parse(readFileSync(resolve(contracts, "openapi.yaml"), "utf8"));
+export const openapi = parse(readFileSync(resolve(contracts, "openapi.yaml"), "utf8"));
 const errorSchema = JSON.parse(readFileSync(resolve(contracts, "schemas/error.schema.json"), "utf8"));
 
 const ajv = new Ajv2020({ strict: false, allErrors: true });

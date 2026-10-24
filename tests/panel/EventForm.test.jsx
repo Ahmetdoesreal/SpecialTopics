@@ -130,11 +130,13 @@ describe("EventForm", () => {
 });
 
 describe("App", () => {
-  it("lists events created in this session", async () => {
+  it("adds a created event to the event list", async () => {
     render(<App api={createMockApi()} />);
+    await act(async () => {});
     fillValid();
     await act(async () => submit());
-    const region = screen.getByRole("region", { name: "Bu oturumda oluşturulanlar" });
+    const region = screen.getByRole("region", { name: "Etkinlikler" });
     expect(region.textContent).toContain("bahar-senligi");
+    expect(region.textContent).toContain("Taslak");
   });
 });
