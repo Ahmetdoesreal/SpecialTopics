@@ -39,11 +39,19 @@ function openDatabase(indexedDB, name) {
   });
 }
 
-const eventRange = (eventId) => IDBKeyRange.bound([eventId], [eventId, []]);
-
-/** Open the gate's ticket store. Pass `indexedDB` to use another factory (tests). */
-export async function openTicketStore({ indexedDB = globalThis.indexedDB, name = DB_NAME } = {}) {
-  if (!indexedDB) throw new TicketStoreError("IndexedDB is not available in this browser");
+/**
+ * Open the gate's ticket store. Pass `indexedDB` and `IDBKeyRange` to use
+ * another implementation (tests use fake-indexeddb).
+ */
+export async function openTicketStore({
+  indexedDB = globalThis.indexedDB,
+  IDBKeyRange: KeyRange = globalThis.IDBKeyRange,
+  name = DB_NAME,
+} = {}) {
+  if (!indexedDB || !KeyRange) throw new TicketStoreError("IndexedDB is not available in this browser");
+  // Every key of an event: [event_id] sorts before [event_id, anything], and an
+  // array sorts after every string, so [event_id, []] bounds the event's tickets.
+  const eventRange = (eventId) => KeyRange.bound([eventId], [eventId, []]);
   let db;
   try {
     db = await openDatabase(indexedDB, name);
