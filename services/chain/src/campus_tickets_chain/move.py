@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
+from campus_tickets_chain.bech32 import encode_segwit_v0
 from campus_tickets_chain.mint import Rpc, btc_to_sat
 from campus_tickets_chain.psbt import OutPoint, Psbt, PsbtError
 from campus_tickets_chain.ticket_script import TicketScript
@@ -129,8 +130,8 @@ def build_move_psbt(
 ) -> MovePsbt:
     """Create the PSBT that moves ``ticket`` to ``new_holder_pubkey`` (club wallet pays the fee).
 
-    The wallet's fee inputs are locked while the PSBT is outstanding; they are
-    released again if the PSBT is rejected here.
+    The PSBT's inputs are locked in the wallet while it is outstanding: broadcast
+    it, or call ``release_move``. They are released at once if it is rejected here.
     """
     new_script = TicketScript.from_hex(new_holder_pubkey, club_pubkey, lock_height)
     check_not_dust(TxOut(ticket.value_sat, new_script.script_pubkey))
@@ -138,6 +139,8 @@ def build_move_psbt(
         if _p2wsh_script(ticket.witness_script) != ticket.script_pubkey:
             raise MoveError("the ticket input's witness script does not match its scriptPubKey")
     network = _network(wallet)
+    _check_unspent(wallet, ticket)
+    club_script = p2wpkh_script(bytes.fromhex(club_pubkey))
     value_btc = Decimal(ticket.value_sat) / Decimal(100_000_000)
     options: dict[str, Any] = {
         "add_inputs": True,
@@ -151,17 +154,27 @@ def build_move_psbt(
         ticket_ref["weight"] = ticket_input_weight(ticket.witness_script)
     else:
         options["solving_data"] = {"pubkeys": [club_pubkey]}
-    funded = wallet.call(
-        "walletcreatefundedpsbt",
-        [ticket_ref],
-        [{new_script.address(network): str(value_btc)}],
-        0,  # locktime: Core may still set the current height (anti fee sniping)
-        options,
-        True,  # bip32derivs
-    )
+    # The club's unassigned tickets are wallet coins too: keep coin selection off them.
+    shielded = _lock_ticket_outputs(wallet, club_script, network, keep=ticket.outpoint)
+    try:
+        funded = wallet.call(
+            "walletcreatefundedpsbt",
+            [ticket_ref],
+            [{new_script.address(network): str(value_btc)}],
+            0,  # locktime: Core may still set the current height (anti fee sniping)
+            options,
+            True,  # bip32derivs
+        )
+    finally:
+        if shielded:
+            wallet.call("lockunspent", True, shielded)
     psbt = Psbt.from_base64(funded["psbt"])
     try:
         index = check_move_psbt(psbt, ticket, new_script)
+        for i, txin in enumerate(psbt.tx.inputs):
+            utxo = psbt.witness_utxo(i)
+            if i != index and (utxo is None or utxo.script_pubkey == club_script):
+                raise MoveError(f"fee input {txin.prevout} is a ticket output or unknown")
         known = psbt.witness_utxo(index)
         if known is not None and known != ticket.prevout:
             raise MoveError(f"{ticket.outpoint} on chain is not the expected ticket output")
@@ -173,7 +186,7 @@ def build_move_psbt(
         if fee is None or fee != btc_to_sat(funded["fee"]):
             raise MoveError("could not account for the PSBT's fee")
     except Exception:
-        _unlock(wallet, psbt, keep=ticket.outpoint)
+        _unlock(wallet, psbt)
         raise
     change = CHANGE_VOUT if len(psbt.tx.outputs) > CHANGE_VOUT else None
     return MovePsbt(
@@ -206,17 +219,47 @@ def _p2wsh_script(witness_script: bytes) -> bytes:
     return bytes([0x00, 0x20]) + hashlib.sha256(witness_script).digest()
 
 
-def _unlock(wallet: Rpc, psbt: Psbt, *, keep: OutPoint) -> None:
+def _check_unspent(wallet: Rpc, ticket: TicketInput) -> None:
+    """The ticket output must exist, unspent (mempool included), with the expected value/script."""
+    out = wallet.call("gettxout", ticket.outpoint.txid, ticket.outpoint.vout, True)
+    if out is None:
+        raise MoveError(f"ticket output {ticket.outpoint} is spent or does not exist")
+    if (
+        btc_to_sat(out["value"]) != ticket.value_sat
+        or out["scriptPubKey"]["hex"] != ticket.script_pubkey.hex()
+    ):
+        raise MoveError(f"{ticket.outpoint} on chain is not the expected ticket output")
+
+
+def _lock_ticket_outputs(
+    wallet: Rpc, club_script: bytes, network: str, *, keep: OutPoint
+) -> list[dict[str, Any]]:
+    """Temporarily lock the wallet's other club-key outputs; returns what was locked."""
+    address = encode_segwit_v0(network, club_script[2:])
+    already = {(c["txid"], c["vout"]) for c in wallet.call("listlockunspent")}
+    coins = [
+        {"txid": c["txid"], "vout": c["vout"]}
+        for c in wallet.call("listunspent", 0, 9_999_999, [address], True)
+        if (c["txid"], c["vout"]) not in already and OutPoint(c["txid"], c["vout"]) != keep
+    ]
+    if coins:
+        wallet.call("lockunspent", False, coins)
+    return coins
+
+
+def _unlock(wallet: Rpc, psbt: Psbt) -> None:
+    """Unlock every input Core locked for the PSBT (fee inputs and, if it is a wallet
+    coin, the ticket input). Coins that are not locked are skipped: Core refuses them."""
+    locked = {(c["txid"], c["vout"]) for c in wallet.call("listlockunspent")}
     coins = [
         {"txid": txin.prevout.txid, "vout": txin.prevout.vout}
         for txin in psbt.tx.inputs
-        if txin.prevout != keep
+        if (txin.prevout.txid, txin.prevout.vout) in locked
     ]
     if coins:
         wallet.call("lockunspent", True, coins)
 
 
 def release_move(wallet: Rpc, move: MovePsbt) -> None:
-    """Unlock the fee inputs of a move PSBT that will not be broadcast."""
-    keep = move.psbt.tx.inputs[move.ticket_input_index].prevout
-    _unlock(wallet, move.psbt, keep=keep)
+    """Unlock the inputs of a move PSBT that will not be broadcast."""
+    _unlock(wallet, move.psbt)

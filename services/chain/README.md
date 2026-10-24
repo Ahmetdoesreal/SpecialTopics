@@ -52,8 +52,12 @@ bir bileti bir sonraki sahibine taşıyan imzasız PSBT'yi kurar. İki durumda d
 | Transfer | `TicketInput.holder_output(outpoint, holder_script, 1000)`: mevcut sahibin P2WSH'si | aynı |
 
 - Bilet değerini korur (1000 sat). Ücreti kulüp cüzdanı öder: `walletcreatefundedpsbt`
-  cüzdan girdileri ekler, para üstü **vout 1**'e gider. Ücret girdileri kilitlenir;
-  PSBT reddedilirse ya da `release_move` çağrılırsa serbest bırakılır.
+  cüzdan girdileri ekler, para üstü **vout 1**'e gider. PSBT'nin girdileri cüzdanda
+  kilitlenir; PSBT burada reddedilirse ya da `release_move` çağrılırsa serbest bırakılır.
+- Önce bilet çıktısı `gettxout` ile doğrulanır (mempool dahil harcanmamış, beklenen
+  değer ve script). Core harcanmış girdiyle de PSBT kurabildiği için bu kontrol şarttır.
+- Kulübün atanmamış biletleri de cüzdan coin'idir. Fonlama sırasında geçici olarak
+  kilitlenir; hiçbir ücret girdisi bir bilet çıktısı olamaz.
 - Core IF/ELSE bilet script'inin boyutunu çıkaramaz. Transferde girdi ağırlığı en kötü
   durumla verilir (`ticket_input_weight`: iki imza + seçici + script).
 - Dönen PSBT'de bilet girdisinin `witness_utxo` alanı (transferde ayrıca `witness_script`)
