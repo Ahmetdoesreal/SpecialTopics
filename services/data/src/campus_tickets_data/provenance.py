@@ -242,8 +242,13 @@ class ProvenanceLog:
         return sum(1 for entry in self.history(mint_outpoint) if entry.kind == "transfer")
 
     def transactions(self) -> list[str]:
-        """Recorded txids, sorted."""
-        return sorted(iri.rsplit("/", 1)[-1] for iri in self.store.records(str(PROV.Activity)))
+        """Recorded txids, sorted (other activities, such as check-ins, are not transactions)."""
+        prefix = str(tx_iri("00" * 32))[:-64]
+        return sorted(
+            iri.removeprefix(prefix)
+            for iri in self.store.records(str(PROV.Activity))
+            if iri.startswith(prefix)
+        )
 
     def has_transaction(self, txid: str) -> bool:
         return self.store.oxigraph.contains_named_graph(NamedNode(str(tx_iri(txid))))
