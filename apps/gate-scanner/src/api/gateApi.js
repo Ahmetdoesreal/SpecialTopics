@@ -1,4 +1,4 @@
-// Client for the gate endpoints of contracts/openapi.yaml.
+// Client for the gate endpoints of contracts/openapi.yaml (tag gate).
 // In development the Vite server proxies /api to services/api (no CORS needed).
 
 export class ApiError extends Error {
@@ -18,17 +18,12 @@ export class NetworkError extends Error {
 }
 
 export function createGateApi({ baseUrl = "/api", fetch = globalThis.fetch, timeoutMs = 8000 } = {}) {
-  async function post(path, body) {
+  async function request(path, init) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     let response;
     try {
-      response = await fetch(`${baseUrl}${path}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
+      response = await fetch(`${baseUrl}${path}`, { ...init, signal: controller.signal });
     } catch (error) {
       throw new NetworkError(error);
     } finally {
@@ -45,11 +40,21 @@ export function createGateApi({ baseUrl = "/api", fetch = globalThis.fetch, time
     return payload;
   }
 
+  const post = (path, body) =>
+    request(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(body),
+    });
+  const get = (path) => request(path, { headers: { Accept: "application/json" } });
+
   return {
     /** POST /gate/challenge -> GateChallenge (201). */
     createChallenge: ({ eventId, gateId }) =>
       post("/gate/challenge", { event_id: eventId, gate_id: gateId }),
     /** POST /gate/verify -> GateVerifyResult (200). The scanned response is sent as-is. */
     verify: (response) => post("/gate/verify", response),
+    /** GET /events/{id}/gate-tickets -> GateTicketList for offline verification. */
+    getTicketList: (eventId) => get(`/events/${encodeURIComponent(eventId)}/gate-tickets`),
   };
 }
