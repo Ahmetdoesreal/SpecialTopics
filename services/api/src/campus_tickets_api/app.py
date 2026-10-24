@@ -16,6 +16,8 @@ from campus_tickets_api.gate.router import router as gate_router
 from campus_tickets_api.mint.service import MintService
 from campus_tickets_api.tickets.repository import InMemoryTicketRepository
 from campus_tickets_api.tickets.router import router as tickets_router
+from campus_tickets_api.transfers.repository import InMemoryTransferRepository
+from campus_tickets_api.transfers.router import router as transfers_router
 
 API_VERSION = "0.1.0"
 
@@ -26,6 +28,7 @@ def create_app(
     tickets: InMemoryTicketRepository | None = None,
     challenges: ChallengeStore | None = None,
     chain: ChainClient | None = None,
+    transfers: InMemoryTransferRepository | None = None,
     clock: Callable[[], float] = time.time,
 ) -> FastAPI:
     """Build the API; pass repositories/chain/clock to share or seed state (tests).
@@ -39,6 +42,7 @@ def create_app(
     )
     app.state.events = events if events is not None else InMemoryEventRepository()
     app.state.tickets = tickets if tickets is not None else InMemoryTicketRepository()
+    app.state.transfers = transfers if transfers is not None else InMemoryTransferRepository()
     app.state.challenges = challenges if challenges is not None else ChallengeStore()
     app.state.chain = chain if chain is not None else MockChain()
     app.state.clock = clock
@@ -46,6 +50,7 @@ def create_app(
     problems.install(app)
     app.include_router(events_router)
     app.include_router(tickets_router)
+    app.include_router(transfers_router)
     app.include_router(gate_router)
     return app
 

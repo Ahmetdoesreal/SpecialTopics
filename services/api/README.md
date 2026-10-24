@@ -43,3 +43,34 @@ the tagged digest → first use only (`already_used` returns `first_checkin_at`)
 A nonce is burned as soon as it is matched, so it can never be tried twice.
 A body without a valid `ticket_id` gets `422`, since a GateVerifyResult must name
 the ticket. Challenges and tickets are in memory in v1; API-04 fills tickets.
+
+## Mint and tickets (API-04)
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `POST` | `/events/{event_id}/mint` | `202` MintJob; the chain work runs after the response. `409 event_not_draft` unless draft |
+| `GET` | `/tickets` | filters `event_id`, `holder_pubkey`; `422` for malformed filters |
+| `GET` | `/tickets/{ticket_id}` | `id` is the mint outpoint and never changes; `outpoint` is where the ticket is now |
+| `POST` | `/tickets/{ticket_id}/assign` | `{holder_pubkey}`; `409 ticket_not_unassigned`; `502 chain_error` if the chain refuses |
+
+v1 runs against `MockChain` (no bitcoind). Assignment locks the output until the
+event's estimated end block plus 288 blocks (`contracts/bitcoin-params.json`).
+
+## Transfer requests and resale rules (API-07)
+
+`POST /tickets/{ticket_id}/transfers` with `{to_pubkey, price}` checks the rules in
+`campus_tickets_api.rules` and stores a `pending` request (`201` TransferRequest).
+Every broken rule is listed in a `422` with `code: rule_violation`:
+
+| Rule | `errors[].code` | `field` |
+| --- | --- | --- |
+| price ≤ `resale_cap` (≤ original price) | `price_above_resale_cap`, `price_above_original` | `/price` |
+| at most 3 transfers after the first assignment | `max_transfers_reached` | `""` |
+| used (status `used` or `checked_in_at` set) | `ticket_used` | `""` |
+| void / never assigned | `ticket_void`, `ticket_unassigned` | `""` |
+| new key differs from the holder | `same_holder` | `/to_pubkey` |
+
+A malformed body is `422 validation_failed`, a second pending request for the same
+ticket is `409 transfer_pending`. In v1 the rules read the in-memory ticket state
+written by assignment and the gate (API-10); v2 reads the Oxigraph store. The
+request is completed by the signed PSBT in API-08.
