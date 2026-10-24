@@ -112,3 +112,20 @@
   font-size: 0.875rem;
   color: var(--ct-color-text-muted);
 }
+
+.wallet__actions {
+  display: flex;
+  gap: var(--ct-space-sm);
+  justify-content: flex-end;
+  margin-top: var(--ct-space-md);
+}
+
+.wallet__scanner video {
+  width: 100%;
+  border-radius: var(--ct-radius-md);
+}
+
+.wallet__response {
+  display: grid;
+  gap: var(--ct-space-sm);
+}

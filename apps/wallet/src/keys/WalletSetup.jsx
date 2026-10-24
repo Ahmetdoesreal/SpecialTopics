@@ -1,5 +1,6 @@
 import { Button, Card, Notice, QrCode } from "@campus-tickets/ui";
 import { useState } from "react";
+import { GateCheckIn } from "../gate/GateCheckIn.jsx";
 import { TicketList } from "../tickets/TicketList.jsx";
 import { useWallet } from "./useWallet.js";
 
@@ -46,17 +47,36 @@ function PublicKey({ publicKey, clipboard }) {
 }
 
 /** First-run wallet creation; once a wallet exists, its tickets (with `api`) and holder key. */
-export function WalletSetup({ walletOptions, api, clipboard = globalThis.navigator?.clipboard }) {
+export function WalletSetup({
+  walletOptions,
+  api,
+  clipboard = globalThis.navigator?.clipboard,
+  cameraProps,
+  now,
+}) {
   const wallet = useWallet(walletOptions);
+  const [checkingIn, setCheckingIn] = useState(null);
 
   if (wallet.status === "loading") {
     return <p className="wallet__hint" role="status">Cüzdan yükleniyor…</p>;
   }
 
+  if (wallet.status === "ready" && checkingIn) {
+    return (
+      <GateCheckIn
+        ticket={checkingIn}
+        sign={wallet.sign}
+        onClose={() => setCheckingIn(null)}
+        cameraProps={cameraProps}
+        now={now}
+      />
+    );
+  }
+
   if (wallet.status === "ready") {
     return (
       <>
-        {api && <TicketList api={api} publicKey={wallet.wallet.publicKey} />}
+        {api && <TicketList api={api} publicKey={wallet.wallet.publicKey} onCheckIn={setCheckingIn} />}
         <PublicKey publicKey={wallet.wallet.publicKey} clipboard={clipboard} />
         <UnencryptedWarning />
       </>

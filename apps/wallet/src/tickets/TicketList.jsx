@@ -26,7 +26,7 @@ export function shortTicketId(id) {
   return `${txid.slice(0, 8)}…:${vout}`;
 }
 
-function TicketCard({ ticket }) {
+function TicketCard({ ticket, onCheckIn }) {
   const { event } = ticket;
   const title = event?.name ?? ticket.event_id;
   return (
@@ -52,12 +52,17 @@ function TicketCard({ ticket }) {
         Bilet <code title={ticket.id}>{shortTicketId(ticket.id)}</code>
         {ticket.transfer_count > 0 && ` · ${ticket.transfer_count} kez devredildi`}
       </p>
+      {onCheckIn && ticket.status === "assigned" && (
+        <Button fullWidth onClick={() => onCheckIn(ticket)}>
+          Kapıda göster
+        </Button>
+      )}
     </Card>
   );
 }
 
 /** The holder's tickets from GET /tickets?holder_pubkey=, as cards. */
-export function TicketList({ api, publicKey }) {
+export function TicketList({ api, publicKey, onCheckIn }) {
   const { status, tickets, error, refresh } = useTickets(api, publicKey);
   const busy = status === "loading" || status === "refreshing";
 
@@ -89,7 +94,7 @@ export function TicketList({ api, publicKey }) {
       {tickets.length > 0 && (
         <ul className="wallet__ticket-list">
           {tickets.map((ticket) => (
-            <TicketCard key={ticket.id} ticket={ticket} />
+            <TicketCard key={ticket.id} ticket={ticket} onCheckIn={onCheckIn} />
           ))}
         </ul>
       )}

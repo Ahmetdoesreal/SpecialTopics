@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { signWithWallet } from "../gate/gateMessage.js";
 import { openWalletStore } from "./storage.js";
 import { createWallet, loadWallet, requestPersistentStorage } from "./wallet.js";
 
@@ -44,5 +45,12 @@ export function useWallet({ openStore = openWalletStore, storage, now } = {}) {
     }
   }, [now, storage]);
 
-  return { ...state, create };
+  /** Sign a gate challenge for a ticket with the stored holder key (WALLET-07). */
+  const sign = useCallback(async (challenge, ticket) => {
+    const store = storeRef.current;
+    if (!store) throw new Error("wallet is not open");
+    return signWithWallet(store, challenge, ticket);
+  }, []);
+
+  return { ...state, create, sign };
 }

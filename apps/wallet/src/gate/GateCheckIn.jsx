@@ -1,0 +1,141 @@
+import { Button, Card, Notice, QrCode, QrScanner } from "@campus-tickets/ui";
+import { useEffect, useRef, useState } from "react";
+import { parseChallenge } from "./gateMessage.js";
+import { CAMERA_TEXT, useCameraStream } from "./useCameraStream.js";
+
+const SCAN_NOTICES = {
+  not_challenge: "Bu bir kapı QR'ı değil. Kapı ekranındaki QR'ı okutun.",
+  other_event: "Bu QR başka bir etkinliğin kapısına ait.",
+  sign_failed: "Bilet imzalanamadı. Cüzdanı yeniden açıp tekrar deneyin.",
+};
+
+function useSecondsLeft(expiresAt, now) {
+  const [left, setLeft] = useState(() => Math.max(0, expiresAt - Math.floor(now() / 1000)));
+  useEffect(() => {
+    const tick = () => setLeft(Math.max(0, expiresAt - Math.floor(now() / 1000)));
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [expiresAt, now]);
+  return left;
+}
+
+function ResponseQr({ response, now, onDone, onRescan }) {
+  const secondsLeft = useSecondsLeft(response.expires_at, now);
+  const payload = JSON.stringify(response);
+  return (
+    <div className="wallet__response" data-payload={payload}>
+      {secondsLeft > 0 ? (
+        <>
+          <p className="wallet__hint">Bu QR&apos;ı kapıdaki görevliye gösterin.</p>
+          <div className="wallet__qr">
+            <QrCode value={payload} label="Giriş yanıtı QR kodu" size={288} />
+          </div>
+          <p className="wallet__hint" aria-live="off">
+            Kalan süre: {secondsLeft} sn
+          </p>
+        </>
+      ) : (
+        <Notice tone="warning" title="Kapı QR'ının süresi doldu.">
+          Kapıdaki yeni QR&apos;ı okutun.
+        </Notice>
+      )}
+      <div className="wallet__actions">
+        <Button variant="secondary" onClick={onRescan}>
+          Yeniden okut
+        </Button>
+        <Button onClick={onDone}>Tamam</Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Check-in at the gate for one ticket: scan the gate's challenge QR, sign it
+ * with the holder key (`sign(challenge, ticket)`), show the signed response QR.
+ */
+export function GateCheckIn({ ticket, sign, onClose, cameraProps = {}, now = Date.now }) {
+  const { mediaDevices, secureContext, scannerProps } = cameraProps;
+  const camera = useCameraStream({ mediaDevices, secureContext });
+  const [response, setResponse] = useState(null);
+  const [notice, setNotice] = useState(null);
+  const busy = useRef(false);
+  const { start, stop } = camera;
+
+  useEffect(() => {
+    if (!response) start();
+  }, [response, start]);
+
+  async function handleDecode(text) {
+    if (busy.current) return;
+    const parsed = parseChallenge(text);
+    if (!parsed.ok) return setNotice("not_challenge");
+    if (parsed.challenge.event_id !== ticket.event_id) return setNotice("other_event");
+    busy.current = true;
+    try {
+      const signed = await sign(parsed.challenge, ticket);
+      stop();
+      setNotice(null);
+      setResponse(signed);
+    } catch {
+      setNotice("sign_failed");
+    } finally {
+      busy.current = false;
+    }
+    return undefined;
+  }
+
+  const title = ticket.event?.name ?? ticket.event_id;
+  return (
+    <Card title={`Kapıda giriş · ${title}`}>
+      {response ? (
+        <ResponseQr
+          response={response}
+          now={now}
+          onDone={onClose}
+          onRescan={() => {
+            setResponse(null);
+          }}
+        />
+      ) : (
+        <>
+          <p className="wallet__hint">Kapı ekranındaki QR kodunu okutun.</p>
+          {camera.status === "error" && (
+            <Notice tone="danger" title="Kamera kullanılamıyor.">
+              {CAMERA_TEXT[camera.error]}
+            </Notice>
+          )}
+          {camera.status === "starting" && (
+            <p className="wallet__hint" role="status">
+              Kamera açılıyor…
+            </p>
+          )}
+          {camera.stream && (
+            <QrScanner
+              stream={camera.stream}
+              onDecode={handleDecode}
+              label="Kapı QR kodu tarayıcı"
+              className="wallet__scanner"
+              {...scannerProps}
+            />
+          )}
+          {notice && (
+            <Notice tone={notice === "sign_failed" ? "danger" : "warning"} title="Okunamadı.">
+              {SCAN_NOTICES[notice]}
+            </Notice>
+          )}
+          <div className="wallet__actions">
+            {camera.status === "error" && (
+              <Button variant="secondary" onClick={start}>
+                Tekrar dene
+              </Button>
+            )}
+            <Button variant="secondary" onClick={onClose}>
+              Vazgeç
+            </Button>
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}
