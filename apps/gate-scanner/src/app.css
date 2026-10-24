@@ -47,3 +47,18 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+.gate__facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--ct-space-xs) var(--ct-space-md);
+  margin: 0 0 var(--ct-space-md);
+}
+
+.gate__facts dt {
+  color: var(--ct-color-text-muted);
+}
+
+.gate__facts dd {
+  margin: 0;
+}

@@ -1,6 +1,7 @@
 import { Button, Card, Notice, QrCode, TextField } from "@campus-tickets/ui";
 import { useRef, useState } from "react";
 import { CameraGate } from "../camera/CameraGate.jsx";
+import { OfflineList } from "../offline/OfflineList.jsx";
 import { REASON_TEXT, formatTime, parseGateResponse } from "./parseResponse.js";
 import { useChallenge } from "./useChallenge.js";
 
@@ -84,7 +85,7 @@ function ResultNotice({ result }) {
   );
 }
 
-function ChallengeStation({ api, settings, onEditSettings, cameraProps, now }) {
+function ChallengeStation({ api, settings, onEditSettings, cameraProps, now, offlineStore }) {
   const challenge = useChallenge(api, settings, { now });
   const [result, setResult] = useState(null);
   const busy = useRef(false);
@@ -152,12 +153,13 @@ function ChallengeStation({ api, settings, onEditSettings, cameraProps, now }) {
         <ResultNotice result={result} />
       </div>
       <CameraGate onDecode={handleDecode} {...cameraProps} />
+      <OfflineList api={api} eventId={settings.eventId} storeOptions={offlineStore} />
     </>
   );
 }
 
 /** Gate check-in: show a challenge QR, scan the wallet's signed answer, verify it. */
-export function CheckIn({ api, storage = globalThis.localStorage, cameraProps, now }) {
+export function CheckIn({ api, storage = globalThis.localStorage, cameraProps, now, offlineStore }) {
   const [settings, setSettings] = useState(() => loadSettings(storage));
   const [editing, setEditing] = useState(settings === null);
 
@@ -181,6 +183,7 @@ export function CheckIn({ api, storage = globalThis.localStorage, cameraProps, n
       onEditSettings={() => setEditing(true)}
       cameraProps={cameraProps}
       now={now}
+      offlineStore={offlineStore}
     />
   );
 }

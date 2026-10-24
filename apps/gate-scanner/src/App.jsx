@@ -3,7 +3,7 @@ import { CheckIn } from "./checkin/CheckIn.jsx";
 
 const defaultApi = createGateApi();
 
-export function App({ api = defaultApi, storage, mediaDevices, secureContext, scannerProps, now }) {
+export function App({ api = defaultApi, storage, mediaDevices, secureContext, scannerProps, now, offlineStore }) {
   return (
     <div className="gate">
       <header className="gate__header">
@@ -14,6 +14,7 @@ export function App({ api = defaultApi, storage, mediaDevices, secureContext, sc
           api={api}
           storage={storage}
           now={now}
+          offlineStore={offlineStore}
           cameraProps={{ mediaDevices, secureContext, scannerProps }}
         />
       </main>
