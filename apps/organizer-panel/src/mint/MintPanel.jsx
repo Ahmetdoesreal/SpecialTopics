@@ -13,7 +13,7 @@ import {
  * Start minting a draft event's tickets and follow the progress by polling
  * GET /events/{id} (the contract has no separate mint-status endpoint).
  */
-export function MintPanel({ api, events, pollMs = 1000, onMinted }) {
+export function MintPanel({ api, events, pollMs = 1000, onStarted, onMinted }) {
   const drafts = events.filter((event) => event.status === "draft");
   const [selectedId, setSelectedId] = useState("");
   const [confirmed, setConfirmed] = useState(false);
@@ -51,6 +51,7 @@ export function MintPanel({ api, events, pollMs = 1000, onMinted }) {
       await api.mintEvent(selected.id);
       setTracked({ ...selected, status: "minting", mint_txid: null });
       setConfirmed(false);
+      onStarted?.(selected.id);
     } catch (startError) {
       setError(startError.problem?.detail ?? startError.message);
     } finally {

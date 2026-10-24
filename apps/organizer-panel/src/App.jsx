@@ -23,7 +23,13 @@ export function App({ api = defaultApi, pollMs }) {
           <EventList {...events} />
         </Card>
         <Card title="Bilet mint">
-          <MintPanel api={api} events={events.events} pollMs={pollMs} onMinted={events.refresh} />
+          <MintPanel
+            api={api}
+            events={events.events}
+            pollMs={pollMs}
+            onStarted={events.refresh}
+            onMinted={events.refresh}
+          />
         </Card>
       </main>
     </div>
