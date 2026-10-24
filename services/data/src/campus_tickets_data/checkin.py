@@ -159,3 +159,24 @@ class CheckInLog:
 
     def is_checked_in(self, mint_outpoint: Outpoint | str) -> bool:
         return str(checkin_iri(mint_outpoint)) in self.store
+
+    # --- Queries -----------------------------------------------------------------
+
+    def _tickets(self, event: URIRef | None) -> list[Outpoint]:
+        where = f"; ct:forEvent <{event}> " if event is not None else ""
+        rows = self.store.oxigraph.query(
+            _PREFIXES
+            + f"SELECT ?t WHERE {{ GRAPH ?g {{ ?g a ct:CheckIn ; ct:ticket ?t {where}}} }}"
+        )
+        return [Outpoint.parse(row["t"].value.rsplit("/", 1)[-1]) for row in rows]
+
+    def check_ins(self, event: URIRef | str | None = None) -> list[CheckIn]:
+        """Check-ins (all, or for one event IRI) in entry order."""
+        event_node = URIRef(str(event)) if event is not None else None
+        found = [self.get(ticket) for ticket in self._tickets(event_node)]
+        return sorted(found, key=lambda c: (c.at, str(c.ticket)))
+
+    def count(self, event: URIRef | str | None = None) -> int:
+        """Number of tickets used (all, or for one event IRI)."""
+        event_node = URIRef(str(event)) if event is not None else None
+        return len(self._tickets(event_node))

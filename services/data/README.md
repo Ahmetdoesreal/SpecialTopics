@@ -40,3 +40,21 @@ aynı bilete ait olmalı (`TicketMismatchError`) ve daha önce harcanmamış olm
 atanmış çıktıyı harcayabilir. Aynı işlemi tekrar yazmak etkisizdir; aynı txid
 altında farklı veri `ConflictingTransactionError` verir. İş kuralları (en çok 3
 transfer, fiyat sınırı) `API-07`'dedir; bu katman zincirde olanı kaydeder.
+
+## Check-in kaydı (DATA-07)
+
+`campus_tickets_data.CheckInLog(store)` kapıdaki girişleri PROV-O etkinliği
+(`ct:CheckIn`) olarak bilete bağlı adlandırılmış grafa (`/checkin/{mint txid}:{vout}`)
+yazar. Graf adı yalnızca bilete bağlı olduğundan bir biletin en çok bir girişi
+olabilir. Bunu depo sağlar: yazım, graf boşsa ekleyen tek bir SPARQL güncellemesidir.
+Aynı bilet için yarışan iki kapıdan yalnızca biri kazanır.
+
+| Metot | İş |
+| --- | --- |
+| `record(mint_outpoint, gate_id=, at=)` | `CheckInResult(accepted, check_in)`: ilk girişte `accepted=True`; sonrakilerde `False` ve ilk girişin kaydı (saat, kapı) |
+| `get(...)`, `is_checked_in(...)` | biletin girişi (yoksa `None`) |
+| `check_ins(event=None)`, `count(event=None)` | tüm girişler veya bir etkinliğin girişleri, giriş sırasıyla |
+
+Giriş, biletin güncel çıktısını (`prov:used`) ve sahibini kaydeder. Kayıtsız bilet
+için `UnknownTicketError`, henüz sahibi olmayan (yalnızca mint edilmiş) bilet için
+`TicketNotAssignedError` döner.
