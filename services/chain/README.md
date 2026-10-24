@@ -40,3 +40,27 @@ bir P2WPKH çıktısıdır (vout `0 .. count-1`); cüzdan girdileri ekler, para 
   (`contracts/bitcoin-params.json` ile aynı; regtest testi düğüm politikasıyla doğrular).
 - `rpc.BitcoinRpc`: stdlib JSON-RPC istemcisi; kullanıcı/parola ya da `.cookie`,
   tutarlar `Decimal`.
+
+## Bileti yeni sahibine taşıyan PSBT (CHAIN-07)
+
+`campus_tickets_chain.move.build_move_psbt(wallet, ticket, new_holder_pubkey, club_pubkey, lock_height)`
+bir bileti bir sonraki sahibine taşıyan imzasız PSBT'yi kurar. İki durumda da kullanılır:
+
+| Taşıma | Girdi (`TicketInput`) | Çıktı |
+| --- | --- | --- |
+| İlk atama | `TicketInput.mint_output(outpoint, club_pubkey, 1000)`: kulübün P2WPKH mint çıktısı | yeni sahibin `TicketScript` P2WSH'si, **vout 0** |
+| Transfer | `TicketInput.holder_output(outpoint, holder_script, 1000)`: mevcut sahibin P2WSH'si | aynı |
+
+- Bilet değerini korur (1000 sat). Ücreti kulüp cüzdanı öder: `walletcreatefundedpsbt`
+  cüzdan girdileri ekler, para üstü **vout 1**'e gider. Ücret girdileri kilitlenir;
+  PSBT reddedilirse ya da `release_move` çağrılırsa serbest bırakılır.
+- Core IF/ELSE bilet script'inin boyutunu çıkaramaz. Transferde girdi ağırlığı en kötü
+  durumla verilir (`ticket_input_weight`: iki imza + seçici + script).
+- Dönen PSBT'de bilet girdisinin `witness_utxo` alanı (transferde ayrıca `witness_script`)
+  ve vout 0'ın `witness_script` alanı doldurulur. `check_move_psbt` doğrular: bilet girdisi
+  bir kez harcanır, vout 0 aynı değerle yeni sahibin script'ine gider, en fazla bir para üstü
+  vardır ve para üstü bir bilet script'ine gitmez.
+- Segwit olduğu için txid imzadan önce bellidir (`MovePsbt.txid`); bilet `txid:0`'a taşınır.
+- İmzalama imzacılara bırakılır. Atamada kulüp cüzdanı tek başına imzalar
+  (`walletprocesspsbt`). Transferin 2-of-2 tanığı `CHAIN-02`'dedir.
+- `psbt.Psbt`: BIP174 v0 okuyucu/yazıcı; bilinmeyen alanları bayt bayt korur.
