@@ -201,3 +201,23 @@
     padding: var(--ct-space-xs) 0;
   }
 }
+
+.panel__scan {
+  display: grid;
+  gap: var(--ct-space-sm);
+}
+
+.panel__scanner {
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 1;
+  border-radius: var(--ct-radius-md);
+  overflow: hidden;
+  background: var(--ct-color-bg);
+}
+
+.panel__scanner video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
