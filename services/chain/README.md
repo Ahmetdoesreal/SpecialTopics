@@ -68,3 +68,30 @@ bir bileti bir sonraki sahibine taşıyan imzasız PSBT'yi kurar. İki durumda d
 - İmzalama imzacılara bırakılır. Atamada kulüp cüzdanı tek başına imzalar
   (`walletprocesspsbt`). Transferin 2-of-2 tanığı `CHAIN-02`'dedir.
 - `psbt.Psbt`: BIP174 v0 okuyucu/yazıcı; bilinmeyen alanları bayt bayt korur.
+
+## Cüzdan fonlama ve ücret havuzu (CHAIN-10)
+
+`campus_tickets_chain.funding` kulüp cüzdanını açar (yoksa oluşturur), fonlar ve
+ücret UTXO havuzunu dolu tutar. Mainnet'i reddeder; yalnızca regtest ve signet.
+
+Her bilet taşıma işlemi ücretini kulübün onaylı bir coin'iyle öder. Tek büyük
+coin olsaydı taşımalar sıraya girerdi: her biri bir öncekinin onaysız para
+üstünü harcardı. Havuz, `campus-tickets/fee-pool` etiketli `count` adet
+`utxo_sat` büyüklüğünde coin tutar (varsayılan 20 × 10.000 sat); böylece aynı
+blokta birçok taşıma fonlanabilir. Doldurma işlemi bilet büyüklüğündeki
+(1.000 sat) coin'leri ve mevcut havuz coin'lerini kilitleyerek harcamaz.
+
+| Ağ | Fonlama |
+| --- | --- |
+| regtest | `mine`: cüzdana 101 blok kazar |
+| signet | `address`: faucet'e yapıştırılacak adres; `wait --min-sat N`: ödeme onaylanana kadar bekler |
+
+```bash
+F="uv run python -m campus_tickets_chain.funding --rpc http://127.0.0.1:38332 --user club --password $SIGNET_RPC_PASSWORD"
+$F address                 # signet faucet'e bu adresi verin
+$F wait --min-sat 250000   # ~10 dk'lık bloklar: onay bekler
+$F refill --fee-rate 2     # havuzu 20 coin'e tamamlar
+$F status
+```
+
+Signet düğümü için `docker/chain/` bölümüne bakın.

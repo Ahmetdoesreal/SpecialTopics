@@ -1,0 +1,301 @@
+"""Club wallet funding and the fee UTXO pool (CHAIN-10).
+
+Every ticket move needs a confirmed coin of the club's to pay its fee
+(CHAIN-07 funds the PSBT from the wallet). One big coin would serialize the
+moves: each one would spend the previous one's unconfirmed change. The pool
+keeps ``count`` coins of ``utxo_sat`` each, labelled ``FEE_POOL_LABEL``, so
+that many moves can be funded in the same block.
+
+Funding the wallet itself:
+
+- regtest: ``mine_to_wallet`` mines coinbase coins to the wallet;
+- signet: coins come from a public faucet. ``receive_address`` gives the
+  address to paste there and ``wait_for_balance`` polls until they confirm.
+
+Mainnet is refused everywhere. CLI: ``python -m campus_tickets_chain.funding``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Any, Protocol
+
+from campus_tickets_chain.mint import SAT_PER_BTC, btc_to_sat
+from campus_tickets_chain.rpc import BitcoinRpc, RpcError
+from campus_tickets_chain.tx import TICKET_OUTPUT_VALUE_SAT
+
+FEE_POOL_LABEL = "campus-tickets/fee-pool"
+FAUCET_LABEL = "campus-tickets/faucet"
+DEFAULT_POOL_COUNT = 20
+# A move is ~250-400 vB; 10,000 sat pays it at 25 sat/vB or more and leaves change.
+DEFAULT_UTXO_SAT = 10_000
+MAX_POOL_COUNT = 200
+ALLOWED_NETWORKS = ("regtest", "signet")
+COINBASE_MATURITY = 100
+
+
+class Rpc(Protocol):
+    def call(self, method: str, *params: Any) -> Any: ...
+
+
+class FundingError(RuntimeError):
+    pass
+
+
+def sat_to_btc(sat: int) -> Decimal:
+    return Decimal(sat) / SAT_PER_BTC
+
+
+def check_network(rpc: Rpc) -> str:
+    """The node's chain name; FundingError unless regtest or signet."""
+    chain = rpc.call("getblockchaininfo")["chain"]
+    if chain not in ALLOWED_NETWORKS:
+        raise FundingError(f"the club wallet runs only on regtest or signet, not {chain!r}")
+    return chain
+
+
+def open_wallet(node: BitcoinRpc, name: str) -> BitcoinRpc:
+    """Load the named wallet, creating it on first use; returns an RPC scoped to it."""
+    check_network(node)
+    if name not in node.call("listwallets"):
+        known = {w["name"] for w in node.call("listwalletdir")["wallets"]}
+        if name in known:
+            node.call("loadwallet", name)
+        else:
+            node.call("createwallet", name)
+    return node.for_wallet(name)
+
+
+def receive_address(wallet: Rpc) -> str:
+    """A fresh bech32 address to paste into a signet faucet."""
+    check_network(wallet)
+    return wallet.call("getnewaddress", FAUCET_LABEL, "bech32")
+
+
+def mine_to_wallet(wallet: Rpc, blocks: int = COINBASE_MATURITY + 1) -> list[str]:
+    """Regtest only: mine ``blocks`` to the wallet (101 makes the first coinbase spendable)."""
+    if check_network(wallet) != "regtest":
+        raise FundingError("mining is only possible on regtest; use a signet faucet")
+    if not 1 <= blocks <= 1000:
+        raise ValueError("blocks must be between 1 and 1000")
+    return wallet.call("generatetoaddress", blocks, wallet.call("getnewaddress", "", "bech32"))
+
+
+def trusted_balance_sat(wallet: Rpc) -> int:
+    """Confirmed coins plus the wallet's own unconfirmed change (Core's "trusted")."""
+    return btc_to_sat(wallet.call("getbalances")["mine"]["trusted"])
+
+
+def wait_for_balance(
+    wallet: Rpc,
+    min_sat: int,
+    *,
+    timeout_s: float = 3600,
+    poll_s: float = 30,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> int:
+    """Poll until the trusted balance reaches ``min_sat``; returns it.
+
+    A faucet payment counts once it confirms; signet blocks come every ~10
+    minutes, so this takes a while.
+    """
+    check_network(wallet)
+    deadline = clock() + timeout_s
+    while True:
+        balance = trusted_balance_sat(wallet)
+        if balance >= min_sat:
+            return balance
+        if clock() >= deadline:
+            raise FundingError(
+                f"balance is {balance} sat after {timeout_s:.0f} s, needed {min_sat}"
+            )
+        sleep(poll_s)
+
+
+# --- Fee pool ---------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class PoolStatus:
+    network: str
+    target_count: int
+    utxo_sat: int
+    confirmed: int  # pool coins with at least one confirmation
+    unconfirmed: int
+    pool_sat: int
+    spendable_sat: int  # trusted wallet balance outside the pool
+
+    @property
+    def missing(self) -> int:
+        """Coins to add to reach the target (unconfirmed coins count as on the way)."""
+        return max(0, self.target_count - self.confirmed - self.unconfirmed)
+
+    @property
+    def ready(self) -> bool:
+        return self.confirmed >= self.target_count
+
+
+def _pool_coins(wallet: Rpc) -> list[dict[str, Any]]:
+    return [c for c in wallet.call("listunspent", 0) if c.get("label") == FEE_POOL_LABEL]
+
+
+def _check_pool_args(count: int, utxo_sat: int) -> None:
+    if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= MAX_POOL_COUNT:
+        raise ValueError(f"pool count must be an integer between 1 and {MAX_POOL_COUNT}")
+    # Never the ticket output size: refills and status must not mistake tickets for fee coins.
+    if isinstance(utxo_sat, bool) or not isinstance(utxo_sat, int) or utxo_sat < 2_000:
+        raise ValueError("fee coins must be whole satoshis, at least 2,000 sat")
+
+
+def pool_status(
+    wallet: Rpc, *, count: int = DEFAULT_POOL_COUNT, utxo_sat: int = DEFAULT_UTXO_SAT
+) -> PoolStatus:
+    _check_pool_args(count, utxo_sat)
+    network = check_network(wallet)
+    coins = _pool_coins(wallet)
+    confirmed = [c for c in coins if c["confirmations"] >= 1]
+    pool_sat = sum(btc_to_sat(c["amount"]) for c in coins)
+    # Pool coins counted in the trusted balance: confirmed, or our own refill in the mempool.
+    trusted_pool_sat = sum(btc_to_sat(c["amount"]) for c in coins if c["safe"])
+    return PoolStatus(
+        network=network,
+        target_count=count,
+        utxo_sat=utxo_sat,
+        confirmed=len(confirmed),
+        unconfirmed=len(coins) - len(confirmed),
+        pool_sat=pool_sat,
+        spendable_sat=trusted_balance_sat(wallet) - trusted_pool_sat,
+    )
+
+
+def _shield(wallet: Rpc) -> list[dict[str, Any]]:
+    """Lock pool coins and ticket-sized coins so a refill never spends them."""
+    already = {(c["txid"], c["vout"]) for c in wallet.call("listlockunspent")}
+    coins = [
+        {"txid": c["txid"], "vout": c["vout"]}
+        for c in wallet.call("listunspent", 0)
+        if (c.get("label") == FEE_POOL_LABEL or btc_to_sat(c["amount"]) <= TICKET_OUTPUT_VALUE_SAT)
+        and (c["txid"], c["vout"]) not in already
+    ]
+    if coins:
+        wallet.call("lockunspent", False, coins)
+    return coins
+
+
+def refill_pool(
+    wallet: Rpc,
+    *,
+    count: int = DEFAULT_POOL_COUNT,
+    utxo_sat: int = DEFAULT_UTXO_SAT,
+    fee_rate_sat_vb: int = 2,
+) -> str | None:
+    """Send the missing pool coins to fresh labelled addresses in one transaction.
+
+    Returns the txid, or None when the pool is already full. Ticket outputs and
+    existing pool coins are never spent to pay for it.
+    """
+    status = pool_status(wallet, count=count, utxo_sat=utxo_sat)
+    if status.missing == 0:
+        return None
+    if not 1 <= fee_rate_sat_vb <= 1000:
+        raise ValueError("fee rate must be between 1 and 1000 sat/vB")
+    needed = status.missing * utxo_sat
+    if status.spendable_sat < needed:
+        raise FundingError(
+            f"{status.missing} fee coins need {needed} sat plus fees; "
+            f"the wallet has {status.spendable_sat} sat outside the pool"
+        )
+    outputs = [
+        {wallet.call("getnewaddress", FEE_POOL_LABEL, "bech32"): sat_to_btc(utxo_sat)}
+        for _ in range(status.missing)
+    ]
+    shielded = _shield(wallet)
+    try:
+        sent = wallet.call(
+            "send", outputs, None, "unset", fee_rate_sat_vb, {"change_type": "bech32"}
+        )
+    except RpcError as exc:
+        raise FundingError(f"could not fund the pool: {exc.message}") from exc
+    finally:
+        if shielded:
+            wallet.call("lockunspent", True, shielded)
+    if not sent.get("complete"):
+        raise FundingError("the wallet could not sign the pool transaction")
+    return sent["txid"]
+
+
+# --- CLI --------------------------------------------------------------------------
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="python -m campus_tickets_chain.funding",
+        description="Fund the club wallet and keep its fee UTXO pool full (regtest/signet).",
+    )
+    parser.add_argument("--rpc", default="http://127.0.0.1:38332", help="node RPC URL")
+    parser.add_argument("--user", help="RPC user")
+    parser.add_argument("--password", help="RPC password")
+    parser.add_argument("--cookie", help="RPC .cookie file instead of user/password")
+    parser.add_argument("--wallet", default="club", help="wallet name (created if missing)")
+    parser.add_argument("--count", type=int, default=DEFAULT_POOL_COUNT)
+    parser.add_argument("--utxo-sat", type=int, default=DEFAULT_UTXO_SAT)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("status", help="balance and pool state")
+    commands.add_parser("address", help="an address for the signet faucet")
+    mine = commands.add_parser("mine", help="regtest: mine coins to the wallet")
+    mine.add_argument("--blocks", type=int, default=COINBASE_MATURITY + 1)
+    wait = commands.add_parser("wait", help="wait for a confirmed balance")
+    wait.add_argument("--min-sat", type=int, required=True)
+    wait.add_argument("--timeout", type=float, default=3600)
+    refill = commands.add_parser("refill", help="top the fee pool up to --count coins")
+    refill.add_argument("--fee-rate", type=int, default=2, help="sat/vB")
+    return parser
+
+
+def _describe(status: PoolStatus) -> str:
+    state = "hazır" if status.ready else f"{status.missing} eksik"
+    return (
+        f"ağ: {status.network}\n"
+        f"havuz: {status.confirmed}/{status.target_count} onaylı, "
+        f"{status.unconfirmed} onay bekliyor ({state}), {status.pool_sat} sat\n"
+        f"havuz dışı kullanılabilir bakiye: {status.spendable_sat} sat"
+    )
+
+
+def main(argv: list[str] | None = None, *, node_factory=BitcoinRpc, out=sys.stdout) -> int:
+    args = _parser().parse_args(argv)
+    try:
+        node = node_factory(
+            args.rpc, user=args.user, password=args.password, cookie_file=args.cookie
+        )
+        wallet = open_wallet(node, args.wallet)
+        if args.command == "status":
+            print(
+                _describe(pool_status(wallet, count=args.count, utxo_sat=args.utxo_sat)), file=out
+            )
+        elif args.command == "address":
+            print(receive_address(wallet), file=out)
+        elif args.command == "mine":
+            print(f"{len(mine_to_wallet(wallet, args.blocks))} blok kazıldı", file=out)
+        elif args.command == "wait":
+            balance = wait_for_balance(wallet, args.min_sat, timeout_s=args.timeout)
+            print(f"bakiye: {balance} sat", file=out)
+        elif args.command == "refill":
+            txid = refill_pool(
+                wallet, count=args.count, utxo_sat=args.utxo_sat, fee_rate_sat_vb=args.fee_rate
+            )
+            print(txid or "havuz zaten dolu", file=out)
+    except (FundingError, ValueError) as exc:
+        print(f"hata: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
