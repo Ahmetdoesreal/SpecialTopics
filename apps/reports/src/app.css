@@ -1,0 +1,21 @@
+.reports {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: var(--ct-space-lg) var(--ct-space-md);
+  box-sizing: border-box;
+}
+
+.reports__header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.reports__hint {
+  margin: var(--ct-space-xs) 0 var(--ct-space-lg);
+  color: var(--ct-color-text-muted);
+}
+
+.reports__main {
+  display: grid;
+  gap: var(--ct-space-lg);
+}
