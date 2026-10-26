@@ -268,7 +268,8 @@ def _describe(status: PoolStatus) -> str:
     )
 
 
-def main(argv: list[str] | None = None, *, node_factory=BitcoinRpc, out=sys.stdout) -> int:
+def main(argv: list[str] | None = None, *, node_factory=BitcoinRpc, out=None) -> int:
+    out = out or sys.stdout  # looked up per call, so redirection and capture work
     args = _parser().parse_args(argv)
     try:
         node = node_factory(
