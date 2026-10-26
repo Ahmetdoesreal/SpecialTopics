@@ -62,3 +62,56 @@
 .gate__facts dd {
   margin: 0;
 }
+
+.gate__station {
+  display: grid;
+  gap: var(--ct-space-md);
+}
+
+/* Full-screen verdict (GATE-10): colour, symbol and words agree. */
+.gate-result {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ct-space-md);
+  padding: var(--ct-space-xl) var(--ct-space-lg);
+  text-align: center;
+}
+
+.gate-result--accepted {
+  background: var(--ct-color-success);
+  color: var(--ct-color-on-success);
+}
+
+.gate-result--rejected {
+  background: var(--ct-color-danger);
+  color: var(--ct-color-on-danger);
+}
+
+.gate-result--warning {
+  background: var(--ct-color-warning);
+  color: var(--ct-color-on-warning);
+}
+
+.gate-result__icon {
+  font-size: min(40vw, 12rem);
+  line-height: 1;
+  font-weight: 800;
+}
+
+.gate-result__title {
+  margin: 0;
+  font-size: clamp(2rem, 9vw, 3.5rem);
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.gate-result__detail {
+  margin: 0;
+  max-width: 28rem;
+  font-size: 1.25rem;
+}

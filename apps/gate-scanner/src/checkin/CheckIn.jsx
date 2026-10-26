@@ -1,8 +1,11 @@
 import { Button, Card, Notice, QrCode, TextField } from "@campus-tickets/ui";
 import { useRef, useState } from "react";
 import { CameraGate } from "../camera/CameraGate.jsx";
+import { feedbackKind } from "../feedback/feedback.js";
+import { useFeedback } from "../feedback/useFeedback.js";
 import { OfflineList } from "../offline/OfflineList.jsx";
-import { REASON_TEXT, formatTime, parseGateResponse } from "./parseResponse.js";
+import { parseGateResponse } from "./parseResponse.js";
+import { ResultScreen } from "./ResultScreen.jsx";
 import { useChallenge } from "./useChallenge.js";
 
 const SLUG = /^[A-Za-z0-9_-]{1,64}$/;
@@ -57,38 +60,26 @@ function GateSettings({ initial, onSave }) {
   );
 }
 
-function ResultNotice({ result }) {
-  if (!result) return null;
-  if (result.kind === "error") {
-    return (
-      <Notice tone="danger" title="Doğrulanamadı.">
-        Sunucuya ulaşılamadı. Tekrar okutun.
-      </Notice>
-    );
-  }
-  if (result.kind === "accepted") {
-    return (
-      <Notice tone="success" title="Giriş onaylandı.">
-        Bilet <code>{result.ticketId.slice(0, 12)}…</code>
-      </Notice>
-    );
-  }
-  const extra =
-    result.reason === "already_used" && result.firstCheckinAt
-      ? ` İlk giriş: ${formatTime(result.firstCheckinAt)}.`
-      : "";
-  const title = result.kind === "local" ? "Okunamadı." : "Giriş reddedildi.";
-  return (
-    <Notice tone="danger" title={title}>
-      {(REASON_TEXT[result.reason] ?? result.reason) + extra}
-    </Notice>
-  );
-}
-
-function ChallengeStation({ api, settings, onEditSettings, cameraProps, now, offlineStore }) {
+function ChallengeStation({
+  api,
+  settings,
+  onEditSettings,
+  cameraProps,
+  now,
+  offlineStore,
+  storage,
+  feedbackFactory,
+  holdMs,
+}) {
   const challenge = useChallenge(api, settings, { now });
-  const [result, setResult] = useState(null);
+  const [result, setResultState] = useState(null);
   const busy = useRef(false);
+  const feedback = useFeedback({ storage, factory: feedbackFactory });
+
+  function setResult(next) {
+    setResultState(next);
+    feedback.play(feedbackKind(next));
+  }
 
   async function handleDecode(text) {
     if (busy.current || !challenge.challenge) return;
@@ -114,7 +105,8 @@ function ChallengeStation({ api, settings, onEditSettings, cameraProps, now, off
   }
 
   return (
-    <>
+    // Browsers start audio only after a gesture: any tap at the station unlocks it.
+    <div className="gate__station" onPointerDown={feedback.unlock}>
       <Card title={`${settings.eventId} · ${settings.gateId}`}>
         {challenge.status === "error" && (
           <Notice tone="danger" title="QR alınamadı.">
@@ -147,19 +139,39 @@ function ChallengeStation({ api, settings, onEditSettings, cameraProps, now, off
           <Button variant="secondary" onClick={onEditSettings}>
             Ayarlar
           </Button>
+          <Button
+            variant="secondary"
+            aria-pressed={feedback.settings.sound}
+            onClick={() => feedback.update({ sound: !feedback.settings.sound })}
+          >
+            {feedback.settings.sound ? "Ses açık" : "Ses kapalı"}
+          </Button>
+          <Button
+            variant="secondary"
+            aria-pressed={feedback.settings.vibration}
+            onClick={() => feedback.update({ vibration: !feedback.settings.vibration })}
+          >
+            {feedback.settings.vibration ? "Titreşim açık" : "Titreşim kapalı"}
+          </Button>
         </div>
       </Card>
-      <div aria-live="assertive">
-        <ResultNotice result={result} />
-      </div>
+      <ResultScreen result={result} onDismiss={() => setResultState(null)} holdMs={holdMs} />
       <CameraGate onDecode={handleDecode} {...cameraProps} />
       <OfflineList api={api} eventId={settings.eventId} storeOptions={offlineStore} />
-    </>
+    </div>
   );
 }
 
 /** Gate check-in: show a challenge QR, scan the wallet's signed answer, verify it. */
-export function CheckIn({ api, storage = globalThis.localStorage, cameraProps, now, offlineStore }) {
+export function CheckIn({
+  api,
+  storage = globalThis.localStorage,
+  cameraProps,
+  now,
+  offlineStore,
+  feedbackFactory,
+  holdMs,
+}) {
   const [settings, setSettings] = useState(() => loadSettings(storage));
   const [editing, setEditing] = useState(settings === null);
 
@@ -184,6 +196,9 @@ export function CheckIn({ api, storage = globalThis.localStorage, cameraProps, n
       cameraProps={cameraProps}
       now={now}
       offlineStore={offlineStore}
+      storage={storage}
+      feedbackFactory={feedbackFactory}
+      holdMs={holdMs}
     />
   );
 }
