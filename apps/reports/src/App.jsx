@@ -1,20 +1,124 @@
+import { useMemo, useState } from "react";
+import { SelectField } from "@campus-tickets/ui";
+import { ChartCard } from "./ChartCard.jsx";
+import { ColumnChart } from "./charts/ColumnChart.jsx";
+import { DataTable } from "./charts/DataTable.jsx";
+import { GroupedColumnChart } from "./charts/GroupedColumnChart.jsx";
+import { SERIES_COLORS } from "./charts/palette.js";
 import { SAMPLE_REPORT } from "./data/sample.js";
-import { eventsByDate, formatDate } from "./data/report.js";
+import { StatTiles } from "./StatTiles.jsx";
+import {
+  checkinsFor,
+  eventsByDate,
+  formatCount,
+  formatDate,
+  formatHour,
+  formatPercent,
+  isPast,
+  METRIC_LABELS,
+  METRICS,
+  totals,
+} from "./data/report.js";
 
-/** Report screen shell; charts arrive in the next step. */
+const SERIES = METRICS.map((key) => ({ key, label: METRIC_LABELS[key], color: SERIES_COLORS[key] }));
+
+/**
+ * Report screen: headline totals, tickets per event, check-ins by hour.
+ * "Past" is judged at the report's own `generated_at`, so the numbers and
+ * the attendance rate always describe the same moment.
+ */
 export function App({ report = SAMPLE_REPORT }) {
+  const now = Date.parse(report.generated_at);
+  const events = useMemo(() => eventsByDate(report), [report]);
+  const withCheckins = events.filter((e) => checkinsFor(report, e.event_id).length > 0);
+  const [selected, setSelected] = useState(withCheckins.at(-1)?.event_id ?? "");
+  const hourly = checkinsFor(report, selected);
+  const selectedEvent = events.find((e) => e.event_id === selected);
+
   return (
     <div className="reports">
       <header className="reports__header">
         <h1>Raporlar</h1>
-        <p className="reports__hint">Örnek veri · {formatDate(report.generated_at)}</p>
+        <p className="reports__hint">
+          Örnek veri · {formatDate(report.generated_at)} itibarıyla
+        </p>
       </header>
       <main className="reports__main">
-        <ul>
-          {eventsByDate(report).map((event) => (
-            <li key={event.event_id}>{event.name}</li>
-          ))}
-        </ul>
+        <StatTiles totals={totals(report, now)} />
+
+        <ChartCard
+          title="Etkinlik başına biletler"
+          subtitle="Üretilen, en az bir kez transfer edilen ve kapıda kullanılan biletler"
+          chart={
+            <GroupedColumnChart
+              title="Etkinlik başına üretilen, transfer edilen ve kullanılan biletler"
+              series={SERIES}
+              groups={events.map((e) => ({
+                key: e.event_id,
+                label: e.name,
+                values: Object.fromEntries(METRICS.map((m) => [m, e[m]])),
+              }))}
+            />
+          }
+          table={
+            <DataTable
+              caption="Etkinlik başına biletler"
+              columns={[
+                { key: "name", label: "Etkinlik" },
+                { key: "date", label: "Tarih" },
+                ...METRICS.map((m) => ({ key: m, label: METRIC_LABELS[m], numeric: true })),
+                { key: "attendance", label: "Katılım", numeric: true },
+              ]}
+              rows={events.map((e) => ({
+                key: e.event_id,
+                name: e.name,
+                date: formatDate(e.starts_at),
+                ...Object.fromEntries(METRICS.map((m) => [m, formatCount(e[m])])),
+                attendance: isPast(e, now) ? formatPercent(e.used / e.minted) : "—",
+              }))}
+            />
+          }
+        />
+
+        {withCheckins.length > 0 && (
+          <ChartCard
+            title="Saatlik check-in"
+            subtitle={selectedEvent && formatDate(selectedEvent.starts_at)}
+            controls={
+              <SelectField
+                label="Etkinlik"
+                value={selected}
+                onChange={(e) => setSelected(e.target.value)}
+                options={withCheckins.map((e) => ({ value: e.event_id, label: e.name }))}
+              />
+            }
+            chart={
+              <ColumnChart
+                title={`${selectedEvent?.name ?? ""} için saatlik check-in sayısı`}
+                valueLabel="check-in"
+                points={hourly.map((row) => ({
+                  key: row.hour,
+                  label: formatHour(row.hour),
+                  value: row.count,
+                }))}
+              />
+            }
+            table={
+              <DataTable
+                caption={`${selectedEvent?.name ?? ""} · saatlik check-in`}
+                columns={[
+                  { key: "hour", label: "Saat" },
+                  { key: "count", label: "Check-in", numeric: true },
+                ]}
+                rows={hourly.map((row) => ({
+                  key: row.hour,
+                  hour: formatHour(row.hour),
+                  count: formatCount(row.count),
+                }))}
+              />
+            }
+          />
+        )}
       </main>
     </div>
   );
