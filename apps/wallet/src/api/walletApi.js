@@ -1,4 +1,4 @@
-// Read-only client for the ticket endpoints of contracts/openapi.yaml.
+// Client for the ticket endpoints of contracts/openapi.yaml.
 // In development the Vite server proxies /api to services/api (no CORS needed).
 
 export class ApiError extends Error {
@@ -18,15 +18,17 @@ export class NetworkError extends Error {
 }
 
 export function createWalletApi({ baseUrl = "/api", fetch = globalThis.fetch, timeoutMs = 8000 } = {}) {
-  async function get(path) {
+  async function request(path, { method = "GET", body } = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const headers = { Accept: "application/json" };
+    if (body !== undefined) headers["Content-Type"] = "application/json";
     let response;
     try {
-      response = await fetch(`${baseUrl}${path}`, {
-        headers: { Accept: "application/json" },
-        signal: controller.signal,
-      });
+      const init = { headers, signal: controller.signal };
+      if (method !== "GET") init.method = method; // GETs stay exactly as before
+      if (body !== undefined) init.body = JSON.stringify(body);
+      response = await fetch(`${baseUrl}${path}`, init);
     } catch (error) {
       throw new NetworkError(error);
     } finally {
@@ -43,10 +45,18 @@ export function createWalletApi({ baseUrl = "/api", fetch = globalThis.fetch, ti
     return payload;
   }
 
+  const get = (path) => request(path);
+
   return {
     /** GET /tickets?holder_pubkey= -> Ticket[] held by this key. */
     listTickets: (holderPubkey) => get(`/tickets?holder_pubkey=${encodeURIComponent(holderPubkey)}`),
     /** GET /events/{id} -> Event (name, venue and dates for the ticket card). */
     getEvent: (eventId) => get(`/events/${encodeURIComponent(eventId)}`),
+    /** POST /tickets/{id}/transfers -> TransferRequest (201), or 422 rule_violation / 409. */
+    requestTransfer: (ticketId, { to_pubkey, price }) =>
+      request(`/tickets/${encodeURIComponent(ticketId)}/transfers`, {
+        method: "POST",
+        body: { to_pubkey, price },
+      }),
   };
 }
