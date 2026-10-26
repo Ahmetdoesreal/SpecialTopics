@@ -2,6 +2,7 @@ import { Button, Card, Notice, QrCode } from "@campus-tickets/ui";
 import { useState } from "react";
 import { GateCheckIn } from "../gate/GateCheckIn.jsx";
 import { TicketList } from "../tickets/TicketList.jsx";
+import { TransferForm } from "../transfers/TransferForm.jsx";
 import { useWallet } from "./useWallet.js";
 
 export function UnencryptedWarning() {
@@ -56,6 +57,7 @@ export function WalletSetup({
 }) {
   const wallet = useWallet(walletOptions);
   const [checkingIn, setCheckingIn] = useState(null);
+  const [transferring, setTransferring] = useState(null);
 
   if (wallet.status === "loading") {
     return <p className="wallet__hint" role="status">Cüzdan yükleniyor…</p>;
@@ -73,10 +75,28 @@ export function WalletSetup({
     );
   }
 
+  if (wallet.status === "ready" && transferring && api) {
+    return (
+      <TransferForm
+        ticket={transferring}
+        api={api}
+        onClose={() => setTransferring(null)}
+        cameraProps={cameraProps}
+      />
+    );
+  }
+
   if (wallet.status === "ready") {
     return (
       <>
-        {api && <TicketList api={api} publicKey={wallet.wallet.publicKey} onCheckIn={setCheckingIn} />}
+        {api && (
+          <TicketList
+            api={api}
+            publicKey={wallet.wallet.publicKey}
+            onCheckIn={setCheckingIn}
+            onTransfer={setTransferring}
+          />
+        )}
         <PublicKey publicKey={wallet.wallet.publicKey} clipboard={clipboard} />
         <UnencryptedWarning />
       </>

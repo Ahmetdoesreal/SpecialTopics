@@ -1,5 +1,6 @@
 import { Button, Card, Notice } from "@campus-tickets/ui";
 import { NetworkError } from "../api/walletApi.js";
+import { ticketBlock } from "../transfers/transferRules.js";
 import { useTickets } from "./useTickets.js";
 
 export const STATUS_LABELS = {
@@ -26,7 +27,7 @@ export function shortTicketId(id) {
   return `${txid.slice(0, 8)}…:${vout}`;
 }
 
-function TicketCard({ ticket, onCheckIn }) {
+function TicketCard({ ticket, onCheckIn, onTransfer }) {
   const { event } = ticket;
   const title = event?.name ?? ticket.event_id;
   return (
@@ -57,12 +58,17 @@ function TicketCard({ ticket, onCheckIn }) {
           Kapıda göster
         </Button>
       )}
+      {onTransfer && ticketBlock(ticket, event) === null && (
+        <Button variant="secondary" fullWidth onClick={() => onTransfer(ticket)}>
+          Devret
+        </Button>
+      )}
     </Card>
   );
 }
 
 /** The holder's tickets from GET /tickets?holder_pubkey=, as cards. */
-export function TicketList({ api, publicKey, onCheckIn }) {
+export function TicketList({ api, publicKey, onCheckIn, onTransfer }) {
   const { status, tickets, error, refresh } = useTickets(api, publicKey);
   const busy = status === "loading" || status === "refreshing";
 
@@ -94,7 +100,7 @@ export function TicketList({ api, publicKey, onCheckIn }) {
       {tickets.length > 0 && (
         <ul className="wallet__ticket-list">
           {tickets.map((ticket) => (
-            <TicketCard key={ticket.id} ticket={ticket} onCheckIn={onCheckIn} />
+            <TicketCard key={ticket.id} ticket={ticket} onCheckIn={onCheckIn} onTransfer={onTransfer} />
           ))}
         </ul>
       )}
