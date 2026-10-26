@@ -1,0 +1,43 @@
+# Signet node for the club wallet (CHAIN-10). Separate from the regtest stack
+# in ../docker-compose.yml so it can run on its own and keep its chain data.
+#
+#   SIGNET_RPC_PASSWORD=... docker compose -f docker/chain/compose.yml up -d
+#
+# Reuses the pinned, checksum-verified Bitcoin Core image from ../bitcoind.
+name: campus-tickets-signet
+
+services:
+  signet:
+    build:
+      context: ../bitcoind
+    image: campus-tickets/bitcoind:29.0
+    command:
+      - -conf=/etc/bitcoin/bitcoin.conf
+      - -datadir=/home/bitcoin/.bitcoin
+      - -rpcuser=${SIGNET_RPC_USER:-club}
+      # No default: signet RPC controls a funded (if valueless) wallet.
+      - -rpcpassword=${SIGNET_RPC_PASSWORD:?set SIGNET_RPC_PASSWORD}
+    ports:
+      # RPC on localhost only; P2P open so the node can serve peers if wanted.
+      - "127.0.0.1:38332:38332"
+      - "38333:38333"
+    volumes:
+      - ./bitcoin.conf:/etc/bitcoin/bitcoin.conf:ro
+      - signet-data:/home/bitcoin/.bitcoin
+    healthcheck:
+      test:
+        - CMD
+        - bitcoin-cli
+        - -signet
+        - -rpcport=38332
+        - -rpcuser=${SIGNET_RPC_USER:-club}
+        - -rpcpassword=${SIGNET_RPC_PASSWORD:?set SIGNET_RPC_PASSWORD}
+        - getblockchaininfo
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  signet-data:
