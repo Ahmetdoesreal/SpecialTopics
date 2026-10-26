@@ -101,6 +101,22 @@ function problem(status, code, title, detail) {
   return new ApiError({ type, title, status, code, detail });
 }
 
+const PUBKEY = /^0[23][0-9a-f]{64}$/;
+const OUTPOINT = /^[0-9a-f]{64}:\d+$/;
+const TICKET_STATUSES = new Set(["unassigned", "assigned", "used", "void"]);
+const BLOCK_INTERVAL_S = 600;
+const LOCK_MARGIN_BLOCKS = 288;
+
+function validation(errors) {
+  return new ApiError({
+    type: "/problems/validation",
+    title: "Validation failed",
+    status: 422,
+    code: "validation_failed",
+    errors,
+  });
+}
+
 function randomTxid() {
   const bytes = new Uint8Array(32);
   globalThis.crypto.getRandomValues(bytes);
@@ -112,9 +128,38 @@ function randomTxid() {
  * draft -> minting (pending) -> minting + mint_txid (broadcast) -> minted, one
  * step every `mintStepMs`; with `mintFailure` it falls back to draft instead.
  */
-export function createMockApi({ latencyMs = 0, mintStepMs = 1500, mintFailure = false } = {}) {
+export function createMockApi({
+  latencyMs = 0,
+  mintStepMs = 1500,
+  mintFailure = false,
+  tipHeight = 200_000,
+  now = () => Date.now(),
+} = {}) {
   const events = new Map();
   const jobs = new Map();
+  const tickets = new Map(); // id -> Ticket, in mint order
+
+  /** Mint outputs become tickets once the mint confirms (vout = ticket number). */
+  function issueTickets(event) {
+    for (let vout = 0; vout < event.capacity; vout += 1) {
+      const id = `${event.mint_txid}:${vout}`;
+      tickets.set(id, {
+        id,
+        event_id: event.id,
+        outpoint: id,
+        status: "unassigned",
+        holder_pubkey: null,
+        transfer_count: 0,
+        checked_in_at: null,
+      });
+    }
+  }
+
+  /** Same rule as services/api: the lock opens a margin after the event ends. */
+  function lockHeightFor(event) {
+    const seconds = Math.max(0, Date.parse(event.ends_at) / 1000 - now() / 1000);
+    return tipHeight + Math.ceil(seconds / BLOCK_INTERVAL_S) + LOCK_MARGIN_BLOCKS;
+  }
 
   function uniqueId(name) {
     const base = slugify(name);
@@ -184,9 +229,52 @@ export function createMockApi({ latencyMs = 0, mintStepMs = 1500, mintFailure = 
         setTimeout(() => {
           job.status = "confirmed";
           event.status = "minted";
+          issueTickets(event);
         }, mintStepMs);
       }, mintStepMs);
       return clone(job);
+    },
+
+    /** GET /tickets?event_id=&status= */
+    async listTickets({ event_id: eventId, status } = {}) {
+      await wait(latencyMs);
+      if (status !== undefined && !TICKET_STATUSES.has(status)) {
+        throw validation([{ field: "status", code: "invalid", message: "Unknown ticket status" }]);
+      }
+      return [...tickets.values()]
+        .filter((t) => (eventId === undefined || t.event_id === eventId) && (status === undefined || t.status === status))
+        .map(clone);
+    },
+
+    /** POST /tickets/{id}/assign: the club moves the mint output to the buyer's key. */
+    async assignTicket(id, holderPubkey) {
+      await wait(latencyMs);
+      const ticket = OUTPOINT.test(id) ? tickets.get(id) : undefined;
+      if (!ticket) throw problem(404, "not_found", "Not found", `No ticket with id ${id}`);
+      if (typeof holderPubkey !== "string" || !PUBKEY.test(holderPubkey)) {
+        throw validation([
+          {
+            field: "/holder_pubkey",
+            code: "invalid_pubkey",
+            message: "holder_pubkey must be a compressed secp256k1 key (66 lower-case hex)",
+          },
+        ]);
+      }
+      if (ticket.status !== "unassigned") {
+        throw problem(
+          409,
+          "ticket_not_unassigned",
+          "Conflict",
+          `ticket ${id} is ${ticket.status}; only unassigned tickets can be assigned`,
+        );
+      }
+      Object.assign(ticket, {
+        outpoint: `${randomTxid()}:0`,
+        holder_pubkey: holderPubkey,
+        status: "assigned",
+        lock_height: lockHeightFor(events.get(ticket.event_id)),
+      });
+      return clone(ticket);
     },
 
     /** Mock-only inspection helper (not in the contract). */
