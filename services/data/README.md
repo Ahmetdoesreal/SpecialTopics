@@ -58,3 +58,26 @@ Aynı bilet için yarışan iki kapıdan yalnızca biri kazanır.
 Giriş, biletin güncel çıktısını (`prov:used`) ve sahibini kaydeder. Kayıtsız bilet
 için `UnknownTicketError`, henüz sahibi olmayan (yalnızca mint edilmiş) bilet için
 `TicketNotAssignedError` döner.
+
+## Etkinlik başına bilet sayıları (DATA-09)
+
+`campus_tickets_data.TicketReport(store)`, tüm adlandırılmış graflar üzerinde tek bir
+SPARQL sorgusuyla her etkinlik için üç sayı döner:
+
+```python
+from campus_tickets_data import TicketReport
+
+report = TicketReport(store)
+report.ticket_counts()   # [EventTicketCounts(event, minted, transferred, used), ...]
+report.counts_for(event_iri("spring-fest-2027"))
+```
+
+| Alan | Anlamı |
+| --- | --- |
+| `minted` | etkinlik için mint işlemiyle üretilen biletler |
+| `transferred` | en az bir kez sahipten sahibe transfer edilen biletler (kulüpten alıcıya ilk atama transfer sayılmaz) |
+| `used` | kapıda check-in yapılmış biletler (DATA-07) |
+
+Bileti mint edilmemiş etkinlikler `ticket_counts()` sonucunda yer almaz; `counts_for`
+bu etkinlikler için sıfır döner. Rapor ekranı (`apps/reports`, MODEL-08) bu sayıları
+gösterir.

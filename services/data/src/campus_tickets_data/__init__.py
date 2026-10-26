@@ -10,6 +10,7 @@ from campus_tickets_data.checkin import (
     checkin_iri,
 )
 from campus_tickets_data.provenance import ProvenanceLog
+from campus_tickets_data.reports import EventTicketCounts, TicketReport
 from campus_tickets_data.store import TicketStore
 
 __all__ = [
@@ -17,8 +18,10 @@ __all__ = [
     "CheckInError",
     "CheckInLog",
     "CheckInResult",
+    "EventTicketCounts",
     "ProvenanceLog",
     "TicketNotAssignedError",
+    "TicketReport",
     "TicketStore",
     "UnknownTicketError",
     "checkin_iri",
