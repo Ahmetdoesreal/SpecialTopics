@@ -88,8 +88,9 @@ class TicketReport:
 
     def counts_for(self, event: URIRef | str) -> EventTicketCounts:
         """Counts for one event; all zero if nothing was minted for it."""
-        node = URIRef(str(event))
-        if not node.startswith(("http://", "https://")) or any(c in node for c in '<> "{}|\\^`'):
+        # Checked as a plain str: rdflib's URIRef.startswith() ignores a tuple of prefixes.
+        iri = str(event)
+        if not iri.startswith(("http://", "https://")) or any(c in iri for c in '<> "{}|\\^`'):
             raise ValueError(f"not an event IRI: {event!r}")
-        found = self._run(node)
-        return found[0] if found else EventTicketCounts(str(node), 0, 0, 0)
+        found = self._run(URIRef(iri))
+        return found[0] if found else EventTicketCounts(iri, 0, 0, 0)
