@@ -78,3 +78,21 @@ Bilet başına sınırlar (`transferCount` ≤ `maxTransfers`, kullanılmış bi
 yeni çıktı eskisinden `prov:wasDerivedFrom`, eskisi `prov:wasInvalidatedBy`).
 `output_chain`, `current_output` ve `transfer_count` (ilk atama sayılmaz) grafı okur;
 çatallanan geçmiş hata verir. Graf yazma `DATA-04`'tedir.
+
+## Sentetik veri üreteci (MODEL-14)
+
+`campus_tickets_model.synthetic.generate(seed, events=5, now=...)` aynı tohum için
+hep aynı veriyi üretir: sözleşme biçiminde (`Event`, `Ticket`, `TransferRequest`)
+etkinlikler, biletler, transferler ve kapı girişleri. Proje kurallarına uyar:
+kapasite ≤ 300, yeniden satış üst sınırı ≤ fiyat, bilet başına en çok 3 transfer,
+transferler etkinlikten önce ve üst sınırın altında, girişler yalnızca başlamış
+etkinliklerin atanmış biletleri için ve bilet başına bir kez.
+
+```bash
+uv run python -m campus_tickets_model.synthetic --seed 7 --events 5 > data.json
+uv run python -m campus_tickets_model.synthetic --seed 7 --report   # rapor ekranı verisi
+```
+
+`--report`, rapor ekranının (`apps/reports`, MODEL-08) okuduğu biçimi verir.
+Anahtarlar ve txid'ler yalnızca biçim olarak doğrudur; gerçek secp256k1 noktası
+ya da işlem değildir, zincirde kullanılmamalıdır.
