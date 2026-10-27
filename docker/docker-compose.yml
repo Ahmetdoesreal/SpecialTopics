@@ -1,5 +1,11 @@
-# Local development stack. INFRA-00 provides the regtest node only;
-# DATA-12 extends this file to the full stack (API + Oxigraph + bitcoind).
+# Local development stack (DATA-12): the API, an Oxigraph SPARQL server and a
+# regtest bitcoind. Everything listens on 127.0.0.1 only.
+#
+#   docker compose -f docker/docker-compose.yml up -d --build --wait
+#
+# v1 note: the API still keeps its data in memory and uses a mock chain; the
+# OXIGRAPH_URL and BITCOIN_RPC_* settings are passed in for the v2 tasks that
+# connect it (API-02, DATA-02, CHAIN-08). The signet node is separate: docker/chain/.
 name: campus-tickets
 
 services:
@@ -35,5 +41,33 @@ services:
       timeout: 5s
       retries: 12
 
+  oxigraph:
+    # Same Oxigraph release as the pyoxigraph pinned in services/data (0.5.8).
+    image: ghcr.io/oxigraph/oxigraph:0.5.8@sha256:ef3daada4e369b98a82f9bb058771e99de0c8f5afd4a9dff899761c31d4cc885
+    command: ["serve", "--location", "/data", "--bind", "0.0.0.0:7878"]
+    ports:
+      - "127.0.0.1:7878:7878"
+    volumes:
+      - oxigraph-data:/data
+
+  api:
+    build:
+      context: ..
+      dockerfile: docker/data/api.Dockerfile
+    image: campus-tickets/api:0.1.0
+    environment:
+      OXIGRAPH_URL: http://oxigraph:7878
+      BITCOIN_RPC_URL: http://bitcoind:18443
+      BITCOIN_RPC_USER: ${BITCOIN_RPC_USER:-regtest}
+      BITCOIN_RPC_PASSWORD: ${BITCOIN_RPC_PASSWORD:-regtest}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      bitcoind:
+        condition: service_healthy
+      oxigraph:
+        condition: service_started
+
 volumes:
   bitcoind-regtest:
+  oxigraph-data:
