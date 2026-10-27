@@ -78,6 +78,9 @@ report.counts_for(event_iri("spring-fest-2027"))
 | `transferred` | en az bir kez sahipten sahibe transfer edilen biletler (kulüpten alıcıya ilk atama transfer sayılmaz) |
 | `used` | kapıda check-in yapılmış biletler (DATA-07) |
 
+`ticket_counts_query(event=None)` aynı SPARQL metnini verir; yığındaki Oxigraph
+sunucusu gibi herhangi bir SPARQL 1.1 uç noktasında çalışır (DATA-12).
+
 Bileti mint edilmemiş etkinlikler `ticket_counts()` sonucunda yer almaz; `counts_for`
 bu etkinlikler için sıfır döner. Rapor ekranı (`apps/reports`, MODEL-08) bu sayıları
 gösterir.
