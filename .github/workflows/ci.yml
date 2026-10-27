@@ -35,8 +35,8 @@ jobs:
       - name: npm resolves with the cutoff
         run: grep -qx 'before=2026-06-05' .npmrc
 
-  python:
-    name: Python lint + pytest
+  python-lint:
+    name: Python lint
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -47,7 +47,53 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run pytest
+      - name: Every test directory is in the pytest matrix
+        run: |
+          expected="contracts/tests tests/api tests/chain tests/data tests/model"
+          found="contracts/tests $(find tests -name 'test_*.py' -printf '%h\n' | sort -u | tr '\n' ' ')"
+          for dir in $found; do
+            case " $expected " in *" $dir "*) ;; *) echo "::error::$dir is not in the pytest matrix"; exit 1;; esac
+          done
+
+  pytest:
+    name: pytest (${{ matrix.suite }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { suite: contracts, path: contracts/tests }
+          - { suite: model, path: tests/model }
+          - { suite: data, path: tests/data }
+          - { suite: api, path: tests/api }
+          # The chain suite runs its regtest tests against a real bitcoind.
+          - { suite: chain, path: tests/chain, bitcoind: true }
+    env:
+      BITCOIN_VERSION: "29.0"
+      BITCOIN_SHA256: a681e4f6ce524c338a105f214613605bac6c33d58c31dc5135bbc02bc458bb6c
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: astral-sh/setup-uv@6b9c6063abd6010835644d4c2e1bef4cf5cd0fca # v6.0.1
+        with:
+          version: "0.7.3"
+      - run: uv python install 3.12.10
+      - run: uv sync --locked
+      - name: Install Bitcoin Core ${{ env.BITCOIN_VERSION }} (checksum verified)
+        if: matrix.bitcoind
+        run: |
+          curl -fsSLo /tmp/bitcoin.tar.gz \
+            "https://bitcoincore.org/bin/bitcoin-core-${BITCOIN_VERSION}/bitcoin-${BITCOIN_VERSION}-x86_64-linux-gnu.tar.gz"
+          echo "${BITCOIN_SHA256}  /tmp/bitcoin.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/bitcoin.tar.gz -C /tmp
+          echo "BITCOIND=/tmp/bitcoin-${BITCOIN_VERSION}/bin/bitcoind" >> "$GITHUB_ENV"
+      - name: pytest ${{ matrix.path }}
+        run: |
+          uv run pytest ${{ matrix.path }} -p no:cacheprovider
+      - name: No regtest test was skipped
+        if: matrix.bitcoind
+        run: |
+          uv run pytest ${{ matrix.path }} -m regtest -q -rs -p no:cacheprovider | tee /tmp/regtest.log
+          ! grep -q "SKIPPED" /tmp/regtest.log
 
   js:
     name: JS lint + vitest
@@ -62,16 +108,23 @@ jobs:
       - run: npm run lint
       - run: npm test
 
-  regtest-smoke:
-    name: bitcoind regtest smoke test
+  stack:
+    name: docker compose stack (API + Oxigraph + bitcoind)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: astral-sh/setup-uv@6b9c6063abd6010835644d4c2e1bef4cf5cd0fca # v6.0.1
+        with:
+          version: "0.7.3"
+      - run: uv python install 3.12.10
+      - run: uv sync --locked
       - run: docker compose -f docker/docker-compose.yml config --quiet
-      - run: docker compose -f docker/docker-compose.yml up -d --build --wait bitcoind
-      - run: |
-          docker compose -f docker/docker-compose.yml exec -T bitcoind \
-            bitcoin-cli -regtest -rpcuser=regtest -rpcpassword=regtest getblockchaininfo \
-            | grep -q '"chain": "regtest"'
+      - run: docker compose -f docker/docker-compose.yml up -d --build --wait
+      - name: Stack smoke tests
+        env:
+          CAMPUS_TICKETS_STACK: "1"
+        run: uv run pytest -m stack tests/data/test_stack.py -rs -p no:cacheprovider
+      - if: failure()
+        run: docker compose -f docker/docker-compose.yml logs --no-color
       - if: always()
         run: docker compose -f docker/docker-compose.yml down -v

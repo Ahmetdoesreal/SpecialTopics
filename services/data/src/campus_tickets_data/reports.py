@@ -46,6 +46,15 @@ ORDER BY ?event
 """
 
 
+def ticket_counts_query(event: URIRef | str | None = None) -> str:
+    """The SPARQL text, for any SPARQL 1.1 endpoint (e.g. the stack's Oxigraph server).
+
+    ``event`` must already be a checked IRI (``TicketReport.counts_for`` checks it).
+    """
+    filter_ = f"FILTER(?event = <{event}>)" if event is not None else ""
+    return _QUERY % {"filter": filter_}
+
+
 @dataclass(frozen=True)
 class EventTicketCounts:
     event: str
@@ -70,8 +79,7 @@ class TicketReport:
         self.store = store
 
     def _run(self, event: URIRef | None) -> list[EventTicketCounts]:
-        filter_ = f"FILTER(?event = <{event}>)" if event is not None else ""
-        rows = self.store.oxigraph.query(_QUERY % {"filter": filter_})
+        rows = self.store.oxigraph.query(ticket_counts_query(event))
         return [
             EventTicketCounts(
                 event=row["event"].value,
