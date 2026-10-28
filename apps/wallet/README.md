@@ -45,3 +45,23 @@ yanıtları aynı Türkçe metinlerle ilgili alanda gösterilir. İstek kabul ed
 
 `src/api/mockWalletApi.js`, sözleşme biçimli bir bellek içi API'dir; testler ve
 sunucusuz geliştirme için aynı kuralları uygular.
+
+## Geçmiş etkinlik biletleri (WALLET-13)
+
+Etkinliği biten biletler "Geçmiş etkinlikler" bölümünde, en yeni etkinlik üstte
+listelenir. Bu kartlarda işlem düğmesi yoktur; rozet katılımı gösterir:
+
+| Rozet | Koşul |
+| --- | --- |
+| ✓ Katıldım | bilet `used` ya da `checked_in_at` dolu (giriş saati de gösterilir) |
+| – Katılmadım | etkinlik bitti, bilet kullanılmadı |
+| ✕ Geçersiz | bilet `void` |
+
+v1'de bu bilgi sözleşme biçimli veriden gelir: `?demo` ile açılan cüzdan
+(`src/data/demoTickets.js`), cüzdanın anahtarı için bugüne göre tarihlenmiş biri
+katılınmış, biri kaçırılmış iki geçmiş ve bir yaklaşan bilet gösterir. Gerçek
+bilet durumu ve check-in kayıtlarına bağlantı v2'dedir (WALLET-05, WALLET-14).
+
+```bash
+npm run dev --workspace @campus-tickets/wallet   # http://127.0.0.1:5175/?demo
+```

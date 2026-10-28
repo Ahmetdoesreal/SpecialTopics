@@ -135,3 +135,32 @@
   gap: var(--ct-space-sm);
   margin-bottom: var(--ct-space-md);
 }
+
+/* Past events (WALLET-13) */
+.wallet__past {
+  display: grid;
+  gap: var(--ct-space-sm);
+  margin-top: var(--ct-space-md);
+}
+
+.wallet__past h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.wallet__ticket--past.wallet__ticket--attended {
+  opacity: 1;
+}
+
+.wallet__ticket--missed,
+.wallet__ticket--past.wallet__ticket--void {
+  opacity: 0.7;
+}
+
+.wallet__badge--attended {
+  color: var(--ct-color-success);
+}
+
+.wallet__badge--missed {
+  color: var(--ct-color-text-muted);
+}

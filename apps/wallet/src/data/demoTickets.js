@@ -3,53 +3,72 @@
 // hex; nothing here exists on chain.
 import { createMockWalletApi } from "../api/mockWalletApi.js";
 
+const DAY = 86_400_000;
+
+// Days from "now" when each demo event starts (negative = past), and its length in hours.
 const DEMO_EVENTS = [
   {
-    id: "kis-konseri-2027",
+    id: "kis-konseri",
     name: "Kış Konseri",
     venue: "Kültür Merkezi",
-    starts_at: "2027-01-20T17:00:00Z",
-    ends_at: "2027-01-20T20:00:00Z",
+    days: -60,
+    hours: 3,
     capacity: 120,
     price: 15000,
     currency: "TRY",
     resale_cap: 15000,
-    status: "finished",
     max_transfers: 3,
     mint_txid: "d1".repeat(32),
   },
   {
-    id: "caz-gecesi-2027",
+    id: "caz-gecesi",
     name: "Caz Gecesi",
     venue: "Mavi Salon",
-    starts_at: "2027-03-28T17:30:00Z",
-    ends_at: "2027-03-28T21:00:00Z",
+    days: -20,
+    hours: 3.5,
     capacity: 80,
     price: 10000,
     currency: "TRY",
     resale_cap: 8000,
-    status: "finished",
     max_transfers: 3,
     mint_txid: "d2".repeat(32),
   },
   {
-    id: "bahar-senligi-2027",
+    id: "bahar-senligi",
     name: "Bahar Şenliği",
     venue: "Kampüs Amfi",
-    starts_at: "2027-05-14T15:00:00Z",
-    ends_at: "2027-05-14T20:00:00Z",
+    days: 20,
+    hours: 5,
     capacity: 300,
     price: 25000,
     currency: "TRY",
     resale_cap: 20000,
-    status: "minted",
     max_transfers: 3,
     mint_txid: "d3".repeat(32),
   },
 ];
 
-/** Events plus tickets held by `holderPubkey`: one attended, one missed, one upcoming. */
-export function demoWalletData(holderPubkey) {
+const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+
+function eventAt({ days, hours, ...event }, nowMs) {
+  // 17:00 UTC (20:00 in Istanbul) on the given day.
+  const day = new Date(nowMs + days * DAY);
+  const start = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 17);
+  const past = days < 0;
+  return {
+    ...event,
+    starts_at: iso(start),
+    ends_at: iso(start + hours * 3_600_000),
+    status: past ? "finished" : "minted",
+  };
+}
+
+/**
+ * Events plus tickets held by `holderPubkey`, dated around `nowMs`: one past
+ * event attended, one past event missed, one upcoming.
+ */
+export function demoWalletData(holderPubkey, nowMs = Date.now()) {
+  const events = DEMO_EVENTS.map((event) => eventAt(event, nowMs));
   const ticket = (event, vout, extra) => ({
     id: `${event.mint_txid}:${vout}`,
     event_id: event.id,
@@ -61,11 +80,12 @@ export function demoWalletData(holderPubkey) {
     checked_in_at: null,
     ...extra,
   });
-  const [winter, jazz, spring] = DEMO_EVENTS;
+  const [winter, jazz, spring] = events;
   return {
-    events: DEMO_EVENTS.map((event) => ({ ...event })),
+    events,
     tickets: [
-      ticket(winter, 12, { status: "used", checked_in_at: "2027-01-20T16:42:00Z" }),
+      // Checked in 18 minutes before the doors' start time.
+      ticket(winter, 12, { status: "used", checked_in_at: iso(Date.parse(winter.starts_at) - 18 * 60_000) }),
       ticket(jazz, 3, { transfer_count: 1 }), // bought second-hand, never used
       ticket(spring, 41, {}),
     ],
@@ -73,10 +93,10 @@ export function demoWalletData(holderPubkey) {
 }
 
 /** A mock API that answers with the demo data for any holder key. */
-export function createDemoWalletApi() {
+export function createDemoWalletApi({ now = Date.now } = {}) {
   const apis = new Map();
   const forKey = (key) => {
-    if (!apis.has(key)) apis.set(key, createMockWalletApi(demoWalletData(key)));
+    if (!apis.has(key)) apis.set(key, createMockWalletApi(demoWalletData(key, now())));
     return apis.get(key);
   };
   const any = () => apis.values().next().value ?? forKey("02" + "00".repeat(32));

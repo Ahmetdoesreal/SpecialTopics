@@ -95,6 +95,7 @@ export function WalletSetup({
             publicKey={wallet.wallet.publicKey}
             onCheckIn={setCheckingIn}
             onTransfer={setTransferring}
+            now={now}
           />
         )}
         <PublicKey publicKey={wallet.wallet.publicKey} clipboard={clipboard} />

@@ -1,6 +1,7 @@
 import { Button, Card, Notice } from "@campus-tickets/ui";
 import { NetworkError } from "../api/walletApi.js";
 import { ticketBlock } from "../transfers/transferRules.js";
+import { ATTENDANCE, attendance, splitTickets } from "./pastTickets.js";
 import { useTickets } from "./useTickets.js";
 
 export const STATUS_LABELS = {
@@ -67,10 +68,60 @@ function TicketCard({ ticket, onCheckIn, onTransfer }) {
   );
 }
 
-/** The holder's tickets from GET /tickets?holder_pubkey=, as cards. */
-export function TicketList({ api, publicKey, onCheckIn, onTransfer }) {
-  const { status, tickets, error, refresh } = useTickets(api, publicKey);
+const ENTRY_FORMAT = new Intl.DateTimeFormat("tr-TR", {
+  day: "numeric",
+  month: "long",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Istanbul",
+});
+
+/** A ticket for an event that has ended: no actions, only whether the holder came. */
+function PastTicketCard({ ticket }) {
+  const kind = attendance(ticket);
+  const { label, icon } = ATTENDANCE[kind];
+  return (
+    <Card
+      as="li"
+      title={ticket.event.name}
+      headingLevel={3}
+      className={`wallet__ticket wallet__ticket--past wallet__ticket--${kind}`}
+    >
+      <p className={`wallet__badge wallet__badge--${kind}`} data-attendance={kind}>
+        <span aria-hidden="true">{icon} </span>
+        {label}
+      </p>
+      <dl className="wallet__facts">
+        <dt>Tarih</dt>
+        <dd>
+          <time dateTime={ticket.event.starts_at}>{formatEventDate(ticket.event.starts_at)}</time>
+        </dd>
+        {ticket.checked_in_at && (
+          <>
+            <dt>Giriş</dt>
+            <dd>
+              <time dateTime={ticket.checked_in_at}>
+                {ENTRY_FORMAT.format(new Date(ticket.checked_in_at))}
+              </time>
+            </dd>
+          </>
+        )}
+      </dl>
+      <p className="wallet__ticket-id">
+        Bilet <code title={ticket.id}>{shortTicketId(ticket.id)}</code>
+      </p>
+    </Card>
+  );
+}
+
+/**
+ * The holder's tickets from GET /tickets?holder_pubkey=, as cards: upcoming
+ * ones with their actions, then tickets of past events with the attended badge.
+ */
+export function TicketList({ api, publicKey, onCheckIn, onTransfer, now = Date.now }) {
+  const { status, tickets: all, error, refresh } = useTickets(api, publicKey);
   const busy = status === "loading" || status === "refreshing";
+  const { current: tickets, past } = splitTickets(all, now());
 
   return (
     <section className="wallet__tickets" aria-labelledby="wallet-tickets-title" aria-busy={busy}>
@@ -94,7 +145,9 @@ export function TicketList({ api, publicKey, onCheckIn, onTransfer }) {
       )}
       {status !== "loading" && status !== "error" && tickets.length === 0 && (
         <p className="wallet__hint">
-          Henüz biletiniz yok. Bilet alırken aşağıdaki anahtarı organizatöre okutun.
+          {past.length > 0
+            ? "Yaklaşan bir etkinlik biletiniz yok."
+            : "Henüz biletiniz yok. Bilet alırken aşağıdaki anahtarı organizatöre okutun."}
         </p>
       )}
       {tickets.length > 0 && (
@@ -103,6 +156,19 @@ export function TicketList({ api, publicKey, onCheckIn, onTransfer }) {
             <TicketCard key={ticket.id} ticket={ticket} onCheckIn={onCheckIn} onTransfer={onTransfer} />
           ))}
         </ul>
+      )}
+      {past.length > 0 && (
+        <section className="wallet__past" aria-labelledby="wallet-past-title">
+          <h2 id="wallet-past-title">Geçmiş etkinlikler</h2>
+          <p className="wallet__hint">
+            {past.filter((t) => attendance(t) === "attended").length} etkinliğe katıldınız.
+          </p>
+          <ul className="wallet__ticket-list">
+            {past.map((ticket) => (
+              <PastTicketCard key={ticket.id} ticket={ticket} />
+            ))}
+          </ul>
+        </section>
       )}
     </section>
   );
