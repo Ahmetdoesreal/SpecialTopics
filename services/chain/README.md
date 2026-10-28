@@ -95,3 +95,20 @@ $F status
 ```
 
 Signet düğümü için `docker/chain/` bölümüne bakın.
+
+## Bilet çıktılarının harcanmasını izleme (CHAIN-12)
+
+`campus_tickets_chain.watch.SpendWatcher(rpc, outpoints, start_height=None)`
+izlenen bilet çıktılarının harcanmasını düğümü yoklayarak bildirir:
+
+| Olay | Ne zaman |
+| --- | --- |
+| `mempool` | harcayan işlem mempool'da (`gettxspendingprevout`); RBF ile değişirse yeniden |
+| `confirmed` | harcama etkin zincirdeki bir blokta |
+| `reorged` | onaylı harcamayı içeren blok zincirden çıktı; çıktı yeniden "onaysız" sayılır |
+
+Bloklar `start_height`'tan (varsayılan: izleyicinin oluşturulduğu andaki uç)
+sırayla taranır, iki yoklama arasında harcama kaçmaz. Son 144 blok reorg tespiti
+için hatırlanır. `run(on_event, interval_s=10, stop=...)` bir iş parçacığında
+sürekli yoklar; düğüm hataları `on_error`'a gider. Ek bağımlılık yoktur; ZMQ
+(`hashblock`/`rawtx`) bildirimi gelince `poll()` çağrılarak gecikme azaltılabilir.
