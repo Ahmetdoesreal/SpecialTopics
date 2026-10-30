@@ -6,6 +6,16 @@ info:
     Single source of truth for the HTTP API exposed by `services/api`.
     Errors use `application/problem+json` (see `schemas/error.schema.json`).
     Gate message format v1 is defined in `gate-message-v1.md`.
+
+    Authorization (API-13): operations with `security` need
+    `Authorization: Bearer <token>`. Each organizer panel and gate device has
+    its own token; the role it carries must be listed in the operation's
+    `x-roles` (`organizer` or `gate`). A missing or unknown token is `401`
+    (with `WWW-Authenticate: Bearer`), a token with another role is `403`
+    `role_not_allowed`. A gate token is bound to its gate: a challenge or
+    response for another `gate_id` is `403` `gate_mismatch`. Operations
+    without `security` (reading events and tickets, transfer requests) are
+    public.
     Prices are integers in minor currency units (e.g. kuruş). Payment
     collection is outside the system; organizers confirm payment manually.
 servers:
@@ -33,6 +43,8 @@ paths:
     post:
       tags: [events]
       operationId: createEvent
+      security: [{ bearerAuth: [] }]
+      x-roles: [organizer]
       summary: Create an event
       requestBody:
         required: true
@@ -72,6 +84,8 @@ paths:
                 max_transfers: 3
                 mint_txid: null
         "422": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /events/{event_id}:
     parameters:
@@ -103,6 +117,8 @@ paths:
     put:
       tags: [events]
       operationId: replaceEvent
+      security: [{ bearerAuth: [] }]
+      x-roles: [organizer]
       summary: Replace an event (only while status is draft)
       requestBody:
         required: true
@@ -118,15 +134,21 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
     delete:
       tags: [events]
       operationId: deleteEvent
+      security: [{ bearerAuth: [] }]
+      x-roles: [organizer]
       summary: Delete an event (only while status is draft)
       responses:
         "204":
           description: Deleted
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /events/{event_id}/mint:
     parameters:
@@ -134,6 +156,8 @@ paths:
     post:
       tags: [events]
       operationId: mintEventTickets
+      security: [{ bearerAuth: [] }]
+      x-roles: [organizer]
       summary: Mint one ticket output per seat, locked to the club key (P2WPKH)
       responses:
         "202":
@@ -143,6 +167,8 @@ paths:
               schema: { $ref: "#/components/schemas/MintJob" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /events/{event_id}/gate-tickets:
     parameters:
@@ -150,6 +176,8 @@ paths:
     get:
       tags: [gate]
       operationId: getGateTicketList
+      security: [{ bearerAuth: [] }]
+      x-roles: [gate]
       summary: Valid ticket list for offline gate verification
       responses:
         "200":
@@ -158,6 +186,8 @@ paths:
             application/json:
               schema: { $ref: "./schemas/gate-ticket-list.schema.json" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /tickets:
     get:
@@ -201,6 +231,8 @@ paths:
     post:
       tags: [tickets]
       operationId: assignTicket
+      security: [{ bearerAuth: [] }]
+      x-roles: [organizer]
       summary: Move an unassigned ticket to the buyer's P2WSH(holder + club, CLTV) output
       description: The club signs alone; the buyer only provides a public key.
       requestBody:
@@ -222,6 +254,8 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /tickets/{ticket_id}/transfers:
     parameters:
@@ -270,6 +304,8 @@ paths:
     post:
       tags: [gate]
       operationId: createGateChallenge
+      security: [{ bearerAuth: [] }]
+      x-roles: [gate]
       summary: Issue a single-use gate challenge (format v1)
       requestBody:
         required: true
@@ -289,11 +325,15 @@ paths:
             application/json:
               schema: { $ref: "./schemas/gate-challenge.schema.json" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /gate/verify:
     post:
       tags: [gate]
       operationId: verifyGateResponse
+      security: [{ bearerAuth: [] }]
+      x-roles: [gate]
       summary: Verify a signed wallet response (format v1)
       requestBody:
         required: true
@@ -307,8 +347,16 @@ paths:
             application/json:
               schema: { $ref: "./schemas/gate-response.schema.json#/$defs/GateVerifyResult" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Opaque per-device token; the server stores only its SHA-256.
+
   parameters:
     EventId:
       name: event_id
@@ -334,6 +382,34 @@ components:
             status: 404
             code: not_found
             detail: No event with id spring-fest-2027
+    Unauthorized:
+      description: Missing or unknown bearer token
+      headers:
+        WWW-Authenticate:
+          schema: { type: string }
+          description: '`Bearer realm="campus-tickets"`, plus `error="invalid_token"` for an unknown token'
+      content:
+        application/problem+json:
+          schema: { $ref: "./schemas/error.schema.json" }
+          example:
+            type: /problems/unauthorized
+            title: Unauthorized
+            status: 401
+            code: unauthorized
+            detail: This operation needs a bearer token
+    Forbidden:
+      description: |
+        The token's role may not call this operation (`role_not_allowed`), or a
+        gate token is used for another gate (`gate_mismatch`).
+      content:
+        application/problem+json:
+          schema: { $ref: "./schemas/error.schema.json" }
+          example:
+            type: /problems/forbidden
+            title: Forbidden
+            status: 403
+            code: role_not_allowed
+            detail: This operation needs the organizer role
     Conflict:
       description: Conflict with current state
       content:
