@@ -6,6 +6,7 @@ import threading
 from datetime import UTC, datetime
 
 import pytest
+from api_auth import ORGANIZER
 from campus_tickets_api import create_app
 from campus_tickets_api.chain import MockChain
 from campus_tickets_api.rules import MAX_TRANSFERS, check_transfer, next_transfer_number
@@ -34,7 +35,7 @@ EVENT = {
 
 @pytest.fixture
 def api() -> TestClient:
-    return TestClient(create_app(chain=MockChain(), clock=lambda: NOW))
+    return TestClient(create_app(chain=MockChain(), clock=lambda: NOW), headers=ORGANIZER)
 
 
 @pytest.fixture

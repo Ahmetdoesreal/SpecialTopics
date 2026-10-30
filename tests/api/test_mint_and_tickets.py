@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from api_auth import ORGANIZER
 from campus_tickets_api import create_app
 from campus_tickets_api.chain import (
     BLOCK_INTERVAL_S,
@@ -37,7 +38,7 @@ def chain() -> MockChain:
 
 @pytest.fixture
 def api(chain) -> TestClient:
-    return TestClient(create_app(chain=chain, clock=lambda: NOW))
+    return TestClient(create_app(chain=chain, clock=lambda: NOW), headers=ORGANIZER)
 
 
 @pytest.fixture
@@ -152,7 +153,7 @@ def test_failure_after_broadcast_clears_the_txid(api, chain, event, monkeypatch)
 
 def test_mint_is_claimed_once_under_concurrency(event_input):
     app = create_app(chain=MockChain())
-    client = TestClient(app)
+    client = TestClient(app, headers=ORGANIZER)
     event_id = client.post("/events", json=event_input).json()["id"]
     barrier = threading.Barrier(8)
     results = []

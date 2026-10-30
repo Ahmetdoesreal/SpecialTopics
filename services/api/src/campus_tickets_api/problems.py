@@ -24,6 +24,7 @@ class ProblemError(Exception):
         detail: str | None = None,
         errors: list[dict[str, str]] | None = None,
         problem_type: str | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(detail or title)
         self.status = status
@@ -32,6 +33,7 @@ class ProblemError(Exception):
         self.detail = detail
         self.errors = errors
         self.problem_type = problem_type or "/problems/" + code.replace("_", "-")
+        self.headers = dict(headers or {})
 
     def body(self) -> dict[str, Any]:
         body: dict[str, Any] = {
@@ -66,11 +68,18 @@ def conflict(code: str, detail: str) -> ProblemError:
 
 
 def problem_response(problem: ProblemError) -> JSONResponse:
-    return JSONResponse(problem.body(), status_code=problem.status, media_type=PROBLEM_MEDIA_TYPE)
+    return JSONResponse(
+        problem.body(),
+        status_code=problem.status,
+        media_type=PROBLEM_MEDIA_TYPE,
+        headers=problem.headers or None,
+    )
 
 
 _HTTP_CODES = {
     400: ("bad_request", "Bad request"),
+    401: ("unauthorized", "Unauthorized"),
+    403: ("forbidden", "Forbidden"),
     404: ("not_found", "Not found"),
     405: ("method_not_allowed", "Method not allowed"),
     415: ("unsupported_media_type", "Unsupported media type"),

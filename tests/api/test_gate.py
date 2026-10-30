@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from api_auth import ORGANIZER, gate_headers
 from campus_tickets_api import create_app
 from campus_tickets_api.gate.challenges import ChallengeStore
 from campus_tickets_api.gate.message import (
@@ -64,9 +65,10 @@ class Gate:
             holder_pubkey=self.response["pubkey"],
         )
         self.client = TestClient(
-            create_app(tickets=self.tickets, challenges=self.challenges, clock=self.clock)
+            create_app(tickets=self.tickets, challenges=self.challenges, clock=self.clock),
+            headers=gate_headers(challenge["gate_id"]),
         )
-        created = self.client.post("/events", json=EVENT).json()
+        created = self.client.post("/events", json=EVENT, headers=ORGANIZER).json()
         assert created["id"] == challenge["event_id"]
 
     def challenge(self) -> dict:
@@ -172,7 +174,10 @@ def test_unknown_nonce(gate):
 @pytest.mark.parametrize("field", ["event_id", "gate_id"])
 def test_nonce_is_bound_to_its_event_and_gate(gate, field):
     gate.challenge()
-    other = {**gate.response, field: "other"}
+    other_gate = "south_2" if gate.response["gate_id"] == "north-1" else "north-1"
+    other = {**gate.response, field: other_gate if field == "gate_id" else "other"}
+    # The other gate's own token: its nonce lookup still finds nothing.
+    gate.client.headers.update(gate_headers(other["gate_id"]))
     assert gate.verify(other)["reason"] == "unknown_nonce"
 
 
@@ -224,7 +229,7 @@ def test_lifetime_over_120s_is_rejected(gate):
     ids=["list", "string", "empty", "bad ticket_id", "number ticket_id"],
 )
 def test_requests_without_a_ticket_id_are_422(body):
-    client = TestClient(create_app())
+    client = TestClient(create_app(), headers=gate_headers())
     response = client.post("/gate/verify", json=body)
     assert response.status_code == 422
     assert errors(PROBLEM, response.json()) == []
@@ -240,13 +245,13 @@ def test_requests_without_a_ticket_id_are_422(body):
     ],
 )
 def test_challenge_request_validation(body, fields):
-    response = TestClient(create_app()).post("/gate/challenge", json=body)
+    response = TestClient(create_app(), headers=gate_headers()).post("/gate/challenge", json=body)
     assert response.status_code == 422
     assert {e["field"]: e["code"] for e in response.json()["errors"]} == fields
 
 
 def test_challenge_for_unknown_event_is_404():
-    response = TestClient(create_app()).post(
+    response = TestClient(create_app(), headers=gate_headers()).post(
         "/gate/challenge", json={"event_id": "nope", "gate_id": "north-1"}
     )
     assert response.status_code == 404

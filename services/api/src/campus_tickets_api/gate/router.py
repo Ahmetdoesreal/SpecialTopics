@@ -4,8 +4,14 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Request
+from fastapi import APIRouter, Body, Depends, Request
 
+from campus_tickets_api.auth import (
+    Principal,
+    auth_responses,
+    check_gate_device,
+    require_roles,
+)
 from campus_tickets_api.events.repository import EventNotFoundError
 from campus_tickets_api.gate.message import SLUG_PATTERN, is_valid_outpoint
 from campus_tickets_api.gate.verify import verify_response
@@ -15,6 +21,8 @@ router = APIRouter(prefix="/gate", tags=["gate"])
 JsonBody = Annotated[Any, Body()]
 _SLUG_FIELDS = ("event_id", "gate_id")
 PROBLEM = {"content": {"application/problem+json": {}}}
+GateDevice = Annotated[Principal, Depends(require_roles("gate"))]
+GATE_ONLY = {"x-roles": ["gate"]}
 
 
 def _check_challenge_request(body: Any) -> dict[str, str]:
@@ -44,10 +52,12 @@ def _check_challenge_request(body: Any) -> dict[str, str]:
     operation_id="createGateChallenge",
     summary="Issue a single-use gate challenge (format v1)",
     status_code=201,
-    responses={404: PROBLEM, 422: PROBLEM},
+    responses={404: PROBLEM, 422: PROBLEM, **auth_responses()},
+    openapi_extra=GATE_ONLY,
 )
-def create_challenge(request: Request, body: JsonBody) -> dict[str, Any]:
+def create_challenge(request: Request, device: GateDevice, body: JsonBody) -> dict[str, Any]:
     fields = _check_challenge_request(body)
+    check_gate_device(device, fields["gate_id"])
     try:
         request.app.state.events.get(fields["event_id"])
     except EventNotFoundError:
@@ -60,15 +70,19 @@ def create_challenge(request: Request, body: JsonBody) -> dict[str, Any]:
     "/verify",
     operation_id="verifyGateResponse",
     summary="Verify a signed wallet response (format v1)",
-    responses={422: PROBLEM},
+    responses={422: PROBLEM, **auth_responses()},
+    openapi_extra=GATE_ONLY,
 )
-def verify(request: Request, body: JsonBody) -> dict[str, Any]:
+def verify(request: Request, device: GateDevice, body: JsonBody) -> dict[str, Any]:
     # A GateVerifyResult always names the ticket; without a usable ticket_id
     # there is nothing to answer about, so that is a request error.
     if not isinstance(body, dict) or not is_valid_outpoint(body.get("ticket_id")):
         raise validation_failed(
             [{"field": "/ticket_id", "code": "invalid", "message": "ticket_id must be an outpoint"}]
         )
+    # Only the gate that asked for the challenge may spend it.
+    if isinstance(body.get("gate_id"), str):
+        check_gate_device(device, body["gate_id"])
     state = request.app.state
     return verify_response(
         body, challenges=state.challenges, tickets=state.tickets, now=int(state.clock())

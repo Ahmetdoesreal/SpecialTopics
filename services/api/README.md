@@ -74,3 +74,28 @@ A malformed body is `422 validation_failed`, a second pending request for the sa
 ticket is `409 transfer_pending`. In v1 the rules read the in-memory ticket state
 written by assignment and the gate (API-10); v2 reads the Oxigraph store. The
 request is completed by the signed PSBT in API-08.
+
+## Device tokens and roles (API-13)
+
+Organizer panels and gate devices each get their own bearer token. The API keeps
+only `sha256(token)` with the device's role and id, read from
+`CAMPUS_TICKETS_API_TOKENS` (`role:device_id:sha256hex`, comma or newline separated):
+
+```bash
+uv run python -m campus_tickets_api.auth new organizer panel-1   # prints token + entry
+uv run python -m campus_tickets_api.auth new gate north-1
+export CAMPUS_TICKETS_API_TOKENS="organizer:panel-1:<sha256>,gate:north-1:<sha256>"
+uv run python -m campus_tickets_api.auth check                    # lists configured devices
+```
+
+| Role | Operations (`x-roles` in the contract) |
+| --- | --- |
+| `organizer` | `POST/PUT/DELETE /events…`, `POST /events/{id}/mint`, `POST /tickets/{id}/assign` |
+| `gate` | `GET /events/{id}/gate-tickets`, `POST /gate/challenge`, `POST /gate/verify` |
+| public | `GET /events…`, `GET /tickets…`, `POST /tickets/{id}/transfers` |
+
+No token or an unknown token is `401 unauthorized` with `WWW-Authenticate: Bearer`;
+the wrong role is `403 role_not_allowed`. A gate token only speaks for its own gate:
+a challenge or response with another `gate_id` is `403 gate_mismatch`. With no
+tokens configured every protected operation is `401` (no open default). To revoke a
+device, remove its entry and restart the API.

@@ -6,6 +6,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, Path, Request, Response
 
+from campus_tickets_api.auth import auth_responses, protected
 from campus_tickets_api.events.models import Event
 from campus_tickets_api.events.repository import (
     EventNotEditableError,
@@ -76,8 +77,8 @@ def list_events(repo: Repository) -> list[dict[str, Any]]:
     status_code=201,
     response_model=Event,
     response_model_exclude_unset=True,
-    openapi_extra=EVENT_INPUT_BODY,
-    responses={422: PROBLEM},
+    responses={422: PROBLEM, **auth_responses()},
+    **protected("organizer", openapi_extra=EVENT_INPUT_BODY),
 )
 def create_event(repo: Repository, request: Request, response: Response, body: JsonBody):
     event = repo.create(_checked(body))
@@ -107,8 +108,8 @@ def get_event(repo: Repository, event_id: EventId):
     summary="Replace an event (only while status is draft)",
     response_model=Event,
     response_model_exclude_unset=True,
-    openapi_extra=EVENT_INPUT_BODY,
-    responses={404: PROBLEM, 409: PROBLEM, 422: PROBLEM},
+    responses={404: PROBLEM, 409: PROBLEM, 422: PROBLEM, **auth_responses()},
+    **protected("organizer", openapi_extra=EVENT_INPUT_BODY),
 )
 def replace_event(repo: Repository, event_id: EventId, body: JsonBody):
     try:
@@ -126,7 +127,8 @@ def replace_event(repo: Repository, event_id: EventId, body: JsonBody):
     summary="Delete an event (only while status is draft)",
     status_code=204,
     response_class=Response,
-    responses={404: PROBLEM, 409: PROBLEM},
+    responses={404: PROBLEM, 409: PROBLEM, **auth_responses()},
+    **protected("organizer"),
 )
 def delete_event(repo: Repository, event_id: EventId) -> Response:
     try:
@@ -144,7 +146,8 @@ def delete_event(repo: Repository, event_id: EventId) -> Response:
     summary="Mint one ticket output per seat, locked to the club key (P2WPKH)",
     status_code=202,
     response_model=MintJob,
-    responses={404: PROBLEM, 409: PROBLEM},
+    responses={404: PROBLEM, 409: PROBLEM, **auth_responses()},
+    **protected("organizer"),
 )
 def mint_event_tickets(request: Request, event_id: EventId, background: BackgroundTasks):
     service = request.app.state.mint

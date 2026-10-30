@@ -8,6 +8,7 @@ from collections.abc import Callable
 from fastapi import FastAPI
 
 from campus_tickets_api import problems
+from campus_tickets_api.auth import TokenRegistry
 from campus_tickets_api.chain import ChainClient, MockChain
 from campus_tickets_api.events.repository import InMemoryEventRepository
 from campus_tickets_api.events.router import router as events_router
@@ -30,10 +31,13 @@ def create_app(
     chain: ChainClient | None = None,
     transfers: InMemoryTransferRepository | None = None,
     clock: Callable[[], float] = time.time,
+    tokens: TokenRegistry | None = None,
 ) -> FastAPI:
     """Build the API; pass repositories/chain/clock to share or seed state (tests).
 
-    Without ``chain`` a ``MockChain`` is used (v1: no bitcoind needed).
+    Without ``chain`` a ``MockChain`` is used (v1: no bitcoind needed). Without
+    ``tokens`` the device tokens come from ``CAMPUS_TICKETS_API_TOKENS`` (API-13);
+    with none configured, every organizer/gate operation answers 401.
     """
     app = FastAPI(
         title="Campus Concert Tickets API",
@@ -46,6 +50,7 @@ def create_app(
     app.state.challenges = challenges if challenges is not None else ChallengeStore()
     app.state.chain = chain if chain is not None else MockChain()
     app.state.clock = clock
+    app.state.tokens = tokens if tokens is not None else TokenRegistry.from_env()
     app.state.mint = MintService(app.state.events, app.state.tickets, app.state.chain)
     problems.install(app)
     app.include_router(events_router)

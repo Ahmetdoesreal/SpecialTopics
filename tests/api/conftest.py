@@ -7,8 +7,16 @@ from fastapi.testclient import TestClient
 # Contract helpers (openapi_schemas, gate_v1) live in contracts/tests.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "contracts" / "tests"))
 
+from api_auth import CONFIG, ORGANIZER  # noqa: E402
 from campus_tickets_api import create_app  # noqa: E402
+from campus_tickets_api.auth import ENV_VAR  # noqa: E402
 from campus_tickets_api.events.repository import InMemoryEventRepository  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def device_tokens(monkeypatch):
+    """Apps built without ``tokens=`` read these from the environment (API-13)."""
+    monkeypatch.setenv(ENV_VAR, CONFIG)
 
 
 @pytest.fixture
@@ -18,7 +26,7 @@ def repo() -> InMemoryEventRepository:
 
 @pytest.fixture
 def client(repo) -> TestClient:
-    return TestClient(create_app(repo))
+    return TestClient(create_app(repo), headers=ORGANIZER)
 
 
 @pytest.fixture

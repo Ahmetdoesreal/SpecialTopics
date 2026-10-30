@@ -9,6 +9,7 @@ from typing import Annotated, Any
 from campus_tickets_model.iri import ticket_iri
 from fastapi import APIRouter, Body, Path, Query, Request
 
+from campus_tickets_api.auth import auth_responses, protected
 from campus_tickets_api.chain import ChainError, lock_height_for
 from campus_tickets_api.events.validation import parse_date_time
 from campus_tickets_api.problems import ProblemError, conflict, not_found, validation_failed
@@ -123,8 +124,8 @@ def _check_assign_body(body: Any) -> str:
     description="The club signs alone; the buyer only provides a public key.",
     response_model=Ticket,
     response_model_exclude_unset=True,
-    openapi_extra=ASSIGN_BODY,
-    responses={404: PROBLEM, 409: PROBLEM, 422: PROBLEM, 502: PROBLEM},
+    responses={404: PROBLEM, 409: PROBLEM, 422: PROBLEM, 502: PROBLEM, **auth_responses()},
+    **protected("organizer", openapi_extra=ASSIGN_BODY),
 )
 def assign_ticket(request: Request, ticket_id: TicketId, body: Annotated[Any, Body()]):
     state = request.app.state
