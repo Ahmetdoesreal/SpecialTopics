@@ -60,6 +60,10 @@ services:
       BITCOIN_RPC_URL: http://bitcoind:18443
       BITCOIN_RPC_USER: ${BITCOIN_RPC_USER:-regtest}
       BITCOIN_RPC_PASSWORD: ${BITCOIN_RPC_PASSWORD:-regtest}
+      # Device tokens (API-13): role:device_id:sha256(token). The default is a
+      # local-only organizer whose token is "stack-organizer-token"; set your own
+      # entries (python -m campus_tickets_api.auth new ...) for anything shared.
+      CAMPUS_TICKETS_API_TOKENS: ${CAMPUS_TICKETS_API_TOKENS:-organizer:stack-organizer:887da9009cd2f36b93cdb99490bcd4cbae6048453a791e6d074af01d32467440}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

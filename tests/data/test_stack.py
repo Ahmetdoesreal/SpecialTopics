@@ -41,16 +41,21 @@ pytestmark = [
 API = os.environ.get("CAMPUS_TICKETS_API", "http://127.0.0.1:8000")
 OXIGRAPH = os.environ.get("CAMPUS_TICKETS_OXIGRAPH", "http://127.0.0.1:7878")
 BITCOIN = os.environ.get("CAMPUS_TICKETS_BITCOIN", "http://127.0.0.1:18443")
+# Organizer token the compose stack accepts by default (API-13).
+ORGANIZER_TOKEN = os.environ.get("CAMPUS_TICKETS_ORGANIZER_TOKEN", "stack-organizer-token")
 ORG = URIRef("https://campus-tickets.example/org/music-club")
 
 
-def http(method, url, body=None, content_type="application/json", accept="application/json"):
+def http(
+    method, url, body=None, content_type="application/json", accept="application/json", token=None
+):
     data = None
     if body is not None:
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
-    request = urllib.request.Request(
-        url, data=data, method=method, headers={"Accept": accept, "Content-Type": content_type}
-    )
+    headers = {"Accept": accept, "Content-Type": content_type}
+    if token is not None:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(url, data=data, method=method, headers=headers)
     with urllib.request.urlopen(request, timeout=10) as response:
         raw = response.read()
         return response.status, (json.loads(raw) if raw else None)
@@ -70,9 +75,10 @@ def test_api_creates_and_mints_an_event():
             "currency": "TRY",
             "resale_cap": 8000,
         },
+        token=ORGANIZER_TOKEN,
     )
     assert status == 201 and event["status"] == "draft"
-    status, job = http("POST", f"{API}/events/{event['id']}/mint")
+    status, job = http("POST", f"{API}/events/{event['id']}/mint", token=ORGANIZER_TOKEN)
     assert status == 202 and job["ticket_count"] == 3
     deadline = time.monotonic() + 20
     while http("GET", f"{API}/events/{event['id']}")[1]["status"] != "minted":
