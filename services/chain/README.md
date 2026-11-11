@@ -112,3 +112,31 @@ sırayla taranır, iki yoklama arasında harcama kaçmaz. Son 144 blok reorg tes
 için hatırlanır. `run(on_event, interval_s=10, stop=...)` bir iş parçacığında
 sürekli yoklar; düğüm hataları `on_error`'a gider. Ek bağımlılık yoktur; ZMQ
 (`hashblock`/`rawtx`) bildirimi gelince `poll()` çağrılarak gecikme azaltılabilir.
+
+## İki harcama yolu için witness (CHAIN-02)
+
+`campus_tickets_chain.sighash` ve `campus_tickets_chain.witness`, bilet çıktısını
+harcayan imzaları kontrol eder ve witness yığınını kurar. İmzalamanın kendisi
+imzacılarda kalır (club cüzdanı, sahip cüzdanı).
+
+| Yol | Witness (alttan üste) | Koşul |
+| --- | --- | --- |
+| `cooperative` (sahip + club) | `<club_sig> <holder_sig> 01 <witness_script>` | her zaman |
+| `holder_only` (hatıra) | `<holder_sig> <boş> <witness_script>` | `nLockTime ≥ lock_height` (blok yüksekliği), girişte `nSequence ≠ 0xffffffff` |
+
+- `ticket_sighash(tx, index, script, value)`: imzalanan BIP143 özeti (script code = witness script).
+- `check_signature(sig)`: Core'un kabul ettiği biçim: katı DER (BIP66), düşük S (BIP62),
+  yalnızca `SIGHASH_ALL`. `der_signature(r, s)` S'yi düşük S'ye çevirerek kodlar.
+- `cooperative_witness`, `holder_only_witness`, `ticket_witness(script, path, ...)`;
+  `witness_path(stack, script)` bir yığının hangi dalı kullandığını söyler.
+- `check_spend(tx, index, script, path)`: CLTV'nin zincirde kontrol edeceği koşulları
+  önceden kontrol eder.
+- PSBT: `add_partial_signature` (BIP174 `PSBT_IN_PARTIAL_SIG`), `finalize_ticket_input`
+  (kısmi imzalardan son witness; girişte yalnızca witness UTXO ve son witness kalır),
+  `extract_transaction`.
+
+`tests/chain/test_witness_regtest.py`, Bitcoin Core'un iki yolu da kabul ettiğini,
+yanlış imzacıyı (`script-verify-flag-failed`) ve kilit yüksekliğinden önceki
+harcamayı (`non-final`) reddettiğini, `finalizepsbt` çıktısının bizim
+`finalize_ticket_input` + `extract_transaction` sonucumuzla aynı olduğunu doğrular.
+Sınır yükseklikleri CHAIN-03'te test edilir.
