@@ -21,8 +21,7 @@ from decimal import Decimal
 
 from campus_tickets_model.iri import Outpoint, output_iri, ticket_iri, tx_iri
 from campus_tickets_model.prov import PROV, mint_graph, move_graph, output_chain
-from campus_tickets_model.rdf import CT, SCHEMA, parse, serialize
-from pyoxigraph import NamedNode, RdfFormat
+from campus_tickets_model.rdf import CT, SCHEMA
 from rdflib import RDF, Graph, Literal, URIRef
 from rdflib.namespace import XSD
 
@@ -99,8 +98,7 @@ class ProvenanceLog:
             if _comparable(existing) == _comparable(graph):
                 return False
             raise ConflictingTransactionError(f"transaction {txid} is already recorded differently")
-        triples = serialize(graph, "nt")
-        self.store.oxigraph.update(f"INSERT DATA {{ GRAPH <{iri}> {{\n{triples}}} }}")
+        self.store.insert_graph(iri, graph)
         return True
 
     def record_mint(
@@ -129,18 +127,18 @@ class ProvenanceLog:
             + "    ?gen a ?kind . FILTER(?kind IN (ct:Mint, ct:Assignment, ct:Transfer)) }\n"
             + f"  OPTIONAL {{ GRAPH ?h {{ <{node}> prov:wasInvalidatedBy ?spender }} }}\n}}"
         )
-        rows = list(self.store.oxigraph.query(query))
+        rows = self.store.select(query)
         if not rows:
             raise UnknownOutputError(f"output {spent} is not a recorded ticket output")
         row = rows[0]
-        if row["ticket"].value != str(ticket_iri(mint)):
+        if row["ticket"] != str(ticket_iri(mint)):
             raise TicketMismatchError(
-                f"output {spent} belongs to {row['ticket'].value}, not {ticket_iri(mint)}"
+                f"output {spent} belongs to {row['ticket']}, not {ticket_iri(mint)}"
             )
-        spenders = {r["spender"].value for r in rows if r["spender"] is not None}
+        spenders = {r["spender"] for r in rows if r["spender"] is not None}
         if spenders - {str(tx_iri(txid))}:
             raise OutputAlreadySpentError(f"output {spent} was already spent by {sorted(spenders)}")
-        from_mint = row["kind"].value == str(CT.Mint)
+        from_mint = row["kind"] == str(CT.Mint)
         if kind == "assignment" and not from_mint:
             raise ProvenanceError(f"an assignment must spend the mint output, {spent} is not one")
         if kind == "transfer" and from_mint:
@@ -193,18 +191,16 @@ class ProvenanceLog:
             + f"  GRAPH ?g {{ ?out prov:specializationOf <{ticket}> }}\n"
             + "  GRAPH ?g { ?s ?p ?o }\n}"
         )
-        data = self.store.oxigraph.query(query).serialize(format=RdfFormat.N_TRIPLES)
+        graph = self.store.construct(query)
         # Spending txs also mention the spent output (wasInvalidatedBy) without
         # specializationOf: pull those graphs in too.
-        graph = parse(data.decode("utf-8"), "nt")
         spends = (
             _PREFIXES
             + "CONSTRUCT { ?s ?p ?o } WHERE {\n"
             + f"  GRAPH ?a {{ ?out prov:specializationOf <{ticket}> }}\n"
             + "  GRAPH ?g { ?out prov:wasInvalidatedBy ?tx . ?s ?p ?o }\n}"
         )
-        more = self.store.oxigraph.query(spends).serialize(format=RdfFormat.N_TRIPLES)
-        return parse(more.decode("utf-8"), "nt", graph=graph)
+        return self.store.construct(spends, graph=graph)
 
     def history(self, mint_outpoint: Outpoint | str) -> list[HistoryEntry]:
         """The ticket's outputs from mint to current (empty if the ticket is unknown)."""
@@ -251,4 +247,4 @@ class ProvenanceLog:
         )
 
     def has_transaction(self, txid: str) -> bool:
-        return self.store.oxigraph.contains_named_graph(NamedNode(str(tx_iri(txid))))
+        return self.store.has_graph(str(tx_iri(txid)))

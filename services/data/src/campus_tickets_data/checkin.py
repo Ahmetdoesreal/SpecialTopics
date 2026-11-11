@@ -85,12 +85,10 @@ class CheckInLog:
         self.provenance = provenance or ProvenanceLog(store)
 
     def _event_of(self, ticket: URIRef) -> URIRef | None:
-        rows = self.store.oxigraph.query(
+        rows = self.store.select(
             _PREFIXES + f"SELECT ?e WHERE {{ GRAPH ?g {{ <{ticket}> ct:forEvent ?e }} }} LIMIT 1"
         )
-        for row in rows:
-            return URIRef(row["e"].value)
-        return None
+        return URIRef(rows[0]["e"]) if rows else None
 
     def record(self, mint_outpoint: Outpoint | str, *, gate_id: str, at: datetime) -> CheckInResult:
         """Check the ticket in, unless it already is.
@@ -127,7 +125,7 @@ class CheckInLog:
         graph.add((activity, CT.attempt, Literal(token)))
         triples = serialize(graph, "nt")
         # One update = one transaction: insert only into a still-empty check-in graph.
-        self.store.oxigraph.update(
+        self.store.update(
             _PREFIXES
             + f"INSERT {{ GRAPH <{activity}> {{\n{triples}}} }}\n"
             + f"WHERE {{ FILTER NOT EXISTS {{ GRAPH <{activity}> {{ ?s ?p ?o }} }} }}"
@@ -164,11 +162,11 @@ class CheckInLog:
 
     def _tickets(self, event: URIRef | None) -> list[Outpoint]:
         where = f"; ct:forEvent <{event}> " if event is not None else ""
-        rows = self.store.oxigraph.query(
+        rows = self.store.select(
             _PREFIXES
             + f"SELECT ?t WHERE {{ GRAPH ?g {{ ?g a ct:CheckIn ; ct:ticket ?t {where}}} }}"
         )
-        return [Outpoint.parse(row["t"].value.rsplit("/", 1)[-1]) for row in rows]
+        return [Outpoint.parse(row["t"].rsplit("/", 1)[-1]) for row in rows]
 
     def check_ins(self, event: URIRef | str | None = None) -> list[CheckIn]:
         """Check-ins (all, or for one event IRI) in entry order."""

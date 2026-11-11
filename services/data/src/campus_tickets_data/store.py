@@ -11,6 +11,11 @@ but their lexical form may change (``"250.00"^^xsd:decimal`` reads back as
 returns ``xsd:string`` literals as simple literals (identical in RDF 1.1);
 the datatype is restored on read for terms the shared context declares as
 ``xsd:string``, so records compact back to the same terms.
+
+Every SPARQL call in this package goes through the methods below (``select``,
+``ask``, ``construct``, ``update``, ``insert_graph``), never through pyoxigraph
+directly (DATA-02). ``oxigraph`` stays available for callers that need the raw
+store (dumps, the stack tests).
 """
 
 from __future__ import annotations
@@ -27,7 +32,7 @@ from campus_tickets_model import (
     parse,
     serialize,
 )
-from pyoxigraph import NamedNode, RdfFormat, Store
+from pyoxigraph import NamedNode, QuerySolutions, RdfFormat, Store
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import XSD
 
@@ -137,3 +142,47 @@ class TicketStore:
 
     def __iter__(self) -> Iterator[str]:
         return iter(self.records())
+
+    # --- SPARQL --------------------------------------------------------------
+
+    def select(self, query: str) -> list[dict[str, str | None]]:
+        """Run a SELECT; each row maps variable names to plain string values.
+
+        Unbound variables are None. IRIs and literals both come back as their
+        string value (literals in Oxigraph's canonical lexical form).
+        """
+        solutions = self._store.query(query)
+        if not isinstance(solutions, QuerySolutions):
+            raise ValueError("select() needs a SELECT query")
+        names = [variable.value for variable in solutions.variables]
+        rows = []
+        for solution in solutions:
+            row: dict[str, str | None] = {}
+            for name in names:
+                term = solution[name]
+                row[name] = None if term is None else term.value
+            rows.append(row)
+        return rows
+
+    def ask(self, query: str) -> bool:
+        result = self._store.query(query)
+        if not isinstance(result, bool):
+            raise ValueError("ask() needs an ASK query")
+        return result
+
+    def construct(self, query: str, graph: Graph | None = None) -> Graph:
+        """Run a CONSTRUCT and parse its triples into ``graph`` (or a new rdflib graph)."""
+        data = self._store.query(query).serialize(format=RdfFormat.N_TRIPLES)
+        return parse(data.decode("utf-8"), "nt", graph=graph)
+
+    def update(self, update: str) -> None:
+        """Run a SPARQL update; one call is one transaction."""
+        self._store.update(update)
+
+    def has_graph(self, iri: str) -> bool:
+        return self._store.contains_named_graph(NamedNode(_check_iri(iri)))
+
+    def insert_graph(self, iri: str, graph: Graph) -> None:
+        """Add ``graph``'s triples to the named graph ``iri`` in one transaction."""
+        triples = serialize(graph, "nt")
+        self._store.update(f"INSERT DATA {{ GRAPH <{_check_iri(iri)}> {{\n{triples}}} }}")

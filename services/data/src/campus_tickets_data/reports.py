@@ -79,13 +79,13 @@ class TicketReport:
         self.store = store
 
     def _run(self, event: URIRef | None) -> list[EventTicketCounts]:
-        rows = self.store.oxigraph.query(ticket_counts_query(event))
+        rows = self.store.select(ticket_counts_query(event))
         return [
             EventTicketCounts(
-                event=row["event"].value,
-                minted=int(row["minted"].value),
-                transferred=int(row["transferred"].value),
-                used=int(row["used"].value),
+                event=row["event"],
+                minted=int(row["minted"]),
+                transferred=int(row["transferred"]),
+                used=int(row["used"]),
             )
             for row in rows
         ]
