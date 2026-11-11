@@ -84,3 +84,43 @@ sunucusu gibi herhangi bir SPARQL 1.1 uç noktasında çalışır (DATA-12).
 Bileti mint edilmemiş etkinlikler `ticket_counts()` sonucunda yer almaz; `counts_for`
 bu etkinlikler için sıfır döner. Rapor ekranı (`apps/reports`, MODEL-08) bu sayıları
 gösterir.
+
+## Repository sınıfları (DATA-02)
+
+v1 modülleri Oxigraph'a doğrudan (`store.oxigraph.query/update`) erişiyordu. Artık
+paketteki her SPARQL çağrısı `TicketStore` üzerinden geçer:
+
+| Metot | İş |
+| --- | --- |
+| `select(q)` | SELECT; her satır `{değişken: str \| None}` (IRI ve literal'ler düz metin) |
+| `ask(q)`, `construct(q, graph=)` | ASK sonucu; CONSTRUCT üçlüleri rdflib grafına |
+| `update(u)` | SPARQL update; bir çağrı = bir işlem |
+| `insert_graph(iri, graph)`, `has_graph(iri)` | adlandırılmış grafa tek işlemde ekleme; varlık kontrolü |
+
+Alan sorularını SPARQL'i bilmeden soran üç repository:
+
+```python
+from campus_tickets_data import (
+    EventRepository, TicketOutputRepository, TicketRepository, TicketStore,
+)
+
+store = TicketStore()
+events = EventRepository(store)
+events.save(event_jsonld)              # schema:MusicEvent, id /event/{slug}
+events.list()                          # EventSummary: başlangıca göre sıralı
+tickets = TicketRepository(store)
+tickets.for_event("spring-fest-2027")  # TicketRecord: güncel çıktı, sahip, transfer, check-in
+tickets.held_by(pubkey)                # yalnızca güncel çıktısı bu anahtarda olanlar
+outputs = TicketOutputRepository(store)
+outputs.unspent()                      # zincir izleyicisinin takip edeceği çıktılar
+outputs.spent_by("txid:vout")          # harcayan işlemin txid'si
+```
+
+- `TicketRecord.status`: `unassigned` / `assigned` / `used` (`void`, CHAIN-14 ile gelir).
+  Durum, işlem ve check-in graflarından **tek bir sorguyla** türetilir; ayrıca saklanmaz.
+- Yazma yolu değişmedi: işlemler `ProvenanceLog`, girişler `CheckInLog` ile yazılır.
+- Sorgulara giren her değer önceden doğrulanır (etkinlik slug'ı/IRI'si, outpoint,
+  sıkıştırılmış public key); kullanıcı girdisi SPARQL'e kontrolsüz ulaşmaz.
+- Sorgu metinleri (`EVENTS_QUERY`, `TICKETS_QUERY`, `OUTPUTS_QUERY`, `tickets_query()`)
+  `campus_tickets_data.repositories` içinde dışa açıktır; yığındaki Oxigraph
+  sunucusunda da çalışırlar.
