@@ -32,7 +32,7 @@ from campus_tickets_model import (
     parse,
     serialize,
 )
-from pyoxigraph import NamedNode, QuerySolutions, RdfFormat, Store
+from pyoxigraph import NamedNode, QueryBoolean, QuerySolutions, RdfFormat, Store
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import XSD
 
@@ -166,9 +166,9 @@ class TicketStore:
 
     def ask(self, query: str) -> bool:
         result = self._store.query(query)
-        if not isinstance(result, bool):
+        if not isinstance(result, QueryBoolean):
             raise ValueError("ask() needs an ASK query")
-        return result
+        return bool(result)
 
     def construct(self, query: str, graph: Graph | None = None) -> Graph:
         """Run a CONSTRUCT and parse its triples into ``graph`` (or a new rdflib graph)."""

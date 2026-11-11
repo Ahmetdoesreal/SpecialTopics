@@ -65,6 +65,25 @@ def _datetime(value: str | None) -> datetime | None:
     return None if value is None else Literal(value, datatype=XSD.dateTime).toPython()
 
 
+def _embed(document: dict[str, Any], root: str) -> dict[str, Any]:
+    """Turn a flat ``@graph`` into the root node with the other nodes nested once."""
+    if "@graph" not in document:
+        return document
+    nodes = {node["id"]: node for node in document["@graph"] if "id" in node}
+    used: set[str] = {root}
+
+    def nest(value: Any) -> Any:
+        if isinstance(value, list):
+            return [nest(item) for item in value]
+        if isinstance(value, str) and value in nodes and value not in used:
+            used.add(value)
+            return {key: nest(item) for key, item in nodes[value].items()}
+        return value
+
+    body = {key: nest(value) for key, value in nodes[root].items()}
+    return {"@context": document["@context"], **body}
+
+
 # --- Events --------------------------------------------------------------------
 
 
@@ -123,8 +142,14 @@ class EventRepository:
         return self.store.put(document)
 
     def get(self, event: str) -> dict[str, Any] | None:
-        """The event as compacted JSON-LD (slug or IRI), or None."""
-        return self.store.get(_event_node(event))
+        """The event as compacted JSON-LD (slug or IRI), or None.
+
+        The store returns a record with nested nodes (offer, place, organizer)
+        as a flat ``@graph``; they are embedded back under the event here.
+        """
+        iri = _event_node(event)
+        document = self.store.get(iri)
+        return _embed(document, iri) if document is not None else None
 
     def exists(self, event: str) -> bool:
         return _event_node(event) in self.store
