@@ -114,6 +114,12 @@ def _text(value: Any) -> Any:
     return value.get("@value") if isinstance(value, dict) else value
 
 
+def _date_time(value: Any) -> str:
+    """rdflib writes UTC as "+00:00"; the contract's examples (and clients) use "Z"."""
+    text = str(_text(value))
+    return text[:-6] + "Z" if text.endswith("+00:00") else text
+
+
 def jsonld_to_event(doc: dict[str, Any]) -> dict[str, Any]:
     """A stored MusicEvent record (EventRepository.get) as a contract Event."""
     event_id = doc["id"].removeprefix(f"{BASE_IRI}event/")
@@ -121,8 +127,8 @@ def jsonld_to_event(doc: dict[str, Any]) -> dict[str, Any]:
     event: dict[str, Any] = {
         "id": event_id,
         "name": _text(doc["name"]),
-        "starts_at": _text(doc["startDate"]),
-        "ends_at": _text(doc["endDate"]),
+        "starts_at": _date_time(doc["startDate"]),
+        "ends_at": _date_time(doc["endDate"]),
         "capacity": int(_text(doc["maximumAttendeeCapacity"])),
         "price": to_minor(_text(offer["price"])),
         "currency": _text(offer["priceCurrency"]),
