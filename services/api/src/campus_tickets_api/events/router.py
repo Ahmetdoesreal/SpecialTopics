@@ -65,7 +65,13 @@ def _missing(event_id: str):
     return not_found(f"No event with id {event_id}")
 
 
-@router.get("", operation_id="listEvents", summary="List events", response_model=list[Event])
+@router.get(
+    "",
+    operation_id="listEvents",
+    summary="List events",
+    response_model=list[Event],
+    response_model_exclude_unset=True,  # an event without a venue has no "venue" key
+)
 def list_events(repo: Repository) -> list[dict[str, Any]]:
     return repo.list()
 

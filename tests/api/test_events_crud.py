@@ -156,3 +156,11 @@ def test_responses_validate_with_the_component_validator(client, event_input):
     event = client.post("/events", json=event_input).json()
     assert component("Event").is_valid(event)
     assert not component("Event").is_valid({**event, "status": "sold"})
+
+
+def test_list_omits_an_absent_venue_instead_of_null(client, event_input):
+    del event_input["venue"]
+    client.post("/events", json=event_input)
+    (listed,) = client.get("/events").json()
+    assert "venue" not in listed
+    assert errors("#/components/schemas/Event", listed) == []
