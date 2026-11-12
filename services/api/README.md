@@ -99,3 +99,40 @@ the wrong role is `403 role_not_allowed`. A gate token only speaks for its own g
 a challenge or response with another `gate_id` is `403 gate_mismatch`. With no
 tokens configured every protected operation is `401` (no open default). To revoke a
 device, remove its entry and restart the API.
+
+## SHACL doğrulaması ve Oxigraph (API-02)
+
+`POST /events` ve `PUT /events/{id}` iki aşamada doğrulanır:
+
+1. **JSON** (`events/validation.py: check_event_json`): gövde nesne mi, bilinmeyen/eksik
+   alan, tipler (`"300"` kapasite değildir), RFC 3339 tarih biçimi.
+2. **SHACL** (`events/jsonld.py`): geçen alanlar `schema:MusicEvent` JSON-LD kaydına
+   çevrilir ve pySHACL ile `packages/model` şekillerine (EventShape, ResaleRuleShape)
+   karşı doğrulanır. Ad uzunluğu, kapasite aralığı, bitişin başlangıçtan sonra olması,
+   fiyat/yeniden satış tavanı ≥ 0 ve tavan ≤ fiyat, para birimi kodu buradan gelir.
+
+Her ihlal alanına eşlenir; kodlar panelinkilerle aynıdır, `message` şeklin `sh:message`'ıdır:
+
+| SHACL yolu / bileşeni | `field` | `code` |
+| --- | --- | --- |
+| `schema:name` | `/name` | `invalid` |
+| `schema:startDate` `sh:lessThan` | `/ends_at` | `ends_before_start` |
+| `schema:maximumAttendeeCapacity` aralık | `/capacity` | `out_of_range` |
+| `schema:price`, `ct:resaleCap` aralık | `/price`, `/resale_cap` | `invalid_money` |
+| `ct:resaleCap` `sh:lessThanOrEquals` | `/resale_cap` | `resale_cap_exceeds_price` |
+| `schema:priceCurrency` | `/currency` | `invalid_currency` |
+| `sh:minCount` | ilgili alan | `required` |
+
+Etkinlikler Oxigraph'ta, her biri kendi adlandırılmış grafında `schema:MusicEvent`
+kaydı olarak tutulur (`events/oxigraph_repository.py`, DATA-02 `EventRepository`
+üzerinden). Fiyatlar kuruş → TL ondalık (`25000` → `"250.00"^^xsd:decimal`);
+durum ve mint txid `ct:lifecycleStatus`, `ct:mintTxid`'dir. Depo ortamdan seçilir:
+
+| Ortam | Depo |
+| --- | --- |
+| `OXIGRAPH_URL=http://oxigraph:7878` | Oxigraph sunucusu, SPARQL 1.1 protokolü (`storage/sparql_http.py`) |
+| `OXIGRAPH_PATH=/data/oxigraph` | gömülü, diskte (`TicketStore(path)`) |
+| hiçbiri | gömülü, bellekte |
+
+Sunucuya ulaşılamazsa etkinlik uçları `503 store_unavailable` döner. Yazmalar süreç içi
+kilitle okunup yazılır: bir depoya tek API süreci yazmalıdır.
