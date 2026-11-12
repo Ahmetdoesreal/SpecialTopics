@@ -1,5 +1,8 @@
 import { Button, Notice, QrScanner } from "@campus-tickets/ui";
+import { useMemo, useState } from "react";
+import { createGateDecoder } from "./lowLight.js";
 import { useCamera } from "./useCamera.js";
+import { useTorch } from "./useTorch.js";
 
 export const CAMERA_MESSAGES = Object.freeze({
   insecure: {
@@ -32,26 +35,78 @@ export const CAMERA_MESSAGES = Object.freeze({
   },
 });
 
+function LiveCamera({ stream, onDecode, onStop, paused, decode, scannerProps }) {
+  const [light, setLight] = useState("ok");
+  const gateDecode = useMemo(() => createGateDecoder({ decode, onLight: setLight }), [decode]);
+  const torch = useTorch(stream);
+
+  return (
+    <div className="gate__camera">
+      <div className="gate__viewfinder">
+        <QrScanner
+          stream={stream}
+          label="Bilet tarayıcı kamera görüntüsü"
+          onDecode={onDecode}
+          active={!paused}
+          decode={gateDecode}
+          {...scannerProps}
+        />
+        <span className="gate__scan-state" aria-live="polite">
+          {paused ? "Tarama duraklatıldı" : "Taranıyor…"}
+        </span>
+      </div>
+      {light === "dark" && (
+        <Notice tone="info" title="Ortam karanlık.">
+          {torch.supported
+            ? "Feneri açın ya da QR'ı ışığa yaklaştırın."
+            : "QR'ı ışığa yaklaştırın; misafirden telefon parlaklığını artırmasını isteyin."}
+        </Notice>
+      )}
+      {torch.failed && (
+        <Notice tone="warning" title="Fener açılamadı.">
+          Cihaz feneri şu an kullanılamıyor.
+        </Notice>
+      )}
+      <div className="gate__actions">
+        {torch.supported && (
+          <Button variant="secondary" aria-pressed={torch.on} onClick={torch.toggle}>
+            {torch.on ? "Feneri kapat" : "Feneri aç"}
+          </Button>
+        )}
+        <Button variant="secondary" onClick={onStop}>
+          Kamerayı kapat
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Camera permission flow plus the shared QR scanner. The camera starts only on a
  * button press (a user gesture, required by iOS Safari) and stops on unmount.
+ * While it runs, frames go through the low-light decoder, the torch can be
+ * switched where the device has one, and `paused` stops reading (GATE-02).
  */
-export function CameraGate({ onDecode, mediaDevices, secureContext, scannerProps }) {
+export function CameraGate({
+  onDecode,
+  mediaDevices,
+  secureContext,
+  scannerProps,
+  paused = false,
+  decode,
+}) {
   const camera = useCamera({ mediaDevices, secureContext });
 
   if (camera.status === "granted") {
     return (
-      <div className="gate__camera">
-        <QrScanner
-          stream={camera.stream}
-          label="Bilet tarayıcı kamera görüntüsü"
-          onDecode={onDecode}
-          {...scannerProps}
-        />
-        <Button variant="secondary" fullWidth onClick={camera.stop}>
-          Kamerayı kapat
-        </Button>
-      </div>
+      <LiveCamera
+        stream={camera.stream}
+        onDecode={onDecode}
+        onStop={camera.stop}
+        paused={paused}
+        decode={decode}
+        scannerProps={scannerProps}
+      />
     );
   }
 
