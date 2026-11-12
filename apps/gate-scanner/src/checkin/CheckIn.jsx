@@ -1,11 +1,17 @@
 import { Button, Card, Notice, QrCode, TextField } from "@campus-tickets/ui";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { CameraGate } from "../camera/CameraGate.jsx";
 import { feedbackKind } from "../feedback/feedback.js";
 import { useFeedback } from "../feedback/useFeedback.js";
 import { OfflineList } from "../offline/OfflineList.jsx";
 import { parseGateResponse } from "./parseResponse.js";
 import { ResultScreen } from "./ResultScreen.jsx";
+import {
+  createRepeatFilter,
+  loadScanSettings,
+  saveScanSettings,
+  scannerPaused,
+} from "./scanMode.js";
 import { useChallenge } from "./useChallenge.js";
 
 const SLUG = /^[A-Za-z0-9_-]{1,64}$/;
@@ -75,6 +81,14 @@ function ChallengeStation({
   const [result, setResultState] = useState(null);
   const busy = useRef(false);
   const feedback = useFeedback({ storage, factory: feedbackFactory });
+  const [scan, setScan] = useState(() => loadScanSettings(storage));
+  const firstSight = useMemo(() => createRepeatFilter(), []);
+
+  function toggleContinuous() {
+    const next = { continuous: !scan.continuous };
+    saveScanSettings(next, storage);
+    setScan(next);
+  }
 
   function setResult(next) {
     setResultState(next);
@@ -83,6 +97,7 @@ function ChallengeStation({
 
   async function handleDecode(text) {
     if (busy.current || !challenge.challenge) return;
+    if (!firstSight(text)) return; // the same screen is still in front of the camera
     const parsed = parseGateResponse(text, challenge.challenge);
     if (!parsed.ok) {
       setResult({ kind: "local", reason: parsed.reason });
@@ -153,10 +168,17 @@ function ChallengeStation({
           >
             {feedback.settings.vibration ? "Titreşim açık" : "Titreşim kapalı"}
           </Button>
+          <Button variant="secondary" aria-pressed={scan.continuous} onClick={toggleContinuous}>
+            {scan.continuous ? "Sürekli tarama" : "Tek tek tarama"}
+          </Button>
         </div>
       </Card>
       <ResultScreen result={result} onDismiss={() => setResultState(null)} holdMs={holdMs} />
-      <CameraGate onDecode={handleDecode} {...cameraProps} />
+      <CameraGate
+        onDecode={handleDecode}
+        paused={scannerPaused({ continuous: scan.continuous, showingResult: result !== null })}
+        {...cameraProps}
+      />
       <OfflineList api={api} eventId={settings.eventId} storeOptions={offlineStore} />
     </div>
   );

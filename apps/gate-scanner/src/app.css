@@ -115,3 +115,19 @@
   max-width: 28rem;
   font-size: 1.25rem;
 }
+
+/* GATE-02: live viewfinder with scan state */
+.gate__viewfinder {
+  position: relative;
+}
+
+.gate__scan-state {
+  position: absolute;
+  left: var(--ct-space-sm);
+  bottom: var(--ct-space-sm);
+  padding: var(--ct-space-xs) var(--ct-space-sm);
+  border-radius: var(--ct-radius-sm);
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+  font-size: 0.875rem;
+}
