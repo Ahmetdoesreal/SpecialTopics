@@ -4,17 +4,20 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from typing import Any
 
 from fastapi import FastAPI
 
 from campus_tickets_api import problems
 from campus_tickets_api.auth import TokenRegistry
 from campus_tickets_api.chain import ChainClient, MockChain
+from campus_tickets_api.events.oxigraph_repository import OxigraphEventRepository
 from campus_tickets_api.events.repository import InMemoryEventRepository
 from campus_tickets_api.events.router import router as events_router
 from campus_tickets_api.gate.challenges import ChallengeStore
 from campus_tickets_api.gate.router import router as gate_router
 from campus_tickets_api.mint.service import MintService
+from campus_tickets_api.storage import StoreUnavailableError, store_from_env
 from campus_tickets_api.tickets.repository import InMemoryTicketRepository
 from campus_tickets_api.tickets.router import router as tickets_router
 from campus_tickets_api.transfers.repository import InMemoryTransferRepository
@@ -24,7 +27,7 @@ API_VERSION = "0.1.0"
 
 
 def create_app(
-    events: InMemoryEventRepository | None = None,
+    events: InMemoryEventRepository | OxigraphEventRepository | None = None,
     *,
     tickets: InMemoryTicketRepository | None = None,
     challenges: ChallengeStore | None = None,
@@ -32,19 +35,26 @@ def create_app(
     transfers: InMemoryTransferRepository | None = None,
     clock: Callable[[], float] = time.time,
     tokens: TokenRegistry | None = None,
+    store: Any = None,
 ) -> FastAPI:
     """Build the API; pass repositories/chain/clock to share or seed state (tests).
 
     Without ``chain`` a ``MockChain`` is used (v1: no bitcoind needed). Without
     ``tokens`` the device tokens come from ``CAMPUS_TICKETS_API_TOKENS`` (API-13);
     with none configured, every organizer/gate operation answers 401.
+
+    Without ``events`` the events live in Oxigraph (API-02): in ``store`` if
+    given, else in the store ``OXIGRAPH_URL`` / ``OXIGRAPH_PATH`` names, else
+    in an in-memory Oxigraph store.
     """
     app = FastAPI(
         title="Campus Concert Tickets API",
         version=API_VERSION,
         description="Implements contracts/openapi.yaml. Errors are application/problem+json.",
     )
-    app.state.events = events if events is not None else InMemoryEventRepository()
+    if events is None:
+        events = OxigraphEventRepository(store if store is not None else store_from_env())
+    app.state.events = events
     app.state.tickets = tickets if tickets is not None else InMemoryTicketRepository()
     app.state.transfers = transfers if transfers is not None else InMemoryTransferRepository()
     app.state.challenges = challenges if challenges is not None else ChallengeStore()
@@ -53,6 +63,13 @@ def create_app(
     app.state.tokens = tokens if tokens is not None else TokenRegistry.from_env()
     app.state.mint = MintService(app.state.events, app.state.tickets, app.state.chain)
     problems.install(app)
+
+    @app.exception_handler(StoreUnavailableError)
+    async def _store_unavailable(_request, exc: StoreUnavailableError):
+        return problems.problem_response(
+            problems.ProblemError(503, "store_unavailable", "Service unavailable", detail=str(exc))
+        )
+
     app.include_router(events_router)
     app.include_router(tickets_router)
     app.include_router(transfers_router)
