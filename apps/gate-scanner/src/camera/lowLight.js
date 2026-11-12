@@ -94,19 +94,19 @@ export function createGateDecoder({ decode = decodeImageData, onLight } = {}) {
       return text;
     }
     const stats = frameStats(imageData);
-    if (!needsEnhancement(stats)) {
+    if (!stats) return null;
+    // Brightness decides the torch hint; contrast only decides the retry.
+    if (stats.mean < DARK_MEAN) {
+      darkStreak += 1;
+      if (darkStreak >= DARK_FRAMES) report("dark");
+    } else {
       darkStreak = 0;
       report("ok");
-      return null;
     }
-    darkStreak = stats.mean < DARK_MEAN ? darkStreak + 1 : 0;
-    if (darkStreak >= DARK_FRAMES) report("dark");
+    // A perfectly flat frame (lens covered, blank wall) has nothing to stretch.
+    if (!needsEnhancement(stats) || stats.range === 0) return null;
     const enhanced = decode(enhanceFrame(imageData, stats));
-    if (enhanced !== null && enhanced !== undefined) {
-      darkStreak = 0;
-      return enhanced;
-    }
-    return null;
+    return enhanced === undefined ? null : enhanced;
   }
 
   decodeFrame.light = () => light;
