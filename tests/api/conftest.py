@@ -13,6 +13,13 @@ from campus_tickets_api.auth import ENV_VAR  # noqa: E402
 from campus_tickets_api.events.repository import InMemoryEventRepository  # noqa: E402
 
 
+def pytest_configure(config):
+    # rdflib's JSON-LD parser (events as JSON-LD since API-02) uses a deprecated class.
+    config.addinivalue_line(
+        "filterwarnings", "ignore:ConjunctiveGraph is deprecated:DeprecationWarning:rdflib"
+    )
+
+
 @pytest.fixture(autouse=True)
 def device_tokens(monkeypatch):
     """Apps built without ``tokens=`` read these from the environment (API-13)."""

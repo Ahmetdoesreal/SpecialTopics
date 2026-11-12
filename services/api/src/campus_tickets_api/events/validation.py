@@ -3,6 +3,7 @@
 Field pointers and codes match the organizer panel's mock API
 (apps/organizer-panel/src/api/mockApi.js), so the panel handles both the same way.
 Checks are strict on JSON types: "300" is not a capacity and true is not a price.
+Since API-02 the value rules are checked by pySHACL on the event's JSON-LD.
 """
 
 from __future__ import annotations
@@ -11,6 +12,8 @@ import re
 import unicodedata
 from datetime import datetime
 from typing import Any
+
+from campus_tickets_api.events.jsonld import event_to_jsonld, shacl_field_errors
 
 EVENT_INPUT_KEYS = (
     "name",
@@ -23,11 +26,9 @@ EVENT_INPUT_KEYS = (
     "resale_cap",
 )
 REQUIRED = ("name", "starts_at", "ends_at", "capacity", "price", "currency", "resale_cap")
-MAX_CAPACITY = 300
 MAX_TEXT = 200
 # RFC 3339 date-time with an explicit offset; "T" and "Z" are case-sensitive here.
 DATE_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$")
-CURRENCY = re.compile(r"^[A-Z]{3}$")
 MAX_SAFE_INTEGER = 2**53 - 1
 
 FieldError = dict[str, str]
@@ -46,16 +47,21 @@ def _is_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _is_money(value: Any) -> bool:
-    return _is_int(value) and 0 <= value <= MAX_SAFE_INTEGER
-
-
 def _is_text(value: Any, min_length: int) -> bool:
     return isinstance(value, str) and min_length <= len(value) <= MAX_TEXT
 
 
-def validate_event_input(body: Any) -> list[FieldError]:
-    """Return field errors for an EventInput body (empty list if valid)."""
+def _is_money(value: Any) -> bool:
+    # The sign is a rule (SHACL minInclusive 0); the JSON layer only checks the type.
+    return _is_int(value) and abs(value) <= MAX_SAFE_INTEGER
+
+
+def check_event_json(body: Any) -> list[FieldError]:
+    """Structure and type errors of an EventInput body (the first stage, API-02).
+
+    Rules about values (lengths, ranges, ends after start, resale cap <= price,
+    currency code) are SHACL's: see ``validate_event_input``.
+    """
     if not isinstance(body, dict):
         return [{"field": "", "code": "invalid_body", "message": "Body must be a JSON object"}]
 
@@ -72,36 +78,39 @@ def validate_event_input(body: Any) -> list[FieldError]:
         if key not in body:
             add(f"/{key}", "required", "Field is required")
 
-    if "name" in body and not _is_text(body["name"], 1):
-        add("/name", "invalid", "name must be 1-200 characters")
+    if "name" in body and not isinstance(body["name"], str):
+        add("/name", "invalid", "name must be a string")
+    # A venue is the name of a Place node; SHACL has no shape for its length.
     if "venue" in body and not _is_text(body["venue"], 0):
         add("/venue", "invalid", "venue must be at most 200 characters")
-
-    times = {}
     for key in ("starts_at", "ends_at"):
-        if key in body:
-            times[key] = parse_date_time(body[key])
-            if times[key] is None:
-                add(f"/{key}", "invalid_date_time", f"{key} must be an RFC 3339 date-time")
-    if times.get("starts_at") and times.get("ends_at") and times["ends_at"] <= times["starts_at"]:
-        add("/ends_at", "ends_before_start", "ends_at must be after starts_at")
-
-    if "capacity" in body and not (
-        _is_int(body["capacity"]) and 1 <= body["capacity"] <= MAX_CAPACITY
-    ):
+        if key in body and parse_date_time(body[key]) is None:
+            add(f"/{key}", "invalid_date_time", f"{key} must be an RFC 3339 date-time")
+    if "capacity" in body and not _is_int(body["capacity"]):
         add("/capacity", "out_of_range", "capacity must be an integer between 1 and 300")
     for key in ("price", "resale_cap"):
         if key in body and not _is_money(body[key]):
             add(f"/{key}", "invalid_money", f"{key} must be a non-negative integer in minor units")
-    if "currency" in body and not (
-        isinstance(body["currency"], str) and CURRENCY.match(body["currency"])
-    ):
+    if "currency" in body and not isinstance(body["currency"], str):
         add("/currency", "invalid_currency", "currency must be an ISO 4217 code")
-    price, cap = body.get("price"), body.get("resale_cap")
-    if _is_money(price) and _is_money(cap) and cap > price:
-        add("/resale_cap", "resale_cap_exceeds_price", "resale_cap must not exceed price")
-
     return errors
+
+
+def validate_event_input(body: Any) -> list[FieldError]:
+    """Field errors for an EventInput body (empty list if valid).
+
+    JSON structure first; the fields that pass are mapped to a MusicEvent
+    record and validated with pySHACL against the model's EventShape and
+    ResaleRuleShape. Both stages report ``{field, code, message}`` with the
+    panel's pointers and codes, at most one error per field.
+    """
+    errors = check_event_json(body)
+    if not isinstance(body, dict):
+        return errors
+    failed = {error["field"] for error in errors}
+    usable = {k: v for k, v in body.items() if k in EVENT_INPUT_KEYS and f"/{k}" not in failed}
+    record = event_to_jsonld({**usable, "id": "validation", "status": "draft"})
+    return errors + shacl_field_errors(record, skip=failed)
 
 
 _TURKISH = str.maketrans({"ç": "c", "ğ": "g", "ı": "i", "İ": "i", "ö": "o", "ş": "s", "ü": "u"})
