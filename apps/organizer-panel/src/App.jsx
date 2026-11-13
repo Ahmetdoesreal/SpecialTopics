@@ -1,15 +1,50 @@
 import { Card } from "@campus-tickets/ui";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createHttpApi } from "./api/httpApi.js";
 import { createMockApi } from "./api/mockApi.js";
 import { AssignPanel } from "./assign/AssignPanel.jsx";
+import { defaultApiUrl, loadToken, saveToken } from "./auth/organizerToken.js";
+import { TokenCard } from "./auth/TokenCard.jsx";
 import { EventForm } from "./events/EventForm.jsx";
 import { EventList } from "./events/EventList.jsx";
 import { useEvents } from "./events/useEvents.js";
 import { MintPanel } from "./mint/MintPanel.jsx";
 
-// v1: the panel talks to the contract-shaped mock; PANEL-02 switches to the real API.
-const defaultApi = createMockApi({ latencyMs: 300 });
+/**
+ * The panel talks to services/api at `apiUrl` (PANEL-02) with the organizer
+ * token from the token card; `apiUrl="mock"` uses the in-memory API instead.
+ * Passing `api` skips both (tests). `fetch` and `storage` are for tests too.
+ */
+export function App({ api: givenApi, apiUrl = defaultApiUrl(), fetch, storage, pollMs, cameraProps }) {
+  const [token, setToken] = useState(() => loadToken(storage));
+  const [rejected, setRejected] = useState(false);
+  const tokenRef = useRef(token);
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
 
-export function App({ api = defaultApi, pollMs, cameraProps }) {
+  const usesToken = !givenApi && apiUrl !== "mock";
+  const api = useMemo(() => {
+    if (givenApi) return givenApi;
+    if (apiUrl === "mock") return createMockApi({ latencyMs: 300 });
+    return createHttpApi({
+      baseUrl: apiUrl,
+      fetch,
+      getToken: () => tokenRef.current,
+      onUnauthorized: () => setRejected(true),
+    });
+  }, [givenApi, apiUrl, fetch]);
+
+  const updateToken = useCallback(
+    (next) => {
+      tokenRef.current = next;
+      saveToken(next, storage);
+      setToken(next);
+      setRejected(false);
+    },
+    [storage],
+  );
+
   const events = useEvents(api, { pollMs });
   return (
     <div className="panel">
@@ -17,6 +52,16 @@ export function App({ api = defaultApi, pollMs, cameraProps }) {
         <h1>Organizatör Paneli</h1>
       </header>
       <main className="panel__main">
+        {usesToken && (
+          <Card title="Organizatör anahtarı">
+            <TokenCard
+              token={token}
+              rejected={rejected}
+              onSave={updateToken}
+              onClear={() => updateToken(null)}
+            />
+          </Card>
+        )}
         <Card title="Yeni etkinlik">
           <EventForm api={api} onCreated={events.refresh} />
         </Card>

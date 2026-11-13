@@ -221,3 +221,15 @@
   height: 100%;
   object-fit: cover;
 }
+
+.panel__token {
+  display: grid;
+  gap: var(--ct-space-sm);
+}
+
+.panel__token-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ct-space-sm);
+  align-items: center;
+}
