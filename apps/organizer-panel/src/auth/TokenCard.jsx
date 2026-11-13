@@ -51,7 +51,7 @@ export function TokenCard({ token, rejected, onSave, onClear }) {
         </div>
       )}
       {open && (
-        <form onSubmit={handleSubmit} noValidate aria-label="Organizatör anahtarı">
+        <form onSubmit={handleSubmit} noValidate aria-label="Anahtar girişi">
           <TextField
             id="organizer-token"
             label="Organizatör anahtarı"
