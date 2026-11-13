@@ -19,8 +19,36 @@ shows tickets and signs gate challenges.
   P2WSH script and what the gate checks signatures against.
 - Only the phrase and public metadata are stored; private keys are derived
   in memory when needed.
-- The backup screen (showing and confirming the words) is `WALLET-02`; PIN
-  encryption is `WALLET-03`.
+- PIN encryption is `WALLET-03`.
+
+## Backup and restore (WALLET-02)
+
+Until the words are confirmed the wallet shows "Kurtarma kelimelerinizi
+yedekleyin" above the tickets.
+
+1. **Warn.** The words are the key to the tickets; staff never ask for them.
+2. **Show.** On "Kelimeleri göster" the phrase is read from IndexedDB and shown
+   as a numbered list (1–6 and 7–12 in two columns). It is held only while the
+   screen is open and never put in React state outside it.
+3. **Confirm.** After "Kelimeleri sırasıyla kâğıda yazdım" the list is hidden
+   and three positions picked with `crypto.getRandomValues` (no modulo bias)
+   must be typed; case and spaces do not matter. Wrong words are marked; the
+   list can be shown again. Passing stores `backedUpAt` on the wallet record
+   (the keys themselves cannot be changed by `store.update`).
+4. **Again later.** A backed-up wallet has "Kelimeleri yeniden göster" (no check).
+
+**Restore** ("Kelimelerle geri yükle" on the first-run screen) takes 12, 15, 18,
+21 or 24 English BIP39 words in any case and spacing and checks them in this
+order, so the message says what to fix:
+
+| Problem | Message |
+| --- | --- |
+| a word not in the list | its position and spelling, e.g. `6. “sausag”` |
+| wrong number of words | how many were typed |
+| checksum fails | the order or one word is wrong |
+
+The same words give the same holder key (`m/84'/1'/0'/0/0`), so restored
+tickets work again. A restored wallet counts as backed up.
 
 ## Run
 
