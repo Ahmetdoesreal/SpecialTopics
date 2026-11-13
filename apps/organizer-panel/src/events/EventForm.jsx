@@ -2,6 +2,7 @@ import { Button, Notice, SelectField, TextField } from "@campus-tickets/ui";
 import { useState } from "react";
 import { ApiError } from "../api/mockApi.js";
 import { formatMoney } from "./money.js";
+import { failureNotice, problemFieldErrors } from "./serverErrors.js";
 import {
   CURRENCIES,
   EMPTY_EVENT_FORM,
@@ -86,18 +87,11 @@ export function EventForm({ api, onCreated }) {
       onCreated?.(created);
     } catch (error) {
       if (error instanceof ApiError && error.status === 422) {
-        const entries = (error.problem.errors ?? []).map((item) => ({
-          pointer: item.field,
-          message: item.message,
-        }));
-        const { fieldErrors: serverErrors, other } = toFieldErrors(entries);
+        // JSON and SHACL violations alike: pointer -> field, code -> Turkish text.
+        const { fieldErrors: serverErrors, other } = toFieldErrors(problemFieldErrors(error.problem));
         showErrors(serverErrors, other);
       } else {
-        setNotice({
-          tone: "danger",
-          title: "Etkinlik oluşturulamadı.",
-          message: "Sunucuya ulaşılamadı. Tekrar deneyin.",
-        });
+        setNotice(failureNotice(error, "Etkinlik oluşturulamadı."));
       }
     } finally {
       setSubmitting(false);

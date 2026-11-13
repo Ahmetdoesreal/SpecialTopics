@@ -8,6 +8,7 @@ import {
   mintStage,
   stagePercent,
 } from "./mintProgress.js";
+import { accessProblemText } from "../events/serverErrors.js";
 
 /**
  * Start minting a draft event's tickets and follow the progress by polling
@@ -53,7 +54,7 @@ export function MintPanel({ api, events, pollMs = 1000, onStarted, onMinted }) {
       setConfirmed(false);
       onStarted?.(selected.id);
     } catch (startError) {
-      setError(startError.problem?.detail ?? startError.message);
+      setError(accessProblemText(startError) ?? startError.problem?.detail ?? startError.message);
     } finally {
       setStarting(false);
     }
