@@ -89,6 +89,20 @@ export async function openWalletStore({ indexedDB = globalThis.indexedDB, name =
       await run("readwrite", (store) => store.add(record));
       return record;
     },
+    /**
+     * Change metadata of the stored wallet (e.g. backedUpAt, WALLET-02). The
+     * keys themselves (mnemonic, path, publicKey) never change after create.
+     */
+    async update(changes) {
+      for (const key of ["id", "version", "mnemonic", "path", "publicKey", "network"]) {
+        if (key in changes) throw new WalletStorageError(`${key} cannot be changed`);
+      }
+      const current = await this.load();
+      if (!current) throw new WalletStorageError("no wallet to update");
+      const record = checkRecord({ ...current, ...changes });
+      await run("readwrite", (store) => store.put(record));
+      return record;
+    },
     async clear() {
       await run("readwrite", (store) => store.delete(RECORD_ID));
     },
