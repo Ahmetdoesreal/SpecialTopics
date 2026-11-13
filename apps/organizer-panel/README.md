@@ -20,4 +20,45 @@ Testler `tests/panel/` altındadır.
 3. Ödeme sistem dışında (nakit, havale) alınır; görevli bunu onay kutusuyla teyit eder.
 4. `POST /tickets/{id}/assign` çağrılır; kulüp tek başına imzalar.
 
-v1'de panel sözleşme biçimli mock API ile çalışır (`listTickets`, `assignTicket`).
+Atama `listTickets` ve `assignTicket` çağrılarıyla yapılır (gerçek API ya da mock).
+
+## Gerçek API ve organizatör anahtarı (PANEL-02)
+
+Panel varsayılan olarak `services/api`'ye bağlanır. Geliştirmede Vite, `/api`
+isteklerini `http://127.0.0.1:8000`'e aktarır (aynı köken, CORS gerekmez):
+
+```bash
+uv run python -m campus_tickets_api.auth new organizer panel-1   # token + entry
+CAMPUS_TICKETS_API_TOKENS="organizer:panel-1:<sha256>" \
+  uv run uvicorn campus_tickets_api.app:app --port 8000
+npm run dev --workspace @campus-tickets/organizer-panel
+```
+
+| Değişken | Etki |
+| --- | --- |
+| `VITE_CAMPUS_TICKETS_API` | API adresi (varsayılan `/api`); `mock` bellek içi mock API'yi kullanır |
+| `CAMPUS_TICKETS_API_URL` | Vite proxy hedefi (varsayılan `http://127.0.0.1:8000`) |
+
+- **Anahtar**: "Organizatör anahtarı" kartına `token:` satırındaki değer girilir.
+  `sessionStorage`'da tutulur; sekme kapanınca silinir. Oluşturma, düzenleme,
+  mint ve atama istekleri `Authorization: Bearer <token>` taşır; liste anahtarsız
+  çalışır. 401 gelirse kart "Anahtar reddedildi" der ve yeni anahtar ister.
+- **SHACL hataları**: API bir etkinliği önce JSON olarak, sonra pySHACL ile
+  (EventShape, ResaleRuleShape) denetler. Her ihlal `{field, code, message}`
+  olarak döner; panel `field` işaretçisini forma, `code`'u Türkçe metne eşler
+  (`src/events/serverErrors.js`). Bilinmeyen kodlarda sunucunun mesajı gösterilir.
+
+  | code | alan | metin |
+  | --- | --- | --- |
+  | `required` | her zorunlu alan | "… zorunludur." |
+  | `ends_before_start` | Bitiş | Bitiş, başlangıçtan sonra olmalıdır. |
+  | `out_of_range` | Kapasite | 1 ile 300 arasında tam sayı |
+  | `invalid_money` | Fiyat, üst sınır | sıfır ya da pozitif tutar |
+  | `resale_cap_exceeds_price` | Üst sınır | fiyatı aşamaz |
+  | `invalid_currency` | Para birimi | TRY, EUR, USD |
+
+  401, 403, 404, 409 ve 503 alan dışı uyarı olarak gösterilir.
+- **Yeniden satış kuralı**: taslak etkinliklerde üst sınır fiyatın yüzdesi
+  (aşağı yuvarlanır) ya da sabit tutar olarak verilir ve `PUT /events/{id}` ile
+  kaydedilir. Devir sınırı sözleşmede sabittir (3). Mint başladıktan sonra API
+  değişikliği 409 ile reddeder.
