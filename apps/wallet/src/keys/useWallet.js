@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { signWithWallet } from "../gate/gateMessage.js";
 import { openWalletStore } from "./storage.js";
-import { createWallet, loadWallet, requestPersistentStorage } from "./wallet.js";
+import {
+  RestoreError,
+  confirmBackup,
+  createWallet,
+  loadWallet,
+  readRecoveryPhrase,
+  requestPersistentStorage,
+  restoreWallet,
+} from "./wallet.js";
 
 /**
  * Wallet state for the UI: loading -> empty | ready, create(): creating -> ready.
@@ -45,6 +53,45 @@ export function useWallet({ openStore = openWalletStore, storage, now } = {}) {
     }
   }, [now, storage]);
 
+  /**
+   * Restore from typed words. A bad phrase throws RestoreError and leaves the
+   * state "empty" (the form shows why); storage failures go to "error".
+   */
+  const restore = useCallback(
+    async (text) => {
+      const store = storeRef.current;
+      if (!store) return;
+      setState({ status: "restoring" });
+      try {
+        const wallet = await restoreWallet(store, text, { now });
+        await requestPersistentStorage(storage);
+        if (storeRef.current === store) setState({ status: "ready", wallet });
+      } catch (error) {
+        if (storeRef.current !== store) return;
+        if (error instanceof RestoreError) {
+          setState({ status: "empty" });
+          throw error;
+        }
+        setState({ status: "error", message: error.message });
+      }
+    },
+    [now, storage],
+  );
+
+  /** The recovery phrase, read on demand for the backup screen (never kept in state). */
+  const revealPhrase = useCallback(async () => {
+    const store = storeRef.current;
+    if (!store) throw new Error("wallet is not open");
+    return readRecoveryPhrase(store);
+  }, []);
+
+  const markBackedUp = useCallback(async () => {
+    const store = storeRef.current;
+    if (!store) throw new Error("wallet is not open");
+    const wallet = await confirmBackup(store, { now });
+    if (storeRef.current === store) setState({ status: "ready", wallet });
+  }, [now]);
+
   /** Sign a gate challenge for a ticket with the stored holder key (WALLET-07). */
   const sign = useCallback(async (challenge, ticket) => {
     const store = storeRef.current;
@@ -52,5 +99,5 @@ export function useWallet({ openStore = openWalletStore, storage, now } = {}) {
     return signWithWallet(store, challenge, ticket);
   }, []);
 
-  return { ...state, create, sign };
+  return { ...state, create, restore, revealPhrase, markBackedUp, sign };
 }

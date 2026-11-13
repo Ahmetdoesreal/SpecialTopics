@@ -164,3 +164,39 @@
 .wallet__badge--missed {
   color: var(--ct-color-text-muted);
 }
+
+.wallet__words {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--ct-space-xs) var(--ct-space-md);
+  margin: var(--ct-space-md) 0;
+  padding-left: 2.25em;
+  font-family: ui-monospace, monospace;
+  font-size: 1.0625rem;
+}
+
+.wallet__word::marker {
+  color: var(--ct-color-text-muted);
+}
+
+.wallet__check {
+  display: flex;
+  gap: var(--ct-space-sm);
+  align-items: center;
+  margin-bottom: var(--ct-space-md);
+}
+
+.wallet__check input {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.wallet__actions {
+  display: grid;
+  gap: var(--ct-space-sm);
+}
+
+.wallet__phrase {
+  font-family: ui-monospace, monospace;
+  resize: vertical;
+}

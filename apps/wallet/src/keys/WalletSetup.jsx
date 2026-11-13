@@ -3,6 +3,8 @@ import { useState } from "react";
 import { GateCheckIn } from "../gate/GateCheckIn.jsx";
 import { TicketList } from "../tickets/TicketList.jsx";
 import { TransferForm } from "../transfers/TransferForm.jsx";
+import { BackupFlow } from "./BackupFlow.jsx";
+import { RestoreForm } from "./RestoreForm.jsx";
 import { useWallet } from "./useWallet.js";
 
 export function UnencryptedWarning() {
@@ -47,20 +49,61 @@ function PublicKey({ publicKey, clipboard }) {
   );
 }
 
-/** First-run wallet creation; once a wallet exists, its tickets (with `api`) and holder key. */
+function BackupReminder({ backedUpAt, onBackup }) {
+  if (backedUpAt) {
+    return (
+      <Card title="Yedek">
+        <p className="wallet__hint">Kurtarma kelimeleriniz yedeklendi.</p>
+        <Button variant="secondary" fullWidth onClick={onBackup}>
+          Kelimeleri yeniden göster
+        </Button>
+      </Card>
+    );
+  }
+  return (
+    <Notice tone="warning" title="Kurtarma kelimelerinizi yedekleyin.">
+      <p className="wallet__hint">
+        Telefon kaybolur ya da tarayıcı verisi silinirse biletlerinize yalnızca bu kelimelerle
+        ulaşabilirsiniz.
+      </p>
+      <Button onClick={onBackup}>Şimdi yedekle</Button>
+    </Notice>
+  );
+}
+
+/**
+ * First-run wallet creation or restore from words; once a wallet exists, its
+ * tickets (with `api`), holder key and the backup reminder (WALLET-02).
+ * `backupRandom` replaces crypto.getRandomValues for the word check (tests).
+ */
 export function WalletSetup({
   walletOptions,
   api,
   clipboard = globalThis.navigator?.clipboard,
   cameraProps,
   now,
+  backupRandom,
 }) {
   const wallet = useWallet(walletOptions);
   const [checkingIn, setCheckingIn] = useState(null);
   const [transferring, setTransferring] = useState(null);
+  const [backingUp, setBackingUp] = useState(false);
+  const [restoring, setRestoring] = useState(false);
 
   if (wallet.status === "loading") {
     return <p className="wallet__hint" role="status">Cüzdan yükleniyor…</p>;
+  }
+
+  if (wallet.status === "ready" && backingUp) {
+    return (
+      <BackupFlow
+        reveal={wallet.revealPhrase}
+        onConfirmed={wallet.markBackedUp}
+        onClose={() => setBackingUp(false)}
+        quiz={!wallet.wallet.backedUpAt}
+        random={backupRandom}
+      />
+    );
   }
 
   if (wallet.status === "ready" && checkingIn) {
@@ -89,6 +132,9 @@ export function WalletSetup({
   if (wallet.status === "ready") {
     return (
       <>
+        {!wallet.wallet.backedUpAt && (
+          <BackupReminder backedUpAt={null} onBackup={() => setBackingUp(true)} />
+        )}
         {api && (
           <TicketList
             api={api}
@@ -99,8 +145,21 @@ export function WalletSetup({
           />
         )}
         <PublicKey publicKey={wallet.wallet.publicKey} clipboard={clipboard} />
+        {wallet.wallet.backedUpAt && (
+          <BackupReminder backedUpAt={wallet.wallet.backedUpAt} onBackup={() => setBackingUp(true)} />
+        )}
         <UnencryptedWarning />
       </>
+    );
+  }
+
+  if ((restoring && wallet.status !== "error") || wallet.status === "restoring") {
+    return (
+      <RestoreForm
+        restore={wallet.restore}
+        busy={wallet.status === "restoring"}
+        onCancel={() => setRestoring(false)}
+      />
     );
   }
 
@@ -108,8 +167,8 @@ export function WalletSetup({
     <Card title="Cüzdan oluştur">
       <UnencryptedWarning />
       <p className="wallet__hint">
-        Bu cihazda yeni bir bilet anahtarı oluşturulur. Kurtarma kelimelerini yedekleme ekranı
-        yakında eklenecek.
+        Bu cihazda yeni bir bilet anahtarı oluşturulur; ardından kurtarma kelimelerini kâğıda
+        yazarak yedeklersiniz. Daha önce cüzdan kurduysanız kelimelerinizle geri yükleyin.
       </p>
       {wallet.status === "error" && (
         <Notice tone="danger" title="Cüzdan kullanılamıyor.">
@@ -124,6 +183,14 @@ export function WalletSetup({
         disabled={wallet.status === "creating" || wallet.status === "error"}
       >
         {wallet.status === "creating" ? "Oluşturuluyor…" : "Cüzdan oluştur"}
+      </Button>
+      <Button
+        variant="secondary"
+        fullWidth
+        onClick={() => setRestoring(true)}
+        disabled={wallet.status === "creating" || wallet.status === "error"}
+      >
+        Kelimelerle geri yükle
       </Button>
     </Card>
   );
