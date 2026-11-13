@@ -124,7 +124,8 @@ export function ResaleRuleEditor({ api, events, onSaved }) {
         value={selected.id}
         onChange={(change) => setSelectedId(change.target.value)}
       />
-      <RuleForm key={`${selected.id}:${selected.price}:${selected.resale_cap}`} api={api} event={selected} onSaved={onSaved} />
+      {/* Keyed by event and price only: a saved cap coming back from the list keeps the form (and its notice). */}
+      <RuleForm key={`${selected.id}:${selected.price}`} api={api} event={selected} onSaved={onSaved} />
       <p className="panel__hint">Mint başladıktan sonra kural biletlere yazılır ve değiştirilemez.</p>
     </div>
   );

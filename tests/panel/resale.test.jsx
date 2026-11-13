@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, createMockApi } from "../../apps/organizer-panel/src/api/mockApi.js";
+import { App } from "../../apps/organizer-panel/src/App.jsx";
 import {
   accessProblemText,
   failureNotice,
@@ -228,5 +229,17 @@ describe("ResaleRuleEditor", () => {
     fireEvent.change(value(), { target: { value: "50" } });
     await act(async () => fireEvent.submit(value().closest("form")));
     expect((await api.getEvent(created.id)).resale_cap).toBe(12500);
+  });
+
+  it("keeps the saved notice when the event list refreshes in the App", async () => {
+    const api = createMockApi();
+    await api.createEvent(INPUT);
+    render(<App api={api} />);
+    await act(async () => {});
+    fireEvent.change(value(), { target: { value: "80" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Kuralı kaydet" })));
+    await act(async () => {});
+    expect(screen.getByText("Yeniden satış kuralı kaydedildi.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Kuralı kaydet" }).disabled).toBe(true);
   });
 });
