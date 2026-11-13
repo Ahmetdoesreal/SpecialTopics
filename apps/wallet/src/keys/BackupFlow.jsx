@@ -97,7 +97,7 @@ export function BackupFlow({ reveal, onConfirmed, onClose, quiz = true, random }
               }}
             />
           ))}
-          <div className="wallet__actions">
+          <div className="wallet__stack">
             <Button type="submit" size="lg" fullWidth disabled={busy}>
               {busy ? "Kaydediliyor…" : "Doğrula"}
             </Button>
@@ -127,7 +127,7 @@ export function BackupFlow({ reveal, onConfirmed, onClose, quiz = true, random }
               <input type="checkbox" checked={written} onChange={(change) => setWritten(change.target.checked)} />
               Kelimeleri sırasıyla kâğıda yazdım.
             </label>
-            <div className="wallet__actions">
+            <div className="wallet__stack">
               <Button size="lg" fullWidth disabled={!written} onClick={startQuiz}>
                 Devam
               </Button>
@@ -152,7 +152,7 @@ export function BackupFlow({ reveal, onConfirmed, onClose, quiz = true, random }
         çekmeyin, internete yazmayın. Görevliler bu kelimeleri asla istemez.
       </Notice>
       {error && <Notice tone="danger" title={error} />}
-      <div className="wallet__actions">
+      <div className="wallet__stack">
         <Button size="lg" fullWidth onClick={show}>
           Kelimeleri göster
         </Button>

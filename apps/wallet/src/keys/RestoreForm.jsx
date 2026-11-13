@@ -60,7 +60,7 @@ export function RestoreForm({ restore, busy, onCancel }) {
             </p>
           )}
         </div>
-        <div className="wallet__actions">
+        <div className="wallet__stack">
           <Button type="submit" size="lg" fullWidth disabled={busy}>
             {busy ? "Geri yükleniyor…" : "Geri yükle"}
           </Button>

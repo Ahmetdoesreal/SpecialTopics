@@ -166,13 +166,18 @@
 }
 
 .wallet__words {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--ct-space-xs) var(--ct-space-md);
+  /* Two columns read top to bottom (1-6, 7-12), the order they are written down. */
+  columns: 2;
+  column-gap: var(--ct-space-lg);
   margin: var(--ct-space-md) 0;
   padding-left: 2.25em;
   font-family: ui-monospace, monospace;
   font-size: 1.0625rem;
+}
+
+.wallet__word {
+  padding: 2px 0;
+  break-inside: avoid;
 }
 
 .wallet__word::marker {
@@ -191,9 +196,10 @@
   height: 1.25rem;
 }
 
-.wallet__actions {
+.wallet__stack {
   display: grid;
   gap: var(--ct-space-sm);
+  margin-top: var(--ct-space-md);
 }
 
 .wallet__phrase {
