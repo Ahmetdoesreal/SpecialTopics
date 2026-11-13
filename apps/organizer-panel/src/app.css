@@ -233,3 +233,8 @@
   gap: var(--ct-space-sm);
   align-items: center;
 }
+
+.panel__resale {
+  display: grid;
+  gap: var(--ct-space-md);
+}

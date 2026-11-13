@@ -9,6 +9,7 @@ import { EventForm } from "./events/EventForm.jsx";
 import { EventList } from "./events/EventList.jsx";
 import { useEvents } from "./events/useEvents.js";
 import { MintPanel } from "./mint/MintPanel.jsx";
+import { ResaleRuleEditor } from "./resale/ResaleRuleEditor.jsx";
 
 /**
  * The panel talks to services/api at `apiUrl` (PANEL-02) with the organizer
@@ -67,6 +68,9 @@ export function App({ api: givenApi, apiUrl = defaultApiUrl(), fetch, storage, p
         </Card>
         <Card title="Etkinlikler">
           <EventList {...events} />
+        </Card>
+        <Card title="Yeniden satış kuralı">
+          <ResaleRuleEditor api={api} events={events.events} onSaved={events.refresh} />
         </Card>
         <Card title="Bilet mint">
           <MintPanel
