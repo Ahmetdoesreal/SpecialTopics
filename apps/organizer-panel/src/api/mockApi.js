@@ -206,6 +206,39 @@ export function createMockApi({
       return clone(event);
     },
 
+    /** PUT /events/{id}: replace the input fields of a draft event. */
+    async replaceEvent(id, input) {
+      await wait(latencyMs);
+      const event = events.get(id);
+      if (!event) throw problem(404, "not_found", "Not found", `No event with id ${id}`);
+      const errors = serverValidateEvent(input);
+      if (errors.length > 0) throw validation(errors);
+      if (event.status !== "draft") {
+        throw problem(409, "event_not_editable", "Conflict", `event ${id} is ${event.status}; only draft events can be changed`);
+      }
+      const next = {
+        ...clone(input),
+        id,
+        status: event.status,
+        max_transfers: event.max_transfers,
+        mint_txid: event.mint_txid,
+      };
+      events.set(id, next);
+      return clone(next);
+    },
+
+    /** DELETE /events/{id}: only while draft. */
+    async deleteEvent(id) {
+      await wait(latencyMs);
+      const event = events.get(id);
+      if (!event) throw problem(404, "not_found", "Not found", `No event with id ${id}`);
+      if (event.status !== "draft") {
+        throw problem(409, "event_not_editable", "Conflict", `event ${id} is ${event.status}; only draft events can be deleted`);
+      }
+      events.delete(id);
+      return null;
+    },
+
     /** POST /events/{id}/mint: 202 with a MintJob; progress shows on the event. */
     async mintEvent(id) {
       await wait(latencyMs);
