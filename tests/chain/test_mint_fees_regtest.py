@@ -32,8 +32,12 @@ def wallet(regtest) -> BitcoinRpc:
 
 
 @pytest.fixture(scope="module")
-def club_pubkey(wallet) -> str:
-    return wallet.call("getaddressinfo", wallet.call("getnewaddress", "", "bech32"))["pubkey"]
+def club_pubkey(regtest) -> str:
+    """A key of a separate wallet: the minted outputs must not become the miner's coins,
+    or later tests' coin selection would spend hundreds of 1000-sat ticket outputs."""
+    regtest.call("createwallet", "fees-club")
+    address = regtest.call("getnewaddress", "", "bech32", wallet="fees-club")
+    return regtest.call("getaddressinfo", address, wallet="fees-club")["pubkey"]
 
 
 def mine(wallet, blocks=1):
