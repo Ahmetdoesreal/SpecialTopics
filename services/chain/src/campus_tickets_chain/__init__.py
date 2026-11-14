@@ -7,6 +7,13 @@ from campus_tickets_chain.ticket_script import (
     TicketScript,
     lock_height_for,
 )
+from campus_tickets_chain.timelock import (
+    TimelockError,
+    blocks_until_open,
+    first_spend_height,
+    holder_only_locktime,
+    holder_only_status,
+)
 from campus_tickets_chain.witness import (
     COOPERATIVE,
     HOLDER_ONLY,
@@ -23,12 +30,17 @@ __all__ = [
     "HOLDER_ONLY",
     "SIGHASH_ALL",
     "TicketScript",
+    "TimelockError",
     "WitnessError",
+    "blocks_until_open",
     "check_signature",
     "cooperative_witness",
     "decode_segwit_v0",
     "encode_segwit_v0",
     "finalize_ticket_input",
+    "first_spend_height",
+    "holder_only_locktime",
+    "holder_only_status",
     "holder_only_witness",
     "lock_height_for",
     "ticket_sighash",
