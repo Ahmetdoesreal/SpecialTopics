@@ -140,3 +140,40 @@ yanlış imzacıyı (`script-verify-flag-failed`) ve kilit yüksekliğinden önc
 harcamayı (`non-final`) reddettiğini, `finalizepsbt` çıktısının bizim
 `finalize_ticket_input` + `extract_transaction` sonucumuzla aynı olduğunu doğrular.
 Sınır yükseklikleri CHAIN-03'te test edilir.
+
+## Zaman kilidi sınırları (CHAIN-03)
+
+`timelock.py`, tek imzalı (holder-only) yolun ne zaman açıldığını hesaplar:
+
+- Script (BIP65): girdinin `nSequence` değeri `0xffffffff` olmamalı, `nLockTime`
+  bir blok yüksekliği (< 500 000 000) ve `>= lock_height` olmalı.
+- Kesinlik (finality): `nLockTime = L` olan işlem ancak `L`'den yüksek bir
+  bloğa girer. `nLockTime = lock_height` ile en erken blok `lock_height + 1`'dir
+  (`first_spend_height`).
+- Sonuç: tip `lock_height`'a ulaştığında işlem mempool'a girer.
+  `holder_only_locktime(script, tip)` tip'i döner (Core cüzdanının fee sniping
+  önlemiyle aynı seçim); tip daha düşükse `TimelockError` kaç blok kaldığını söyler.
+
+Bitcoin Core 29 regtest'te doğrulanan durumlar:
+
+| Durum | Sonuç |
+| --- | --- |
+| kilit öncesi, `nLockTime = tip` | script hatası (CLTV) |
+| kilit öncesi, `nLockTime = lock_height`, tip = lock − 1 | `non-final` |
+| tip = lock_height | kabul; işlem `lock_height + 1` yüksekliğindeki bloğa girer |
+| kilit öncesi, ortak (holder + club) yol | kabul |
+| kilit sonrası, `nLockTime = lock − 1` | script hatası |
+| kilit sonrası, `nSequence = 0xffffffff` | script hatası (CLTV devre dışı) |
+| kilit sonrası, zaman damgası `nLockTime` | script hatası (tür uyuşmazlığı) |
+| club ya da başka anahtarın imzası | script hatası |
+| başka tutar, `nLockTime` ya da çıktı için imza | script hatası |
+| yüksek S, boş, sighash baytı eksik/NONE, kesik, DER olmayan imza | `check_signature` reddeder; Core da reddeder |
+
+Birim testleri sınır değerleri kapsar: 1, 16/17, 127/128, 255/256,
+32767/32768, 8388607/8388608 ve 499 999 999 yüksekliklerinin minimal script
+kodlaması, `lock_height_for`'un 500 000 000 sınırı, finality kuralının uçları.
+
+```bash
+BITCOIND=/yol/bitcoind uv run pytest tests/chain/test_timelock_unit.py \
+  tests/chain/test_timelock_regtest.py tests/chain/test_wrong_signatures_regtest.py
+```
