@@ -177,3 +177,35 @@ kodlaması, `lock_height_for`'un 500 000 000 sınırı, finality kuralının uç
 BITCOIND=/yol/bitcoind uv run pytest tests/chain/test_timelock_unit.py \
   tests/chain/test_timelock_regtest.py tests/chain/test_wrong_signatures_regtest.py
 ```
+
+## 300 çıktı, ücret tahmini, bölme ve dust (CHAIN-05)
+
+`mint_fees.mint_event(wallet, club_pubkey, count)` mint'ten önce ücreti ve
+boyutu hesaplar, bakiyeyi ve dust sınırını denetler, sonra `mint_tickets` ile
+gönderir.
+
+- **Ücret oranı**: `estimatesmartfee` (6 blok, conservative). Sessiz bir signet
+  ya da regtest düğümünde veri yoktur; o zaman 1 sat/vB kullanılır. Oran hiçbir
+  zaman düğümün `mempoolminfee`/`minrelaytxfee` değerinin altına inmez; 100 sat/vB
+  üstü bir tahmin hata sayılır. `fee_rate=` ile oran elle verilebilir.
+- **Boyut**: P2WPKH girdi başına 68 vB, çıktı başına 31 vB. 300 bilet + para
+  üstü, tek girdiyle **9412 vB**; 1 sat/vB'de toplam maliyet 300 000 + 9 412 sat.
+  Regtest testi tahminin gerçek boyuttan en çok girdi sayısı kadar büyük olduğunu
+  doğrular (imzalar 71–72 bayt).
+- **Bölme**: standart bir işlem en çok 400 000 WU olabilir; 300 çıktı (50 girdiyle
+  bile) sığar, bu yüzden mint normalde tek işlemdir ve API tek `mint_txid` kaydeder.
+  `max_outputs_per_tx` daha küçük verilirse biletler dengeli gruplara bölünür
+  (300 / 120 → 100 + 100 + 100); `EventMint.outpoints` bilet sırasını korur.
+- **Dust**: bilet çıktısı P2WPKH dust sınırının (294 sat) altındaysa düğüme hiçbir
+  istek gitmez. 294 sat'lık bilet regtest'te kabul edilir. Dust olacak para üstünü
+  cüzdan kendisi ücrete ekler.
+- **Bakiye**: `getbalances.trusted` tahmini toplamı karşılamıyorsa `MintError`
+  eksik tutarı söyler; girdi kilitlenmez.
+
+Tahmini signet düğümüne karşı yazdırmak için:
+
+```bash
+uv run python -m campus_tickets_chain.mint_fees --count 300 \
+  --rpc-url http://127.0.0.1:38332 --cookie ~/.bitcoin/signet/.cookie --wallet club
+uv run python -m campus_tickets_chain.mint_fees --count 300 --fee-rate 1   # düğümsüz
+```
