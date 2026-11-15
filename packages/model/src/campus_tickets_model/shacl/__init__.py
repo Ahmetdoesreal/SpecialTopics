@@ -1,9 +1,18 @@
-"""SHACL shapes and validation (MODEL-03).
+"""SHACL shapes and validation (MODEL-03, MODEL-04).
 
 Shapes live next to this module as Turtle files and ship with the package:
 
-- ``event.ttl``  EventShape: schema:MusicEvent records
-- ``resale.ttl`` ResaleRuleShape: an Offer's price, resaleCap <= price, maxTransfers <= 3
+- ``event.ttl``    EventShape: schema:MusicEvent records
+- ``resale.ttl``   ResaleRuleShape: an Offer's price, resaleCap <= price, maxTransfers <= 3
+- ``ticket.ttl``   TicketShape: schema:Ticket records and PROV-O ticket nodes
+- ``transfer.ttl`` TransferShape: ct:Transfer / ct:Assignment moves
+- ``checkin.ttl``  CheckInShape: gate check-ins
+- ``prefixes.ttl`` prefixes for the SPARQL constraints (sh:declare)
+
+Rules that span several nodes (status vs holder, transfer count, price vs the
+event's resale cap, no transfer after check-in, one check-in per ticket) are
+SPARQL constraints; they apply when the graph holds the nodes they need, so
+validate the union of the relevant records to check them.
 
 ``validate`` takes a graph or a JSON-LD record and returns plain ``Violation``
 records, sorted for stable output, so callers (API-02) can map them to fields.
@@ -22,9 +31,19 @@ from rdflib.namespace import SH
 
 from campus_tickets_model.rdf import CT, jsonld_to_graph
 
-SHAPE_FILES = ("event.ttl", "resale.ttl")
+SHAPE_FILES = (
+    "prefixes.ttl",
+    "event.ttl",
+    "resale.ttl",
+    "ticket.ttl",
+    "transfer.ttl",
+    "checkin.ttl",
+)
 EVENT_SHAPE = CT.EventShape
 RESALE_RULE_SHAPE = CT.ResaleRuleShape
+TICKET_SHAPE = CT.TicketShape
+TRANSFER_SHAPE = CT.TransferShape
+CHECK_IN_SHAPE = CT.CheckInShape
 MAX_TRANSFERS = 3
 
 

@@ -1,0 +1,142 @@
+# CheckInShape (MODEL-04): gate check-ins (DATA-07, graph /checkin/{mint outpoint}).
+
+@prefix ct:     <https://campus-tickets.example/ns#> .
+@prefix prov:   <http://www.w3.org/ns/prov#> .
+@prefix schema: <https://schema.org/> .
+@prefix sh:     <http://www.w3.org/ns/shacl#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+
+ct:CheckInShape
+    a sh:NodeShape ;
+    sh:targetClass ct:CheckIn ;
+    sh:name "CheckInShape" ;
+    sh:property ct:CheckInShape-ticket ,
+        ct:CheckInShape-used ,
+        ct:CheckInShape-gateId ,
+        ct:CheckInShape-time ,
+        ct:CheckInShape-holderPubkey ,
+        ct:CheckInShape-holder ,
+        ct:CheckInShape-forEvent ;
+    sh:sparql ct:CheckInShape-oncePerTicket ,
+        ct:CheckInShape-outputOfTicket ,
+        ct:CheckInShape-assignedOutput ,
+        ct:CheckInShape-sameHolder ,
+        ct:CheckInShape-outputNotSpentBefore ,
+        ct:CheckInShape-beforeEventEnd .
+
+ct:CheckInShape-ticket
+    sh:path ct:ticket ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:nodeKind sh:IRI ;
+    sh:message "A check-in is for exactly one ticket." .
+
+ct:CheckInShape-used
+    sh:path prov:used ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:nodeKind sh:IRI ;
+    sh:message "A check-in uses exactly one ticket output (the current one)." .
+
+ct:CheckInShape-gateId
+    sh:path ct:gateId ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:pattern "^[A-Za-z0-9_-]{1,64}$" ;
+    sh:message "gateId must be one slug of 1-64 letters, digits, '-' or '_'." .
+
+ct:CheckInShape-time
+    sh:path prov:endedAtTime ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:dateTime ;
+    sh:message "A check-in needs exactly one time (xsd:dateTime)." .
+
+ct:CheckInShape-holderPubkey
+    sh:path ct:holderPubkey ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:pattern "^0[23][0-9a-f]{64}$" ;
+    sh:message "A check-in records exactly one holder key (66 lower-case hex)." .
+
+ct:CheckInShape-holder
+    sh:path prov:wasAssociatedWith ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:nodeKind sh:IRI ;
+    sh:message "A check-in is associated with exactly one holder (prov:Agent)." .
+
+ct:CheckInShape-forEvent
+    sh:path ct:forEvent ;
+    sh:maxCount 1 ;
+    sh:nodeKind sh:IRI ;
+    sh:message "A check-in is for at most one event." .
+
+ct:CheckInShape-oncePerTicket
+    a sh:SPARQLConstraint ;
+    sh:message "A ticket can be checked in only once." ;
+    sh:prefixes ct:ShapePrefixes ;
+    sh:select """
+        SELECT $this ?value WHERE {
+            $this ct:ticket ?ticket .
+            ?value a ct:CheckIn ; ct:ticket ?ticket .
+            FILTER (?value != $this)
+        }""" .
+
+ct:CheckInShape-outputOfTicket
+    a sh:SPARQLConstraint ;
+    sh:message "The used output carries another ticket." ;
+    sh:prefixes ct:ShapePrefixes ;
+    sh:select """
+        SELECT $this ?value WHERE {
+            $this ct:ticket ?ticket ; prov:used ?value .
+            ?value prov:specializationOf ?other .
+            FILTER (?other != ?ticket)
+        }""" .
+
+ct:CheckInShape-assignedOutput
+    a sh:SPARQLConstraint ;
+    sh:message "An unassigned ticket (still at its mint output) cannot be checked in." ;
+    sh:prefixes ct:ShapePrefixes ;
+    sh:select """
+        SELECT $this ?value WHERE {
+            $this prov:used ?value .
+            ?value prov:wasGeneratedBy ?mint .
+            ?mint a ct:Mint .
+        }""" .
+
+ct:CheckInShape-sameHolder
+    a sh:SPARQLConstraint ;
+    sh:message "The check-in's holder key is not the used output's holder key." ;
+    sh:prefixes ct:ShapePrefixes ;
+    sh:select """
+        SELECT $this ?value WHERE {
+            $this ct:holderPubkey ?value ; prov:used ?out .
+            ?out ct:holderPubkey ?holder .
+            FILTER (STR(?holder) != STR(?value))
+        }""" .
+
+ct:CheckInShape-outputNotSpentBefore
+    a sh:SPARQLConstraint ;
+    sh:message "The used output had already been spent when the ticket was checked in." ;
+    sh:prefixes ct:ShapePrefixes ;
+    sh:select """
+        SELECT $this ?value WHERE {
+            $this prov:used ?out ; prov:endedAtTime ?checkedIn .
+            ?out prov:wasInvalidatedBy ?value .
+            ?value prov:endedAtTime ?spent .
+            FILTER (?spent < ?checkedIn)
+        }""" .
+
+ct:CheckInShape-beforeEventEnd
+    a sh:SPARQLConstraint ;
+    sh:message "A check-in after the event's end is not allowed." ;
+    sh:prefixes ct:ShapePrefixes ;
+    sh:select """
+        SELECT $this ?value WHERE {
+            $this prov:endedAtTime ?value ; ct:forEvent ?event .
+            ?event schema:endDate ?end .
+            FILTER (?value > ?end)
+        }""" .

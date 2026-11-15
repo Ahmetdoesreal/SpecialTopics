@@ -147,7 +147,7 @@ def test_load_shapes_returns_an_independent_copy():
 
 
 def test_shape_files():
-    assert SHAPE_FILES == ("event.ttl", "resale.ttl")
+    assert SHAPE_FILES[:3] == ("prefixes.ttl", "event.ttl", "resale.ttl")
     assert "ResaleRuleShape" in shapes_text("resale.ttl")
     with pytest.raises(ValueError, match="unknown shapes file"):
         shapes_text("../pyproject.toml")
