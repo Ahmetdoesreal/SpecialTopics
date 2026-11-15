@@ -21,8 +21,10 @@ from campus_tickets_data.repositories import (
     TicketRepository,
 )
 from campus_tickets_data.store import TicketStore
+from campus_tickets_data.utxo_sync import ChainState, SyncResult, UtxoSync
 
 __all__ = [
+    "ChainState",
     "CheckIn",
     "CheckInError",
     "CheckInLog",
@@ -32,6 +34,7 @@ __all__ = [
     "EventSummary",
     "EventTicketCounts",
     "ProvenanceLog",
+    "SyncResult",
     "TicketNotAssignedError",
     "TicketOutputRecord",
     "TicketOutputRepository",
@@ -39,6 +42,7 @@ __all__ = [
     "TicketReport",
     "TicketRepository",
     "TicketStore",
+    "UtxoSync",
     "UnknownTicketError",
     "checkin_iri",
     "ticket_counts_query",
