@@ -46,6 +46,7 @@ from campus_tickets_data.repositories import PREFIXES, TicketOutputRepository
 from campus_tickets_data.store import TicketStore
 
 CHAIN_STATE_GRAPH = f"{BASE_IRI}chain/state"
+REORG_DEPTH = 6  # confirmed spends stay watched this many blocks, so a reorg is still seen
 PENDING = "pending"
 CONFIRMED = "confirmed"
 
@@ -158,23 +159,40 @@ class UtxoSync:
             + (f" ;\nINSERT DATA {{ GRAPH {graph} {{ {triples} }} }}" if triples else "")
         )
 
-    def _confirmed_outpoints(self) -> set[Outpoint]:
+    def _confirmed_outpoints(self) -> dict[Outpoint, int | None]:
+        """Outputs whose spend is confirmed, with the block height of the spend."""
         rows = self.store.select(
             PREFIXES
-            + f"SELECT ?out WHERE {{ GRAPH <{CHAIN_STATE_GRAPH}> {{ ?out ct:chainStatus "
-            + f'"{CONFIRMED}" }} }}'
+            + f"SELECT ?out ?height WHERE {{ GRAPH <{CHAIN_STATE_GRAPH}> {{ ?out ct:chainStatus "
+            + f'"{CONFIRMED}" OPTIONAL {{ ?out ct:blockHeight ?height }} }} }}'
         )
         prefix = str(output_iri("00" * 32 + ":0"))[: -len("00" * 32 + ":0")]
-        return {Outpoint.parse(row["out"].removeprefix(prefix)) for row in rows}
+        return {
+            Outpoint.parse(row["out"].removeprefix(prefix)): (
+                int(row["height"]) if row["height"] else None
+            )
+            for row in rows
+        }
 
     # --- What to watch -------------------------------------------------------------
 
-    def watch_list(self) -> list[Outpoint]:
-        """Ticket outputs whose spend is not confirmed yet: unspent ones, and those
-        a recorded move spends but the chain has not confirmed."""
+    def watch_list(
+        self, *, tip_height: int | None = None, reorg_depth: int = REORG_DEPTH
+    ) -> list[Outpoint]:
+        """Ticket outputs to watch: unspent ones, those a recorded move spends but the
+        chain has not confirmed, and (given ``tip_height``) those whose spend is
+        confirmed less than ``reorg_depth`` blocks deep, so the watcher can report a
+        reorg of it."""
         confirmed = self._confirmed_outpoints()
+
+        def shallow(outpoint: Outpoint) -> bool:
+            height = confirmed[outpoint]
+            return tip_height is not None and (height is None or tip_height - height < reorg_depth)
+
         return sorted(
-            record.outpoint for record in self.outputs.all() if record.outpoint not in confirmed
+            record.outpoint
+            for record in self.outputs.all()
+            if record.outpoint not in confirmed or shallow(record.outpoint)
         )
 
     def _external(self, txid: str) -> bool:
@@ -256,9 +274,9 @@ class UtxoSync:
 
     # --- Polling (CHAIN-12) -----------------------------------------------------------
 
-    def follow(self, watcher: WatcherLike) -> None:
+    def follow(self, watcher: WatcherLike, *, tip_height: int | None = None) -> None:
         """Make ``watcher`` watch exactly the outputs in ``watch_list``."""
-        wanted = {str(o) for o in self.watch_list()}
+        wanted = {str(o) for o in self.watch_list(tip_height=tip_height)}
         have = {str(o) for o in watcher.watched}
         for outpoint in sorted(wanted - have):
             watcher.watch(outpoint)
@@ -271,7 +289,12 @@ class UtxoSync:
         A move's new output is watched from the next poll on; the watcher scans
         blocks in order, so a spend of it in a later block is not missed.
         """
-        self.follow(watcher)
+        rpc = getattr(watcher, "rpc", None)  # SpendWatcher: ask its node for the tip
+
+        def tip() -> int | None:
+            return rpc.call("getblockcount") if rpc is not None else None
+
+        self.follow(watcher, tip_height=tip())
         results = self.apply_all(watcher.poll())
-        self.follow(watcher)
+        self.follow(watcher, tip_height=tip())
         return results

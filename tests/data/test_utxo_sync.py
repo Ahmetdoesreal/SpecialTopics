@@ -206,3 +206,12 @@ def test_sync_once_follows_the_new_current_outputs(store, sync):
     watcher.events = [confirmed(f"{ASSIGN}:0", TRANSFER, 1020)]
     assert [r.current for r in sync.sync_once(watcher)] == [Outpoint(TRANSFER, 0)]
     assert watcher.watched == {f"{MINT}:1", f"{MINT}:2", f"{TRANSFER}:0"}
+
+
+def test_confirmed_spends_stay_watched_until_they_are_deep(sync):
+    sync.apply(confirmed(f"{MINT}:0", ASSIGN, height=1010))
+    assert Outpoint(MINT, 0) not in sync.watch_list()  # no tip given: dropped at once
+    assert Outpoint(MINT, 0) in sync.watch_list(tip_height=1010)
+    assert Outpoint(MINT, 0) in sync.watch_list(tip_height=1015)  # 5 blocks deep
+    assert Outpoint(MINT, 0) not in sync.watch_list(tip_height=1016)  # 6: deep enough
+    assert Outpoint(MINT, 0) in sync.watch_list(tip_height=1020, reorg_depth=20)
