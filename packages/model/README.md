@@ -57,8 +57,19 @@ result.for_path(CT.resaleCap)       # tek alanın ihlalleri (API-02 alan eşleme
 ```
 
 Ondalıklar sayı olarak karşılaştırılır (`"999.99"` ≤ `"1000"`), tarihler zaman dilimine göre.
-Bilet başına sınırlar (`transferCount` ≤ `maxTransfers`, kullanılmış bilet transfer edilemez)
-`MODEL-04`'teki TicketShape/TransferShape'tedir. Okunur ihlal mesajları `MODEL-05`'tedir.
+Okunur ihlal mesajları `MODEL-05`'tedir.
+
+### Bilet, transfer ve giriş şekilleri (MODEL-04)
+
+| Dosya | Şekil | Hedef | Kurallar |
+| --- | --- | --- | --- |
+| `shacl/ticket.ttl` | `ct:TicketShape` | `schema:Ticket` | tek `forEvent` ve `mintOutpoint`; IRI `/ticket/{mintOutpoint}`; `ticketStatus` ∈ {unassigned, assigned, used, void}; atanmış/kullanılmış bilette `holderPubkey` + `lockHeight`; atanmamış bilette sahip yok, outpoint mint'te, transfer yok; `transferCount` ≤ teklifin `maxTransfers`'ı ve ≤ 3; PROV geçmişinde en çok 3 transfer |
+| `shacl/transfer.ttl` | `ct:TransferShape` | `ct:Transfer`, `ct:Assignment` | tek `txid`, tek `prov:used` / `prov:generated` çıktı; iki çıktı aynı bilet; bir çıktı tek kez harcanır (çift harcama); atama mint çıktısını, transfer atanmış çıktıyı harcar; `price` ≤ etkinliğin `resaleCap`'i; girişten (ya da `used` durumdan) sonra transfer yok |
+| `shacl/checkin.ttl` | `ct:CheckInShape` | `ct:CheckIn` | bilet başına bir giriş; kullanılan çıktı o biletin ve atanmış; anahtar çıktının sahibi; çıktı giriş anında harcanmamış; giriş etkinlik bitmeden |
+
+SPARQL kuralları aynı graftaki etkinlik, `prov.mint_graph`/`move_graph` geçmişi ve `DATA-07`
+giriş kayıtları üzerinden çalışır; bu yüzden tek bir kaydı değil, deponun bir kesitini
+doğrulamak için `validate(graph)` kullanın. `prefixes.ttl` SPARQL önekleri (`sh:declare`) içindir.
 
 ## Stable IRI'ler ve PROV-O (MODEL-06)
 
