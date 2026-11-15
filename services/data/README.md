@@ -124,3 +124,42 @@ outputs.spent_by("txid:vout")          # harcayan işlemin txid'si
 - Sorgu metinleri (`EVENTS_QUERY`, `TICKETS_QUERY`, `OUTPUTS_QUERY`, `tickets_query()`)
   `campus_tickets_data.repositories` içinde dışa açıktır; yığındaki Oxigraph
   sunucusunda da çalışırlar.
+
+## Zincirden UTXO senkronu (DATA-05)
+
+`UtxoSync(store)`, CHAIN-12 izleyicisinin (`SpendWatcher`) harcama olaylarını
+depoya işler ve izlenecek çıktıları güncel tutar. Provenance grafları hiç
+yeniden yazılmaz; zincir durumu tek bir graf'tadır (`/chain/state`):
+`ct:chainStatus` (`pending` | `confirmed`), `ct:spendingTxid`, `ct:blockHeight`,
+`ct:blockHash`.
+
+| Olay | Kayıtlı hareket | Sonuç (`SyncResult.action`) |
+| --- | --- | --- |
+| mempool | var ya da yok | `pending`; başka işlem harcıyorsa `replaced` (RBF) |
+| confirmed | aynı txid | `confirmed`; biletin güncel outpoint'i hareketin yeni çıktısı |
+| confirmed | yok | `external_spend`: `/tx/{txid}` içinde `ct:ExternalSpend` ile harcanmış işaretlenir (ör. kilit sonrası sahibin kendi harcaması); bilet sistemden çıkar |
+| confirmed | farklı txid | `conflict` (çift harcama); kayıt değişmez, yalnızca zincir durumu |
+| reorged | — | onay geri alınır; senkronun yazdığı harici harcama silinir |
+
+Bilet çıktısı olmayan outpoint'ler `ignored` döner.
+
+- **İzleme listesi** (`watch_list`): harcanmamış bilet çıktıları, kayıtlı bir
+  hareketin harcadığı ama zincirin henüz onaylamadığı çıktılar ve onayı
+  `REORG_DEPTH` (6) bloktan sığ olanlar. Bu sonuncular, izleyicinin reorg'u
+  bildirebilmesi için izlenmeye devam eder.
+- **Sıra**: API bir atama/devri yayından **önce** kaydeder; böylece onay geldiğinde
+  harcayan işlem zaten kayıtlıdır. Kayıtsız bir harcama onaylandıktan sonra aynı
+  txid ile farklı içerik kaydetmek `ConflictingTransactionError` verir.
+- **Yoklama** (`sync_once(watcher)`): izleme listesini izleyiciye uygular, bir kez
+  yoklar, olayları işler, yeni güncel çıktıları izlemeye ekler. İzleyicinin
+  `start_height`'ı ilk çalıştırmada mint bloğu olmalıdır. Olay tabanlı akış ve
+  kaldığı yerden devam CHAIN-13'tedir.
+
+```python
+sync = UtxoSync(store)
+watcher = SpendWatcher(rpc, start_height=mint_block)
+while True:
+    for result in sync.sync_once(watcher):
+        log.info("%s %s -> %s", result.action, result.outpoint, result.current)
+    time.sleep(10)
+```
