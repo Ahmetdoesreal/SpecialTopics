@@ -1,0 +1,166 @@
+# TicketShape (MODEL-04): schema:Ticket nodes.
+#
+# Two kinds of graphs hold tickets: ticket records (JSON-LD, with status, holder
+# and counters) and PROV-O transaction graphs (DATA-04: only mintOutpoint and
+# forEvent). Only what both have is required; the rest is checked when present.
+
+@prefix ct:     <https://campus-tickets.example/ns#> .
+@prefix prov:   <http://www.w3.org/ns/prov#> .
+@prefix schema: <https://schema.org/> .
+@prefix sh:     <http://www.w3.org/ns/shacl#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+
+ct:TicketShape
+    a sh:NodeShape ;
+    sh:targetClass schema:Ticket ;
+    sh:name "TicketShape" ;
+    sh:nodeKind sh:IRI ;
+    sh:property ct:TicketShape-forEvent ,
+        ct:TicketShape-mintOutpoint ,
+        ct:TicketShape-outpoint ,
+        ct:TicketShape-ticketStatus ,
+        ct:TicketShape-holderPubkey ,
+        ct:TicketShape-transferCount ,
+        ct:TicketShape-lockHeight ,
+        ct:TicketShape-ticketNumber ,
+        ct:TicketShape-totalPrice ,
+        ct:TicketShape-priceCurrency ;
+    sh:sparql ct:TicketShape-iri ,
+        ct:TicketShape-holderWhenAssigned ,
+        ct:TicketShape-unassignedIsFresh ,
+        ct:TicketShape-transferCountWithinOffer ,
+        ct:TicketShape-atMostThreeTransfers .
+
+ct:TicketShape-forEvent
+    sh:path ct:forEvent ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:nodeKind sh:IRI ;
+    sh:message "A ticket belongs to exactly one event (an IRI)." .
+
+ct:TicketShape-mintOutpoint
+    sh:path ct:mintOutpoint ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:pattern "^[0-9a-f]{64}:(0|[1-9][0-9]{0,9})$" ;
+    sh:message "A ticket needs exactly one mintOutpoint (txid:vout, lower-case hex)." .
+
+ct:TicketShape-outpoint
+    sh:path ct:outpoint ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:pattern "^[0-9a-f]{64}:(0|[1-9][0-9]{0,9})$" ;
+    sh:message "A ticket's current outpoint must be txid:vout (lower-case hex)." .
+
+ct:TicketShape-ticketStatus
+    sh:path ct:ticketStatus ;
+    sh:maxCount 1 ;
+    sh:in ( "unassigned"^^xsd:string "assigned"^^xsd:string "used"^^xsd:string "void"^^xsd:string ) ;
+    sh:message "ticketStatus must be unassigned, assigned, used or void." .
+
+ct:TicketShape-holderPubkey
+    sh:path ct:holderPubkey ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:pattern "^0[23][0-9a-f]{64}$" ;
+    sh:message "holderPubkey must be one compressed secp256k1 key (66 lower-case hex)." .
+
+ct:TicketShape-transferCount
+    sh:path ct:transferCount ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:maxInclusive 3 ;
+    sh:message "transferCount must be an integer between 0 and 3." .
+
+ct:TicketShape-lockHeight
+    sh:path ct:lockHeight ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 1 ;
+    sh:maxInclusive 499999999 ;
+    sh:message "lockHeight must be a block height (1..499999999)." .
+
+ct:TicketShape-ticketNumber
+    sh:path schema:ticketNumber ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:pattern "^(0|[1-9][0-9]{0,2})$" ;
+    sh:message "ticketNumber must be the mint vout as a decimal string (0-299)." .
+
+ct:TicketShape-totalPrice
+    sh:path schema:totalPrice ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:decimal ;
+    sh:minInclusive 0 ;
+    sh:message "totalPrice must be one non-negative decimal." .
+
+ct:TicketShape-priceCurrency
+    sh:path schema:priceCurrency ;
+    sh:maxCount 1 ;
+    sh:datatype xsd:string ;
+    sh:pattern "^[A-Z]{3}$" ;
+    sh:message "priceCurrency must be one ISO 4217 code such as TRY." .
+
+ct:TicketShape-iri
+    a sh:SPARQLConstraint ;
+    sh:message "A ticket's IRI must be /ticket/{mintOutpoint}." ;
+    sh:prefixes ct:ShapePrefixes ;
+    sh:select """
+        SELECT $this ?value WHERE {
+            $this ct:mintOutpoint ?value .
+            FILTER (STR($this) != CONCAT("https://campus-tickets.example/ticket/", STR(?value)))
+        }""" .
+
+ct:TicketShape-holderWhenAssigned
+    a sh:SPARQLConstraint ;
+    sh:message "An assigned or used ticket needs a holderPubkey and a lockHeight." ;
+    sh:prefixes ct:ShapePrefixes ;
+    sh:select """
+        SELECT $this ?value WHERE {
+            $this ct:ticketStatus ?value .
+            FILTER (STR(?value) IN ("assigned", "used"))
+            FILTER (NOT EXISTS { $this ct:holderPubkey ?key }
+                    || NOT EXISTS { $this ct:lockHeight ?height })
+        }""" .
+
+ct:TicketShape-unassignedIsFresh
+    a sh:SPARQLConstraint ;
+    sh:message "An unassigned ticket has no holder, sits at its mint outpoint and has no transfers." ;
+    sh:prefixes ct:ShapePrefixes ;
+    sh:select """
+        SELECT $this ?value WHERE {
+            $this ct:ticketStatus ?status .
+            FILTER (STR(?status) = "unassigned")
+            { $this ct:holderPubkey ?value }
+            UNION { $this ct:outpoint ?value ; ct:mintOutpoint ?mint . FILTER (STR(?value) != STR(?mint)) }
+            UNION { $this ct:transferCount ?value . FILTER (?value != 0) }
+        }""" .
+
+ct:TicketShape-transferCountWithinOffer
+    a sh:SPARQLConstraint ;
+    sh:message "transferCount exceeds the event offer's maxTransfers." ;
+    sh:prefixes ct:ShapePrefixes ;
+    sh:select """
+        SELECT $this ?value WHERE {
+            $this ct:transferCount ?value ; ct:forEvent ?event .
+            ?event schema:offers ?offer .
+            ?offer ct:maxTransfers ?max .
+            FILTER (?value > ?max)
+        }""" .
+
+# The PROV-O history may not hold more than three holder-to-holder transfers of
+# one ticket (the first assignment is not a transfer). Four distinct ones fail.
+ct:TicketShape-atMostThreeTransfers
+    a sh:SPARQLConstraint ;
+    sh:message "A ticket was transferred more than 3 times." ;
+    sh:prefixes ct:ShapePrefixes ;
+    sh:select """
+        SELECT DISTINCT $this ?value WHERE {
+            ?o1 prov:specializationOf $this ; prov:wasGeneratedBy ?t1 . ?t1 a ct:Transfer .
+            ?o2 prov:specializationOf $this ; prov:wasGeneratedBy ?t2 . ?t2 a ct:Transfer .
+            ?o3 prov:specializationOf $this ; prov:wasGeneratedBy ?t3 . ?t3 a ct:Transfer .
+            ?o4 prov:specializationOf $this ; prov:wasGeneratedBy ?value . ?value a ct:Transfer .
+            FILTER (STR(?t1) < STR(?t2) && STR(?t2) < STR(?t3) && STR(?t3) < STR(?value))
+        }""" .

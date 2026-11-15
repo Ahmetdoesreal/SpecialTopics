@@ -1,0 +1,12 @@
+# Prefixes the SPARQL constraints in the other shape files use (MODEL-04).
+
+@prefix ct:  <https://campus-tickets.example/ns#> .
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ct:ShapePrefixes
+    sh:declare
+        [ sh:prefix "ct" ; sh:namespace "https://campus-tickets.example/ns#"^^xsd:anyURI ] ,
+        [ sh:prefix "schema" ; sh:namespace "https://schema.org/"^^xsd:anyURI ] ,
+        [ sh:prefix "prov" ; sh:namespace "http://www.w3.org/ns/prov#"^^xsd:anyURI ] ,
+        [ sh:prefix "xsd" ; sh:namespace "http://www.w3.org/2001/XMLSchema#"^^xsd:anyURI ] .
