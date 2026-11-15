@@ -342,6 +342,10 @@ class TicketOutputRepository:
         ]
         return sorted(records, key=lambda r: r.outpoint)
 
+    def all(self) -> list[TicketOutputRecord]:
+        """Every ticket output, spent or not, by outpoint."""
+        return self._run()
+
     def get(self, outpoint: Outpoint | str) -> TicketOutputRecord | None:
         found = self._run(f"FILTER(?out = <{output_iri(_outpoint(outpoint))}>)")
         return found[0] if found else None
