@@ -245,7 +245,9 @@ def test_assign_moves_the_output_to_the_buyer(api, chain, minted, event_input):
         "holder": BUYER,
         "lock_height": ticket["lock_height"],
     }
-    assert api.get(f"/tickets/{ticket_id}").json() == ticket
+    single = api.get(f"/tickets/{ticket_id}").json()
+    assert [entry["kind"] for entry in single.pop("history")] == ["mint", "assignment"]
+    assert single == ticket
 
 
 def test_lock_margin_matches_the_bitcoin_params():
