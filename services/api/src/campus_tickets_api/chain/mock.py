@@ -6,7 +6,7 @@ import hashlib
 import threading
 from dataclasses import dataclass, field
 
-from campus_tickets_api.chain.client import ChainError, MintedOutputs
+from campus_tickets_api.chain.client import ChainError, MintedOutputs, Reissued
 
 
 def _txid(*parts: str) -> str:
@@ -60,3 +60,12 @@ class MockChain:
             self.unspent[new] = {"holder": holder_pubkey, "lock_height": lock_height}
             self.transactions.append(txid)
             return new
+
+    def reissue(self, voided_outpoint: str, script_pubkey_hex: str | None = None) -> Reissued:
+        with self._lock:
+            if voided_outpoint not in self.unspent:
+                raise ChainError(f"{voided_outpoint} is spent or unknown", code="output_spent")
+            txid = _txid("reissue", voided_outpoint, str(len(self.transactions)))
+            self.unspent[f"{txid}:0"] = {"script": "p2wpkh-club"}
+            self.transactions.append(txid)
+            return Reissued(txid, 0, voided_outpoint)

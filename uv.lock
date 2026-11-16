@@ -100,6 +100,7 @@ name = "campus-tickets-api"
 version = "0.1.0"
 source = { editable = "services/api" }
 dependencies = [
+    { name = "campus-tickets-chain" },
     { name = "campus-tickets-data" },
     { name = "campus-tickets-model" },
     { name = "ecdsa" },
@@ -109,6 +110,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "campus-tickets-chain", editable = "services/chain" },
     { name = "campus-tickets-data", editable = "services/data" },
     { name = "campus-tickets-model", editable = "packages/model" },
     { name = "ecdsa", specifier = "==0.19.1" },

@@ -14,7 +14,15 @@ LOCK_MARGIN_BLOCKS = 288
 
 
 class ChainError(Exception):
-    """The chain refused or failed an operation (funding, broadcast, ...)."""
+    """The chain refused or failed an operation (funding, broadcast, ...).
+
+    ``code`` names a refusal the caller can act on (e.g. ``output_spent`` for a
+    reissue); ``None`` for plain failures.
+    """
+
+    def __init__(self, message: str, *, code: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 @dataclass(frozen=True)
@@ -26,6 +34,19 @@ class MintedOutputs:
 
     def outpoints(self) -> list[str]:
         return [f"{self.txid}:{vout}" for vout in range(self.count)]
+
+
+@dataclass(frozen=True)
+class Reissued:
+    """A lost ticket's replacement output (CHAIN-14): one fresh P2WPKH(club) output."""
+
+    replacement_txid: str
+    replacement_vout: int
+    voided_outpoint: str
+
+    @property
+    def replacement_outpoint(self) -> str:
+        return f"{self.replacement_txid}:{self.replacement_vout}"
 
 
 class ChainClient(Protocol):
@@ -43,6 +64,10 @@ class ChainClient(Protocol):
 
         Returns the new outpoint (the ticket output is always vout 0).
         """
+
+    def reissue(self, voided_outpoint: str, script_pubkey_hex: str | None = None) -> Reissued:
+        """Mint one replacement output for a lost ticket; ``ChainError`` with
+        ``code="output_spent"`` if the old output is already spent."""
 
 
 def lock_height_for(tip_height: int, now: float, ends_at: float) -> int:
