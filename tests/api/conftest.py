@@ -24,6 +24,8 @@ def pytest_configure(config):
 def device_tokens(monkeypatch):
     """Apps built without ``tokens=`` read these from the environment (API-13)."""
     monkeypatch.setenv(ENV_VAR, CONFIG)
+    # Apps built without ``chain=`` use the MockChain unless a node is configured (API-05).
+    monkeypatch.delenv("BITCOIND_RPC_URL", raising=False)
 
 
 @pytest.fixture
