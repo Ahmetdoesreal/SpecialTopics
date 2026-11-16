@@ -71,6 +71,33 @@ SPARQL kuralları aynı graftaki etkinlik, `prov.mint_graph`/`move_graph` geçmi
 giriş kayıtları üzerinden çalışır; bu yüzden tek bir kaydı değil, deponun bir kesitini
 doğrulamak için `validate(graph)` kullanın. `prefixes.ttl` SPARQL önekleri (`sh:declare`) içindir.
 
+## IRI belgeleri ve içerik müzakeresi (MODEL-07)
+
+`campus_tickets_model.documents` bir proje IRI'sinin "belgesini" depodaki graftan keser ve
+istemcinin istediği biçimde yazar. HTTP ucu `API-05`'tedir.
+
+```python
+from campus_tickets_model.documents import document_for, negotiate, render, respond, NotAcceptable
+
+doc = document_for(graph, "https://campus-tickets.example/ticket/<txid>:0")  # boşsa 404
+rep = respond(doc, request.headers.get("accept"))   # NotAcceptable -> 406
+rep.body, rep.headers   # {"Content-Type": "text/turtle; charset=utf-8", "Vary": "Accept"}
+```
+
+| IRI | Belge |
+| --- | --- |
+| `/event/{id}` | etkinlik + teklif (`/offer`), mekân, organizatör |
+| `/ticket/{txid}:{vout}` | bilet + geçmişi: tuttuğu tüm çıktılar, mint/atama/transfer faaliyetleri, girişi (mint'in diğer biletleri çıkarılır) |
+| `/output/{...}` | çıktı + onu üreten ve harcayan işlem |
+| `/tx/{txid}` | işlem + harcadığı ve ürettiği çıktılar |
+| `/key/{pubkey}` | anahtarın kendi üçlüleri |
+
+Her belge düğümün *concise bounded description*'ıdır (boş düğümler izlenir). Sunulan
+tipler sırasıyla `application/ld+json` (varsayılan), `text/turtle`, `application/n-triples`;
+`application/json` JSON-LD olarak sunulur. `Accept` RFC 9110'a göre okunur: q-değerleri,
+`text/*` ve `*/*`, en özgül aralık kazanır, eşitlikte sunucu sırası. `media_type_for("turtle")`
+`?format=` gibi bir geçersiz kılma içindir.
+
 ## Stable IRI'ler ve PROV-O (MODEL-06)
 
 `campus_tickets_model.iri` her şey için tek, kanonik IRI üretir (küçük harf txid, baştaki sıfırı olmayan vout):
