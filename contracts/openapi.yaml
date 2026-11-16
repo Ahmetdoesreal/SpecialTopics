@@ -170,14 +170,26 @@ paths:
       security: [{ bearerAuth: [] }]
       x-roles: [organizer]
       summary: Mint one ticket output per seat, locked to the club key (P2WPKH)
+      description: |
+        Idempotent. A repeated request with the same `Idempotency-Key` returns the
+        event's job (202) instead of a 409. A job whose transaction was broadcast but
+        is not confirmed yet (the wait timed out or the node was unreachable) stays
+        `broadcast`; the next request resumes waiting on the same txid and never
+        broadcasts a second mint.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string, pattern: "^[\\x21-\\x7e]{1,128}$" }
       responses:
         "202":
-          description: Mint job accepted
+          description: Mint job accepted, replayed or resumed
           content:
             application/json:
               schema: { $ref: "#/components/schemas/MintJob" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 

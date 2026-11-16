@@ -57,7 +57,11 @@ class ChainClient(Protocol):
         """Broadcast one P2WPKH(club) output per ticket; raises ChainError."""
 
     def wait_confirmed(self, txid: str) -> None:
-        """Block until ``txid`` has a confirmation; raises ChainError."""
+        """Block until ``txid`` has a confirmation; raises ChainError.
+
+        ``code="timeout"`` / ``"unavailable"``: not confirmed *yet* (retry may
+        succeed); no code: the transaction is gone (dropped or conflicted).
+        """
 
     def assign(self, outpoint: str, holder_pubkey: str, lock_height: int) -> str:
         """Move the ticket at ``outpoint`` to P2WSH(holder + club, CLTV lock_height).

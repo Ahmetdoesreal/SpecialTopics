@@ -77,6 +77,8 @@ class BitcoindChain:
     def confirmations(self, txid: str) -> int:
         try:
             return int(self.wallet.call("gettransaction", txid).get("confirmations", 0))
+        except OSError as exc:
+            raise ChainError(f"node unreachable: {exc}", code="unavailable") from exc
         except _FAILURES as exc:
             raise ChainError(f"cannot read transaction {txid}: {exc}") from exc
 
@@ -89,7 +91,10 @@ class BitcoindChain:
             if confirmations >= self.min_confirmations:
                 return
             if self._monotonic() >= deadline:
-                raise ChainError(f"transaction {txid} not confirmed in {self.confirm_timeout_s}s")
+                raise ChainError(
+                    f"transaction {txid} not confirmed in {self.confirm_timeout_s}s",
+                    code="timeout",
+                )
             self._sleep(self.poll_interval_s)
 
     def assign(self, outpoint: str, holder_pubkey: str, lock_height: int) -> str:

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import threading
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
+from campus_tickets_data.provenance import ProvenanceError
 from campus_tickets_model.iri import ticket_iri
 from fastapi import APIRouter, Body, Path, Query, Request
 
@@ -16,6 +19,7 @@ from campus_tickets_api.problems import ProblemError, conflict, not_found, valid
 from campus_tickets_api.tickets.models import Ticket
 from campus_tickets_api.tickets.repository import TicketNotFoundError
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/tickets", tags=["tickets"])
 PROBLEM = {"content": {"application/problem+json": {}}}
 SLUG = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -155,4 +159,24 @@ def assign_ticket(request: Request, ticket_id: TicketId, body: Annotated[Any, Bo
             status="assigned",
             lock_height=lock_height,
         )
+        _record_move(state, "assignment", ticket, outpoint, holder_pubkey)
     return _public(updated)
+
+
+def _record_move(state, kind: str, ticket: dict[str, Any], outpoint: str, holder: str) -> None:
+    """Write the move to the PROV-O history (API-05). The chain move already happened,
+    so a history that cannot take it (e.g. a ticket seeded without its mint) is logged,
+    not turned into an error for the caller."""
+    txid, _, vout = outpoint.partition(":")
+    try:
+        state.provenance.record_move(
+            kind,
+            txid,
+            mint_outpoint=ticket["id"],
+            spent=ticket["outpoint"],
+            vout=int(vout),
+            holder_pubkey=holder,
+            at=datetime.fromtimestamp(state.clock(), UTC),
+        )
+    except ProvenanceError as exc:
+        log.warning("history of %s not updated: %s", ticket["id"], exc)

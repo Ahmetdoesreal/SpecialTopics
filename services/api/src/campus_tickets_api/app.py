@@ -6,6 +6,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from campus_tickets_data import ProvenanceLog, TicketStore
 from fastapi import FastAPI
 
 from campus_tickets_api import problems
@@ -55,6 +56,11 @@ def create_app(
     )
     if events is None:
         events = OxigraphEventRepository(store if store is not None else store_from_env())
+    if store is None:
+        store = getattr(events, "store", None) or TicketStore()
+    app.state.store = store
+    # Ticket history as PROV-O (DATA-04): mints and moves, next to the event records.
+    app.state.provenance = ProvenanceLog(store)
     app.state.events = events
     app.state.tickets = tickets if tickets is not None else InMemoryTicketRepository()
     app.state.transfers = transfers if transfers is not None else InMemoryTransferRepository()
@@ -62,7 +68,13 @@ def create_app(
     app.state.chain = chain if chain is not None else chain_from_env()
     app.state.clock = clock
     app.state.tokens = tokens if tokens is not None else TokenRegistry.from_env()
-    app.state.mint = MintService(app.state.events, app.state.tickets, app.state.chain)
+    app.state.mint = MintService(
+        app.state.events,
+        app.state.tickets,
+        app.state.chain,
+        provenance=app.state.provenance,
+        clock=clock,
+    )
     problems.install(app)
 
     @app.exception_handler(StoreUnavailableError)

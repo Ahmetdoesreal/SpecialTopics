@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Any
 
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, Path, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, Header, Path, Request, Response
 
 from campus_tickets_api.auth import auth_responses, protected
 from campus_tickets_api.events.models import Event
@@ -45,6 +46,7 @@ EVENT_INPUT_BODY = {
     }
 }
 PROBLEM = {"content": {"application/problem+json": {}}}
+IDEMPOTENCY_KEY = re.compile(r"^[\x21-\x7e]{1,128}$")
 
 
 def get_repository(request: Request) -> InMemoryEventRepository:
@@ -150,18 +152,47 @@ def delete_event(repo: Repository, event_id: EventId) -> Response:
     "/{event_id}/mint",
     operation_id="mintEventTickets",
     summary="Mint one ticket output per seat, locked to the club key (P2WPKH)",
+    description=(
+        "Idempotent: a repeated request with the same Idempotency-Key returns the same job, "
+        "and a job whose transaction was broadcast but not yet confirmed is resumed, never "
+        "minted again."
+    ),
     status_code=202,
     response_model=MintJob,
-    responses={404: PROBLEM, 409: PROBLEM, **auth_responses()},
+    responses={404: PROBLEM, 409: PROBLEM, 422: PROBLEM, **auth_responses()},
     **protected("organizer"),
 )
-def mint_event_tickets(request: Request, event_id: EventId, background: BackgroundTasks):
+def mint_event_tickets(
+    request: Request,
+    event_id: EventId,
+    background: BackgroundTasks,
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+):
     service = request.app.state.mint
+    if idempotency_key is not None and not IDEMPOTENCY_KEY.fullmatch(idempotency_key):
+        raise validation_failed(
+            [
+                {
+                    "field": "Idempotency-Key",
+                    "code": "invalid",
+                    "message": "Idempotency-Key must be 1-128 visible ASCII characters",
+                }
+            ]
+        )
     try:
-        job = service.start(event_id)
+        job = service.start(event_id, idempotency_key)
     except EventNotFoundError:
         raise _missing(event_id) from None
     except EventNotMintableError as exc:
         raise conflict("event_not_draft", str(exc)) from None
-    background.add_task(service.run, event_id)
+    if job["status"] in ("pending", "broadcast"):
+        background.add_task(_run_quietly, service, event_id)
     return job
+
+
+def _run_quietly(service, event_id: str) -> None:
+    # A replayed request may find the job already running or finished.
+    try:
+        service.run(event_id)
+    except ValueError:
+        pass
