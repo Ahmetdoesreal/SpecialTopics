@@ -14,6 +14,7 @@ from campus_tickets_api.events.repository import InMemoryEventRepository  # noqa
 
 
 def pytest_configure(config):
+    config.addinivalue_line("markers", "regtest: needs a local bitcoind regtest node")
     # rdflib's JSON-LD parser (events as JSON-LD since API-02) uses a deprecated class.
     config.addinivalue_line(
         "filterwarnings", "ignore:ConjunctiveGraph is deprecated:DeprecationWarning:rdflib"
@@ -50,3 +51,22 @@ def event_input() -> dict:
         "currency": "TRY",
         "resale_cap": 20000,
     }
+
+
+@pytest.fixture(scope="module")
+def regtest(tmp_path_factory):
+    """A funded regtest node (tests/chain/regtest.py); skipped without bitcoind."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "chain"))
+    from regtest import RegtestNode, find_bitcoind
+
+    binary = find_bitcoind()
+    if binary is None:
+        pytest.skip("bitcoind not found (set BITCOIND or install Bitcoin Core 29.0)")
+    node = RegtestNode(binary, tmp_path_factory.mktemp("bitcoind-api"))
+    try:
+        node.wait_ready()
+        node.call("createwallet", "miner")
+        node.call("generatetoaddress", 101, node.call("getnewaddress", wallet="miner"))
+        yield node
+    finally:
+        node.stop()
