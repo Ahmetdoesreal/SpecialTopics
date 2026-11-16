@@ -27,7 +27,7 @@ from campus_tickets_model.jsonld import CONTEXT_URL
 from campus_tickets_model.prov import PROV
 from campus_tickets_model.rdf import jsonld_to_graph, new_graph
 from fastapi import Request, Response
-from rdflib import Graph
+from rdflib import Graph, Literal
 
 from campus_tickets_api.events.jsonld import ORGANIZER_IRI
 from campus_tickets_api.problems import ProblemError, not_found
@@ -108,10 +108,28 @@ def ticket_state_graph(ticket: dict[str, Any]) -> Graph:
     return graph
 
 
+def _drop_duplicate_literals(graph: Graph) -> Graph:
+    """The same value written as "x" and "x"^^xsd:string (the mint graph and the
+    JSON-LD state) is one value: keep the typed form."""
+    seen: dict[tuple, Literal] = {}
+    for s, p, o in list(graph):
+        if not isinstance(o, Literal):
+            continue
+        key = (s, p, str(o))
+        other = seen.get(key)
+        if other is None:
+            seen[key] = o
+        elif other != o:
+            plain = other if other.datatype is None else o
+            graph.remove((s, p, plain))
+            seen[key] = other if plain is o else o
+    return graph
+
+
 def ticket_document(store: Any, ticket: dict[str, Any]) -> Graph:
     iri = str(ticket_iri(ticket["id"]))
     source = _graphs_mentioning(store, [iri], ticket_state_graph(ticket))
-    return document_for(source, iri)
+    return _drop_duplicate_literals(document_for(source, iri))
 
 
 def tx_document(store: Any, txid: str) -> Graph:
