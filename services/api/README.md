@@ -136,3 +136,48 @@ durum ve mint txid `ct:lifecycleStatus`, `ct:mintTxid`'dir. Depo ortamdan seçil
 
 Sunucuya ulaşılamazsa etkinlik uçları `503 store_unavailable` döner. Yazmalar süreç içi
 kilitle okunup yazılır: bir depoya tek API süreci yazmalıdır.
+
+## Gerçek zincir, idempotent mint, bilet sayfaları ve kayıp bilet (API-05)
+
+**Zincir.** `BITCOIND_RPC_URL` verilirse API `MockChain` yerine `BitcoindChain` kullanır:
+`services/chain` kulüp cüzdanıyla mint eder (CHAIN-04), atamada taşıma PSBT'sini kurar ve
+kulüp cüzdanı tek başına imzalayıp yayınlar (CHAIN-07), kayıp bilette yedek çıktı mint eder
+(CHAIN-14). Her hata `ChainError` → `502 chain_error`.
+
+| Değişken | Ne |
+| --- | --- |
+| `BITCOIND_RPC_URL` | düğüm, ör. `http://127.0.0.1:38332` (signet) |
+| `BITCOIND_RPC_USER` / `BITCOIND_RPC_PASSWORD` ya da `BITCOIND_RPC_COOKIE` | kimlik |
+| `CLUB_WALLET` | kulüp cüzdanı (varsayılan `club`) |
+| `CLUB_PUBKEY` | kulüp anahtarı (zorunlu; mint çıktıları ve bilet script'i) |
+| `CHAIN_FEE_RATE_SAT_VB`, `CHAIN_MIN_CONFIRMATIONS` | varsayılan 2 ve 1 |
+
+**İdempotent mint.** `POST /events/{id}/mint` isteğe bağlı `Idempotency-Key` başlığı alır
+(1-128 görünür ASCII). Aynı anahtar etkinliğin işini (202) döndürür, 409 değil. Onay beklemesi
+zaman aşımına uğrar ya da düğüm yanıt vermezse iş `broadcast`, etkinlik `minting` kalır; sonraki
+istek **aynı txid**'yi beklemeye devam eder, ikinci bir mint yayınlanmaz. Düşen ya da çakışan
+işlem eskisi gibi `failed` olur ve etkinlik taslağa döner. Mint ve atamalar PROV-O geçmişi
+olarak depoya yazılır (DATA-04 `ProvenanceLog`).
+
+**Bilet sayfaları.** `GET /tickets/{id}` içerik müzakerelidir (`Vary: Accept`):
+
+| `Accept` | Yanıt |
+| --- | --- |
+| yok, `*/*`, `application/json` | `Ticket` + `history` (mint → atama → transferler; her çıktı, txid, sahip, zaman, `spent`) |
+| `application/ld+json`, `text/turtle`, `application/n-triples` | biletin RDF belgesi (MODEL-07): güncel durum + PROV-O geçmişi |
+| başka | `406 not_acceptable` |
+
+IRI'ler de çözülür: `GET /ticket/{txid}:{vout}` ve `GET /tx/{txid}` RDF belgesi döner
+(varsayılan JSON-LD). Belge biletin diğer 299 kardeşini içermez.
+
+```bash
+curl -H 'Accept: text/turtle' http://127.0.0.1:8000/ticket/<mint txid>:0
+```
+
+**Kayıp bilet.** `POST /tickets/{id}/reissue` (organizatör): yalnızca atanmış, kullanılmamış
+bilet. Kulüp tek bir taze çıktı mint eder (atanmamış; sahibin yeni anahtarına normal atamayla
+verilir). Eski bilet `void` olur (`replaced_by`), yenisi `replaces` taşır; kapı void bileti
+reddeder. Depoya yazılanlar: yenisinin mint grafı ve `/void/{mint outpoint}` grafı (`ct:Void`
+faaliyeti eski çıktıyı `prov:used`, eski bilet `ct:ticketStatus "void"` + `ct:replacedBy`,
+yenisi `prov:wasRevisionOf`). 409 kodları: `ticket_not_assigned`, `ticket_used`, `ticket_void`,
+`output_spent` (eski çıktı zincirde harcanmış).
