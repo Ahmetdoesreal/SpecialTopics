@@ -132,7 +132,10 @@ class BitcoindChain:
     ) -> Reissued:
         script_pubkey_hex = None
         if holder_pubkey is not None and lock_height is not None:
-            script = TicketScript.from_hex(holder_pubkey, self.club_pubkey, lock_height)
+            try:
+                script = TicketScript.from_hex(holder_pubkey, self.club_pubkey, lock_height)
+            except ValueError as exc:
+                raise ChainError(f"cannot rebuild the ticket script: {exc}") from exc
             script_pubkey_hex = script.script_pubkey.hex()
         try:
             result = reissue_ticket(
