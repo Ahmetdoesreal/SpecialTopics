@@ -29,6 +29,7 @@ from campus_tickets_chain.mint import MintError, mint_tickets
 from campus_tickets_chain.move import MoveError, TicketInput, build_move_psbt, release_move
 from campus_tickets_chain.reissue import ReissueError, reissue_ticket
 from campus_tickets_chain.rpc import BitcoinRpc, RpcError
+from campus_tickets_chain.ticket_script import TicketScript
 from campus_tickets_chain.tx import TICKET_OUTPUT_VALUE_SAT
 
 from campus_tickets_api.chain.client import ChainClient, ChainError, MintedOutputs, Reissued
@@ -126,7 +127,13 @@ class BitcoindChain:
             raise ChainError(f"assignment of {outpoint} failed: {exc}") from exc
         return f"{txid}:{move.new_outpoint_vout}"
 
-    def reissue(self, voided_outpoint: str, script_pubkey_hex: str | None = None) -> Reissued:
+    def reissue(
+        self, voided_outpoint: str, holder_pubkey: str | None, lock_height: int | None
+    ) -> Reissued:
+        script_pubkey_hex = None
+        if holder_pubkey is not None and lock_height is not None:
+            script = TicketScript.from_hex(holder_pubkey, self.club_pubkey, lock_height)
+            script_pubkey_hex = script.script_pubkey.hex()
         try:
             result = reissue_ticket(
                 self.wallet,

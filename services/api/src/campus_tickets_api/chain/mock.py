@@ -61,7 +61,9 @@ class MockChain:
             self.transactions.append(txid)
             return new
 
-    def reissue(self, voided_outpoint: str, script_pubkey_hex: str | None = None) -> Reissued:
+    def reissue(
+        self, voided_outpoint: str, holder_pubkey: str | None, lock_height: int | None
+    ) -> Reissued:
         with self._lock:
             if voided_outpoint not in self.unspent:
                 raise ChainError(f"{voided_outpoint} is spent or unknown", code="output_spent")

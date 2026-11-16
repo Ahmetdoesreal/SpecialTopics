@@ -69,9 +69,12 @@ class ChainClient(Protocol):
         Returns the new outpoint (the ticket output is always vout 0).
         """
 
-    def reissue(self, voided_outpoint: str, script_pubkey_hex: str | None = None) -> Reissued:
+    def reissue(
+        self, voided_outpoint: str, holder_pubkey: str | None, lock_height: int | None
+    ) -> Reissued:
         """Mint one replacement output for a lost ticket; ``ChainError`` with
-        ``code="output_spent"`` if the old output is already spent."""
+        ``code="output_spent"`` if the old output is already spent. With the
+        holder key and lock height the old output must carry that ticket script."""
 
 
 def lock_height_for(tip_height: int, now: float, ends_at: float) -> int:

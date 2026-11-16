@@ -17,7 +17,8 @@ from campus_tickets_api.auth import auth_responses, protected
 from campus_tickets_api.chain import ChainError, lock_height_for
 from campus_tickets_api.events.validation import parse_date_time
 from campus_tickets_api.problems import ProblemError, conflict, not_found, validation_failed
-from campus_tickets_api.tickets.models import Ticket
+from campus_tickets_api.tickets import reissue as reissue_record
+from campus_tickets_api.tickets.models import Ticket, TicketReissue
 from campus_tickets_api.tickets.repository import TicketNotFoundError
 
 log = logging.getLogger(__name__)
@@ -216,3 +217,62 @@ def _record_move(state, kind: str, ticket: dict[str, Any], outpoint: str, holder
         )
     except ProvenanceError as exc:
         log.warning("history of %s not updated: %s", ticket["id"], exc)
+
+
+@router.post(
+    "/{ticket_id}/reissue",
+    operation_id="reissueTicket",
+    summary="Void a lost ticket and mint a replacement output for it",
+    description=(
+        "For a holder who lost their key: the club mints one fresh ticket output "
+        "(unassigned, assign it to the holder's new key), the old ticket becomes void "
+        "with replaced_by, and the gate refuses it. Only an assigned, unused ticket."
+    ),
+    response_model=TicketReissue,
+    response_model_exclude_unset=True,
+    responses={404: PROBLEM, 409: PROBLEM, 502: PROBLEM, **auth_responses()},
+    **protected("organizer"),
+)
+def reissue_ticket(request: Request, ticket_id: TicketId):
+    state = request.app.state
+    with _assign_lock:
+        ticket = _ticket(request, ticket_id)
+        if ticket["status"] != "assigned":
+            code = {
+                "used": "ticket_used",
+                "void": "ticket_void",
+                "unassigned": "ticket_not_assigned",
+            }[ticket["status"]]
+            raise conflict(
+                code,
+                f"ticket {ticket_id} is {ticket['status']}; only an assigned, unused ticket "
+                "can be reissued",
+            )
+        try:
+            reissued = state.chain.reissue(
+                ticket["outpoint"], ticket.get("holder_pubkey"), ticket.get("lock_height")
+            )
+        except ChainError as exc:
+            if exc.code == "output_spent":
+                raise conflict("output_spent", str(exc)) from None
+            raise ProblemError(
+                502, "chain_error", "Chain operation failed", detail=str(exc)
+            ) from None
+        new_id = reissued.replacement_outpoint
+        state.tickets.add(ticket_id=new_id, event_id=ticket["event_id"])
+        replacement = state.tickets.update(new_id, replaces=ticket_id)
+        voided = state.tickets.update(ticket_id, status="void", replaced_by=new_id)
+        reissue_record.record(
+            state.store,
+            state.provenance,
+            ticket,
+            reissued,
+            datetime.fromtimestamp(state.clock(), UTC),
+        )
+    return {
+        "voided_outpoint": reissued.voided_outpoint,
+        "replacement_txid": reissued.replacement_txid,
+        "replacement_vout": reissued.replacement_vout,
+        "voided": _public(voided),
+        "replacement": _public(replacement),
+    }

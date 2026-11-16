@@ -38,3 +38,17 @@ class Ticket(BaseModel):
     lock_height: Annotated[int, Field(ge=0)] | None = None
     checked_in_at: str | None = None
     history: list[TicketHistoryEntry] | None = None
+    replaced_by: Outpoint | None = None
+    replaces: Outpoint | None = None
+
+
+class TicketReissue(BaseModel):
+    """POST /tickets/{id}/reissue: the voided ticket and its replacement (API-05)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    voided_outpoint: Outpoint
+    replacement_txid: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    replacement_vout: Annotated[int, Field(ge=0)]
+    voided: Ticket
+    replacement: Ticket

@@ -25,7 +25,7 @@ from campus_tickets_model.documents import (
 from campus_tickets_model.iri import Outpoint, event_iri, ticket_iri, tx_iri
 from campus_tickets_model.jsonld import CONTEXT_URL
 from campus_tickets_model.prov import PROV
-from campus_tickets_model.rdf import jsonld_to_graph, new_graph
+from campus_tickets_model.rdf import CT, jsonld_to_graph, new_graph
 from fastapi import Request, Response
 from rdflib import Graph, Literal
 
@@ -105,6 +105,11 @@ def ticket_state_graph(ticket: dict[str, Any]) -> Graph:
         record["lockHeight"] = ticket["lock_height"]
     graph = jsonld_to_graph(record)
     graph.bind("prov", PROV)
+    node = ticket_iri(ticket["id"])
+    if ticket.get("replaced_by"):
+        graph.add((node, CT.replacedBy, ticket_iri(ticket["replaced_by"])))
+    if ticket.get("replaces"):
+        graph.add((node, PROV.wasRevisionOf, ticket_iri(ticket["replaces"])))
     return graph
 
 

@@ -342,6 +342,35 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  /tickets/{ticket_id}/reissue:
+    parameters:
+      - $ref: "#/components/parameters/TicketId"
+    post:
+      tags: [tickets]
+      operationId: reissueTicket
+      security: [{ bearerAuth: [] }]
+      x-roles: [organizer]
+      summary: Void a lost ticket and mint a replacement output for it
+      description: |
+        For a holder who lost their key. The club mints one fresh ticket output
+        (CHAIN-14: P2WPKH to the club key, unassigned; assign it to the holder's
+        new key). The old output stays on chain; the old ticket becomes `void` with
+        `replaced_by`, the gate refuses it, and the store records the void
+        (`ct:Void` activity, `ct:replacedBy`). Only an assigned, unused ticket.
+        409 codes: `ticket_not_assigned`, `ticket_used`, `ticket_void`,
+        `output_spent` (the old output already moved on chain).
+      responses:
+        "200":
+          description: Voided and reissued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TicketReissue" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "502": { $ref: "#/components/responses/ChainError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
   /tickets/{ticket_id}/transfers:
     parameters:
       - $ref: "#/components/parameters/TicketId"
@@ -456,6 +485,16 @@ components:
       schema: { $ref: "#/components/schemas/Outpoint" }
 
   responses:
+    ChainError:
+      description: The chain refused or failed the operation (node, funding, policy)
+      content:
+        application/problem+json:
+          schema: { $ref: "./schemas/error.schema.json" }
+          example:
+            type: /problems/chain-error
+            title: Chain operation failed
+            status: 502
+            code: chain_error
     NotAcceptable:
       description: None of the offered media types is acceptable (detail lists them)
       content:
@@ -689,10 +728,27 @@ components:
           oneOf:
             - { type: string, format: date-time }
             - type: "null"
+        replaced_by:
+          $ref: "#/components/schemas/Outpoint"
+          description: A void ticket's replacement (POST /tickets/{ticket_id}/reissue)
+        replaces:
+          $ref: "#/components/schemas/Outpoint"
+          description: The lost ticket this one replaces
         history:
           type: array
           description: Only on GET /tickets/{ticket_id}. Mint first, current output last.
           items: { $ref: "#/components/schemas/TicketHistoryEntry" }
+      additionalProperties: false
+    TicketReissue:
+      type: object
+      required:
+        [voided_outpoint, replacement_txid, replacement_vout, voided, replacement]
+      properties:
+        voided_outpoint: { $ref: "#/components/schemas/Outpoint" }
+        replacement_txid: { type: string, pattern: "^[0-9a-f]{64}$" }
+        replacement_vout: { type: integer, minimum: 0 }
+        voided: { $ref: "#/components/schemas/Ticket" }
+        replacement: { $ref: "#/components/schemas/Ticket" }
       additionalProperties: false
     TicketHistoryEntry:
       type: object
