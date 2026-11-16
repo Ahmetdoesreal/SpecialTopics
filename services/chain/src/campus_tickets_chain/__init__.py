@@ -1,6 +1,7 @@
 """Bitcoin helpers for campus concert tickets. Signet and regtest only."""
 
 from campus_tickets_chain.bech32 import decode_segwit_v0, encode_segwit_v0
+from campus_tickets_chain.reissue import Reissue, ReissueError, check_voidable, reissue_ticket
 from campus_tickets_chain.sighash import SIGHASH_ALL, check_signature, ticket_sighash
 from campus_tickets_chain.ticket_script import (
     DEFAULT_CLTV_DELTA_BLOCKS,
@@ -28,12 +29,15 @@ __all__ = [
     "COOPERATIVE",
     "DEFAULT_CLTV_DELTA_BLOCKS",
     "HOLDER_ONLY",
+    "Reissue",
+    "ReissueError",
     "SIGHASH_ALL",
     "TicketScript",
     "TimelockError",
     "WitnessError",
     "blocks_until_open",
     "check_signature",
+    "check_voidable",
     "cooperative_witness",
     "decode_segwit_v0",
     "encode_segwit_v0",
@@ -43,6 +47,7 @@ __all__ = [
     "holder_only_status",
     "holder_only_witness",
     "lock_height_for",
+    "reissue_ticket",
     "ticket_sighash",
     "ticket_witness",
 ]
