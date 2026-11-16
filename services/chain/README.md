@@ -209,3 +209,28 @@ uv run python -m campus_tickets_chain.mint_fees --count 300 \
   --rpc-url http://127.0.0.1:38332 --cookie ~/.bitcoin/signet/.cookie --wallet club
 uv run python -m campus_tickets_chain.mint_fees --count 300 --fee-rate 1   # düğümsüz
 ```
+
+## Kayıp bilet için yedek çıktı (CHAIN-14)
+
+`campus_tickets_chain.reissue`: sahibi anahtarını kaybettiğinde club, eski çıktının yerine
+**tek bir taze mint çıktısı** (1000 sat P2WPKH, club anahtarı; `CHAIN-04` ile aynı) üretir.
+Yeni çıktı sıradan bir atanmamış bilettir ve sahibin yeni anahtarına normal atamayla taşınır.
+
+```python
+from campus_tickets_chain import reissue_ticket, ReissueError
+
+result = reissue_ticket(wallet, club_pubkey, "<txid>:<vout>", script_pubkey_hex=recorded_p2wsh)
+result.as_dict()  # {"replacement_txid", "replacement_vout", "voided_outpoint"}
+```
+
+Eski çıktı 2-of-2 kilitli olduğundan zincirde harcanamaz; "void" bir **depo kaydıdır**
+(`void`/`replacedBy`, `API-05` üzerinden `services/data` yazar). Mint'ten önce `check_voidable`
+eski çıktıyı `gettxout` (mempool dahil) ile denetler; `ReissueError.code`:
+
+| Kod | Ne zaman |
+| --- | --- |
+| `output_spent` | çıktı harcanmış ya da bilinmiyor (bilet el değiştirmiş olabilir) |
+| `not_a_ticket` | değer 1000 sat değil |
+| `script_mismatch` | verilen `script_pubkey_hex` (depodaki P2WSH) tutmuyor |
+
+Kontrol başarısızsa hiçbir şey mint edilmez. `broadcast=False` kuru çalıştırmadır, coin kilitlemez.
