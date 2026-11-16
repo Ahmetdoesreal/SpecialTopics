@@ -5,7 +5,15 @@ from __future__ import annotations
 from openapi_schemas import openapi
 
 ROLES = {"organizer", "gate"}
-PUBLIC = {"listEvents", "getEvent", "listTickets", "getTicket", "requestTicketTransfer"}
+PUBLIC = {
+    "listEvents",
+    "getEvent",
+    "listTickets",
+    "getTicket",
+    "getTicketDocument",
+    "getTransactionDocument",
+    "requestTicketTransfer",
+}
 
 
 def operations():

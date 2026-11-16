@@ -239,14 +239,76 @@ paths:
     get:
       tags: [tickets]
       operationId: getTicket
-      summary: Get a ticket
+      summary: Get a ticket with its transfer history, or its RDF document
+      description: |
+        Content-negotiated (`Accept`). `application/json` (the default, also for
+        `*/*`) is the Ticket with `history`: every output from the mint to the
+        current one. `application/ld+json`, `text/turtle` and `application/n-triples`
+        give the ticket's RDF document (as `GET /ticket/{ticket_id}`).
       responses:
         "200":
           description: Ticket
+          headers:
+            Vary: { schema: { type: string, const: Accept } }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Ticket" }
+            application/ld+json:
+              schema: { type: string }
+            text/turtle:
+              schema: { type: string }
+            application/n-triples:
+              schema: { type: string }
         "404": { $ref: "#/components/responses/NotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
+
+  /ticket/{ticket_id}:
+    parameters:
+      - $ref: "#/components/parameters/TicketId"
+    get:
+      tags: [linked data]
+      operationId: getTicketDocument
+      summary: The ticket IRI's RDF document, current state and PROV-O history
+      description: |
+        The ticket IRI (`/ticket/{mint txid}:{vout}`) dereferenced. JSON-LD by
+        default (`application/json` also gets JSON-LD); Turtle or N-Triples on
+        request. The document holds the ticket, every output that held it, the
+        mint/assignment/transfer activities and its check-in and void record.
+      responses:
+        "200":
+          description: Ticket document
+          content:
+            application/ld+json:
+              schema: { type: string }
+            text/turtle:
+              schema: { type: string }
+            application/n-triples:
+              schema: { type: string }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
+
+  /tx/{txid}:
+    parameters:
+      - name: txid
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[0-9a-f]{64}$" }
+    get:
+      tags: [linked data]
+      operationId: getTransactionDocument
+      summary: A mint, assignment or transfer transaction's RDF document
+      responses:
+        "200":
+          description: Transaction document (the activity and the outputs it used and generated)
+          content:
+            application/ld+json:
+              schema: { type: string }
+            text/turtle:
+              schema: { type: string }
+            application/n-triples:
+              schema: { type: string }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "406": { $ref: "#/components/responses/NotAcceptable" }
 
   /tickets/{ticket_id}/assign:
     parameters:
@@ -394,6 +456,17 @@ components:
       schema: { $ref: "#/components/schemas/Outpoint" }
 
   responses:
+    NotAcceptable:
+      description: None of the offered media types is acceptable (detail lists them)
+      content:
+        application/problem+json:
+          schema: { $ref: "./schemas/error.schema.json" }
+          example:
+            type: /problems/not-acceptable
+            title: Not acceptable
+            status: 406
+            code: not_acceptable
+            detail: "Available: application/ld+json, text/turtle, application/n-triples"
     NotFound:
       description: Not found
       content:
@@ -616,4 +689,27 @@ components:
           oneOf:
             - { type: string, format: date-time }
             - type: "null"
+        history:
+          type: array
+          description: Only on GET /tickets/{ticket_id}. Mint first, current output last.
+          items: { $ref: "#/components/schemas/TicketHistoryEntry" }
+      additionalProperties: false
+    TicketHistoryEntry:
+      type: object
+      required: [kind, txid, outpoint, spent]
+      properties:
+        kind: { type: string, enum: [mint, assignment, transfer] }
+        txid: { type: string, pattern: "^[0-9a-f]{64}$" }
+        outpoint: { $ref: "#/components/schemas/Outpoint" }
+        holder_pubkey:
+          oneOf:
+            - $ref: "#/components/schemas/PubKey"
+            - type: "null"
+        at:
+          oneOf:
+            - { type: string, format: date-time }
+            - type: "null"
+        block_height: { type: integer, minimum: 0 }
+        price: { type: number, minimum: 0, description: Transfer price, if one was recorded }
+        spent: { type: boolean, description: True once a later transaction spent this output }
       additionalProperties: false

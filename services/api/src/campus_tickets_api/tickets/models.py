@@ -10,6 +10,21 @@ Outpoint = Annotated[str, Field(pattern=r"^[0-9a-f]{64}:[0-9]{1,10}$")]
 PubKey = Annotated[str, Field(pattern=r"^0[23][0-9a-f]{64}$")]
 
 
+class TicketHistoryEntry(BaseModel):
+    """One output in the ticket's life and the transaction that created it (API-05)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["mint", "assignment", "transfer"]
+    txid: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    outpoint: Outpoint
+    holder_pubkey: PubKey | None = None
+    at: str | None = None
+    block_height: Annotated[int, Field(ge=0)] | None = None
+    price: Annotated[float, Field(ge=0)] | None = None
+    spent: bool
+
+
 class Ticket(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -22,3 +37,4 @@ class Ticket(BaseModel):
     transfer_count: Annotated[int, Field(ge=0, le=3)]
     lock_height: Annotated[int, Field(ge=0)] | None = None
     checked_in_at: str | None = None
+    history: list[TicketHistoryEntry] | None = None

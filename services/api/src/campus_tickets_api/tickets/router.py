@@ -12,6 +12,7 @@ from campus_tickets_data.provenance import ProvenanceError
 from campus_tickets_model.iri import ticket_iri
 from fastapi import APIRouter, Body, Path, Query, Request
 
+from campus_tickets_api import documents
 from campus_tickets_api.auth import auth_responses, protected
 from campus_tickets_api.chain import ChainError, lock_height_for
 from campus_tickets_api.events.validation import parse_date_time
@@ -84,13 +85,48 @@ def _ticket(request: Request, ticket_id: str) -> dict[str, Any]:
 @router.get(
     "/{ticket_id}",
     operation_id="getTicket",
-    summary="Get a ticket",
+    summary="Get a ticket with its transfer history, or its RDF document",
+    description=(
+        "JSON by default (Ticket with history). application/ld+json, text/turtle and "
+        "application/n-triples give the ticket's RDF document (state + PROV-O history)."
+    ),
     response_model=Ticket,
     response_model_exclude_unset=True,
-    responses={404: PROBLEM},
+    responses={
+        200: {"content": {t: {"schema": {"type": "string"}} for t in documents.RDF_TYPES}},
+        404: PROBLEM,
+        406: PROBLEM,
+    },
 )
 def get_ticket(request: Request, ticket_id: TicketId):
-    return _public(_ticket(request, ticket_id))
+    media_type = documents.choose(request, documents.TICKET_TYPES)
+    ticket = _ticket(request, ticket_id)
+    if media_type != documents.JSON:
+        document = documents.ticket_document(request.app.state.store, ticket)
+        return documents.rdf_response(document, media_type)
+    return {**_public(ticket), "history": history(request.app.state.provenance, ticket_id)}
+
+
+def history(provenance, ticket_id: str) -> list[dict[str, Any]]:
+    """The ticket's outputs from mint to now, as the contract's TicketHistoryEntry."""
+    entries = []
+    for entry in provenance.history(ticket_id):
+        item: dict[str, Any] = {
+            "kind": entry.kind,
+            "txid": entry.txid,
+            "outpoint": str(entry.outpoint),
+            "holder_pubkey": entry.holder_pubkey,
+            "at": entry.at.isoformat().replace("+00:00", "Z") if entry.at else None,
+            "spent": entry.spent,
+        }
+        if entry.block_height is not None:
+            item["block_height"] = entry.block_height
+        if entry.price is not None:
+            item["price"] = (
+                int(entry.price) if entry.price == int(entry.price) else float(entry.price)
+            )
+        entries.append(item)
+    return entries
 
 
 def _check_assign_body(body: Any) -> str:
