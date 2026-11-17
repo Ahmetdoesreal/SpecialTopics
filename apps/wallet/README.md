@@ -93,3 +93,20 @@ bilet durumu ve check-in kayıtlarına bağlantı v2'dedir (WALLET-05, WALLET-14
 ```bash
 npm run dev --workspace @campus-tickets/wallet   # http://127.0.0.1:5175/?demo
 ```
+
+## Kapı challenge'ı: sürüm ve süre kuralları (WALLET-08)
+
+Cüzdan kapı QR'ını imzalamadan önce `contracts/gate-message-v1.md` kurallarını kapının
+sırasıyla uygular (`gate/gateMessage.js`, `checkChallenge` / `readChallenge`):
+
+| Kural | Red sebebi | Cüzdanda |
+| --- | --- | --- |
+| `v == 1` | `unsupported_version` | "yeni bir sürümde, cüzdanı güncelleyin" |
+| `0 < expires_at - issued_at <= 120` | `invalid_window` | görevliye haber verin |
+| `now <= expires_at` | `challenge_expired` | "süresi dolmuş, yeni QR'ı okutun" |
+| `issued_at <= now + 300` | `clock_skew` | "telefonun saati yanlış görünüyor" |
+
+`parseChallenge` artık her tamsayı `v`'yi kabul eder ki yeni sürüm "QR değil" yerine
+"desteklenmiyor" diye raporlansın. `signWithWallet` aynı kontrolü yapar ve reddederse
+`ChallengeError(reason)` atar; **anahtar hiç yüklenmez**. Süre, telefonun saatiyle
+(`Date.now`) ölçülür; kapının yerel kontrolü (`GATE-08`) ve API yine kendi saatleriyle bakar.
