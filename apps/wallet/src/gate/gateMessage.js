@@ -6,6 +6,16 @@ import { bytesToHex, concatBytes, utf8ToBytes } from "@noble/hashes/utils.js";
 import { deriveHolderKey } from "../keys/keys.js";
 
 export const GATE_TAG = "campus-tickets/gate/v1";
+/** The message format this wallet signs (section 1: `v`). */
+export const MESSAGE_VERSION = 1;
+/** Section 1: `expires_at - issued_at` is at most 120 seconds. */
+export const MAX_CHALLENGE_SECONDS = 120;
+/**
+ * A challenge issued this far in the future of the phone's clock means the
+ * clock is wrong (or the QR is forged); signing it would give a response the
+ * gate rejects anyway, so the wallet says what is wrong instead.
+ */
+export const MAX_CLOCK_SKEW_SECONDS = 300;
 const SLUG = /^[A-Za-z0-9_-]{1,64}$/;
 const OUTPOINT = /^[0-9a-f]{64}:[0-9]{1,10}$/;
 const NONCE = /^[0-9a-f]{64}$/;
@@ -15,8 +25,9 @@ const CHALLENGE_KEYS = ["v", "type", "event_id", "gate_id", "nonce", "issued_at"
 const isUnixSeconds = (value) => Number.isSafeInteger(value) && value >= 0;
 
 /**
- * Read a scanned QR as a gate challenge. Checks the shape only; version and
- * expiry rules are applied in WALLET-08.
+ * Read a scanned QR as a gate challenge. Checks the shape only (any integer
+ * `v`, so a newer gate is reported as such); `checkChallenge` applies the
+ * version and time rules (WALLET-08).
  * Returns { ok: true, challenge } or { ok: false, reason: "not_json" | "not_challenge" }.
  */
 export function parseChallenge(text) {
@@ -32,6 +43,7 @@ export function parseChallenge(text) {
     !Array.isArray(value) &&
     Object.keys(value).length === CHALLENGE_KEYS.length &&
     CHALLENGE_KEYS.every((key) => key in value) &&
+    Number.isSafeInteger(value.v) &&
     value.type === "gate-challenge" &&
     SLUG.test(value.event_id) &&
     SLUG.test(value.gate_id) &&
@@ -39,6 +51,43 @@ export function parseChallenge(text) {
     isUnixSeconds(value.issued_at) &&
     isUnixSeconds(value.expires_at);
   return shaped ? { ok: true, challenge: value } : { ok: false, reason: "not_challenge" };
+}
+
+/**
+ * Version and time rules of a parsed challenge at `nowSeconds` (the phone's
+ * Unix time), in the gate's order (section 6): version, then the window, then
+ * expiry. Returns { ok: true } or { ok: false, reason } with reason
+ * "unsupported_version" | "invalid_window" | "challenge_expired" | "clock_skew".
+ */
+export function checkChallenge(challenge, nowSeconds) {
+  if (challenge.v !== MESSAGE_VERSION) return { ok: false, reason: "unsupported_version" };
+  const lifetime = challenge.expires_at - challenge.issued_at;
+  if (lifetime <= 0 || lifetime > MAX_CHALLENGE_SECONDS) return { ok: false, reason: "invalid_window" };
+  if (nowSeconds > challenge.expires_at) return { ok: false, reason: "challenge_expired" };
+  if (challenge.issued_at > nowSeconds + MAX_CLOCK_SKEW_SECONDS) return { ok: false, reason: "clock_skew" };
+  return { ok: true };
+}
+
+/** parseChallenge + checkChallenge: the one call the scanner needs. */
+export function readChallenge(text, nowSeconds) {
+  const parsed = parseChallenge(text);
+  if (!parsed.ok) return parsed;
+  const checked = checkChallenge(parsed.challenge, nowSeconds);
+  return checked.ok ? parsed : { ok: false, reason: checked.reason, challenge: parsed.challenge };
+}
+
+/** Seconds a challenge is still good for at `nowSeconds` (0 once expired). */
+export function secondsLeft(challenge, nowSeconds) {
+  return Math.max(0, challenge.expires_at - nowSeconds);
+}
+
+/** Thrown when the wallet refuses to sign a challenge. */
+export class ChallengeError extends Error {
+  constructor(reason) {
+    super(`gate challenge refused: ${reason}`);
+    this.name = "ChallengeError";
+    this.reason = reason;
+  }
 }
 
 /** The exact UTF-8 bytes that are signed (section 2 of the format). */
@@ -84,8 +133,14 @@ export function signGateResponse(challenge, ticket, privateKey) {
   };
 }
 
-/** Load the holder key from the wallet store just for one signature, then wipe it. */
-export async function signWithWallet(store, challenge, ticket) {
+/**
+ * Load the holder key from the wallet store just for one signature, then wipe it.
+ * The challenge is checked first (version, window, expiry at `now`): the key is
+ * never loaded for a challenge the gate would refuse.
+ */
+export async function signWithWallet(store, challenge, ticket, { now = Date.now } = {}) {
+  const checked = checkChallenge(challenge, Math.floor(now() / 1000));
+  if (!checked.ok) throw new ChallengeError(checked.reason);
   const record = await store.load();
   if (!record) throw new Error("no wallet on this device");
   const { privateKey, publicKey } = await deriveHolderKey(record.mnemonic, { path: record.path });
