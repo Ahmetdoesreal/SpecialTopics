@@ -28,6 +28,8 @@ const read = (rel) => JSON.parse(readFileSync(resolve(here, "../../contracts", r
 const vectors = read("test-vectors/gate-v1.json");
 const VALID = vectors.valid[0];
 const CHALLENGE = VALID.challenge;
+// The phone's clock 10 s after the gate issued the vector's challenge.
+const AT = { now: () => (CHALLENGE.issued_at + 10) * 1000 };
 const TICKET = { id: VALID.response.ticket_id, outpoint: VALID.response.outpoint, event_id: CHALLENGE.event_id };
 // A fixed recovery phrase so the derived key is the same on every run.
 const PHRASE = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
@@ -102,11 +104,11 @@ describe("gate message v1 (wallet side)", () => {
   it("signs with the stored wallet key and wipes nothing it should keep", async () => {
     const store = await openWalletStore({ indexedDB: new IDBFactory() });
     const wallet = await createWallet(store, { mnemonic: PHRASE });
-    const response = await signWithWallet(store, CHALLENGE, TICKET);
+    const response = await signWithWallet(store, CHALLENGE, TICKET, AT);
     expect(response.pubkey).toBe(wallet.publicKey);
     expect(secp256k1.verify(response.sig, messageDigest(response), response.pubkey)).toBe(true);
     // Deterministic: same key, same challenge, same signature.
-    expect((await signWithWallet(store, CHALLENGE, TICKET)).sig).toBe(response.sig);
+    expect((await signWithWallet(store, CHALLENGE, TICKET, AT)).sig).toBe(response.sig);
     const { privateKey } = await deriveHolderKey(PHRASE);
     expect(signGateResponse(CHALLENGE, TICKET, privateKey)).toEqual(response);
     store.close();
@@ -114,7 +116,7 @@ describe("gate message v1 (wallet side)", () => {
 
   it("will not sign without a wallet", async () => {
     const store = await openWalletStore({ indexedDB: new IDBFactory() });
-    await expect(signWithWallet(store, CHALLENGE, TICKET)).rejects.toThrow(/no wallet/);
+    await expect(signWithWallet(store, CHALLENGE, TICKET, AT)).rejects.toThrow(/no wallet/);
     store.close();
   });
 });

@@ -1,13 +1,26 @@
 import { Button, Card, Notice, QrCode, QrScanner } from "@campus-tickets/ui";
 import { useEffect, useRef, useState } from "react";
-import { parseChallenge } from "./gateMessage.js";
+import { readChallenge } from "./gateMessage.js";
 import { CAMERA_TEXT, useCameraStream } from "./useCameraStream.js";
 
 const SCAN_NOTICES = {
   not_challenge: "Bu bir kapı QR'ı değil. Kapı ekranındaki QR'ı okutun.",
+  not_json: "Bu bir kapı QR'ı değil. Kapı ekranındaki QR'ı okutun.",
   other_event: "Bu QR başka bir etkinliğin kapısına ait.",
   sign_failed: "Bilet imzalanamadı. Cüzdanı yeniden açıp tekrar deneyin.",
+  // WALLET-08: version and time rules of gate message format v1.
+  unsupported_version:
+    "Bu kapı QR'ı cüzdanın tanımadığı yeni bir sürümde. Cüzdanı güncelleyin ya da görevliye haber verin.",
+  invalid_window: "Bu kapı QR'ının geçerlilik süresi kurala uymuyor (en çok 120 sn). Görevliye haber verin.",
+  challenge_expired: "Kapı QR'ının süresi dolmuş. Kapıdaki yeni QR'ı okutun.",
+  clock_skew: "Telefonunuzun saati yanlış görünüyor. Saati otomatik ayarlayıp tekrar okutun.",
 };
+const NOTICE_TITLES = {
+  challenge_expired: "Süresi dolmuş QR.",
+  clock_skew: "Saat uyuşmuyor.",
+  unsupported_version: "Desteklenmeyen sürüm.",
+};
+const DANGER = new Set(["sign_failed", "unsupported_version", "invalid_window"]);
 
 function useSecondsLeft(expiresAt, now) {
   const [left, setLeft] = useState(() => Math.max(0, expiresAt - Math.floor(now() / 1000)));
@@ -68,8 +81,12 @@ export function GateCheckIn({ ticket, sign, onClose, cameraProps = {}, now = Dat
 
   async function handleDecode(text) {
     if (busy.current) return;
-    const parsed = parseChallenge(text);
-    if (!parsed.ok) return setNotice("not_challenge");
+    const parsed = readChallenge(text, Math.floor(now() / 1000));
+    if (!parsed.ok) {
+      // A challenge for another event says so even when it is also expired.
+      if (parsed.challenge && parsed.challenge.event_id !== ticket.event_id) return setNotice("other_event");
+      return setNotice(parsed.reason);
+    }
     if (parsed.challenge.event_id !== ticket.event_id) return setNotice("other_event");
     busy.current = true;
     try {
@@ -77,8 +94,8 @@ export function GateCheckIn({ ticket, sign, onClose, cameraProps = {}, now = Dat
       stop();
       setNotice(null);
       setResponse(signed);
-    } catch {
-      setNotice("sign_failed");
+    } catch (error) {
+      setNotice(SCAN_NOTICES[error?.reason] ? error.reason : "sign_failed");
     } finally {
       busy.current = false;
     }
@@ -120,7 +137,7 @@ export function GateCheckIn({ ticket, sign, onClose, cameraProps = {}, now = Dat
             />
           )}
           {notice && (
-            <Notice tone={notice === "sign_failed" ? "danger" : "warning"} title="Okunamadı.">
+            <Notice tone={DANGER.has(notice) ? "danger" : "warning"} title={NOTICE_TITLES[notice] ?? "Okunamadı."}>
               {SCAN_NOTICES[notice]}
             </Notice>
           )}

@@ -92,12 +92,20 @@ export function useWallet({ openStore = openWalletStore, storage, now } = {}) {
     if (storeRef.current === store) setState({ status: "ready", wallet });
   }, [now]);
 
-  /** Sign a gate challenge for a ticket with the stored holder key (WALLET-07). */
-  const sign = useCallback(async (challenge, ticket) => {
-    const store = storeRef.current;
-    if (!store) throw new Error("wallet is not open");
-    return signWithWallet(store, challenge, ticket);
-  }, []);
+  /**
+   * Sign a gate challenge for a ticket with the stored holder key (WALLET-07).
+   * Expired or unknown-version challenges are refused before the key is loaded
+   * (WALLET-08: ChallengeError with the reason).
+   */
+  const sign = useCallback(
+    async (challenge, ticket) => {
+      const store = storeRef.current;
+      if (!store) throw new Error("wallet is not open");
+      const clock = now ? () => now().getTime() : Date.now;
+      return signWithWallet(store, challenge, ticket, { now: clock });
+    },
+    [now],
+  );
 
   return { ...state, create, restore, revealPhrase, markBackedUp, sign };
 }
