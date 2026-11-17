@@ -187,6 +187,11 @@ describe("AssignPanel", () => {
     expect(onAssigned).toHaveBeenCalledWith(expect.objectContaining({ holder_pubkey: KEY }));
     const stored = await setup.api.listTickets({ event_id: setup.event.id, status: "assigned" });
     expect(stored.map((t) => t.id)).toEqual([`${setup.event.mint_txid}:1`]);
+    // PANEL-05: the assignment transaction, linked to the signet explorer.
+    const moveTxid = stored[0].outpoint.split(":")[0];
+    expect(screen.getByRole("link").getAttribute("href")).toBe(
+      `https://mempool.space/signet/tx/${moveTxid}`,
+    );
     // The form is ready for the next buyer.
     expect(ticketOptions()).toEqual(["Bilet #1", "Bilet #3"]);
     expect(keyField().value).toBe("");
