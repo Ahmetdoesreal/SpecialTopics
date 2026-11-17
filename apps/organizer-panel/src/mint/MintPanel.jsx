@@ -9,18 +9,45 @@ import {
   stagePercent,
 } from "./mintProgress.js";
 import { accessProblemText } from "../events/serverErrors.js";
+import { TxLink } from "../chain/TxLink.jsx";
+import { NETWORK_PROBLEM } from "../api/httpApi.js";
+
+/** A fresh Idempotency-Key for one mint attempt. */
+export function newMintKey(eventId) {
+  const random = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return `mint-${eventId}-${random}`.slice(0, 128);
+}
 
 /**
- * Start minting a draft event's tickets and follow the progress by polling
+ * Start minting a draft event's tickets and follow the transaction by polling
  * GET /events/{id} (the contract has no separate mint-status endpoint).
+ *
+ * Every attempt carries an Idempotency-Key (API-05). If the start request's
+ * answer is lost (network error) "Tekrar dene" sends the same key, so the server
+ * answers with the job it already has instead of 409. If the transaction stays
+ * unconfirmed for `slowAfterPolls` polls, "Durumu yeniden sorgula" sends the key
+ * again: the server resumes waiting on the same txid; nothing is minted twice.
  */
-export function MintPanel({ api, events, pollMs = 1000, onStarted, onMinted }) {
+export function MintPanel({
+  api,
+  events,
+  pollMs = 1000,
+  slowAfterPolls = 30,
+  makeKey = newMintKey,
+  explorer,
+  onStarted,
+  onMinted,
+}) {
   const drafts = events.filter((event) => event.status === "draft");
   const [selectedId, setSelectedId] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [tracked, setTracked] = useState(null); // event being minted, as last polled
   const [error, setError] = useState(null);
   const [starting, setStarting] = useState(false);
+  const [attempt, setAttempt] = useState(null); // {eventId, key}: reused on retry
+  const [polls, setPolls] = useState(0); // polls since the transaction was broadcast
+  const [checkedAt, setCheckedAt] = useState(null);
+  const [recheck, setRecheck] = useState(null); // notice after "Durumu yeniden sorgula"
   const onMintedRef = useRef(onMinted);
   onMintedRef.current = onMinted;
 
@@ -36,9 +63,13 @@ export function MintPanel({ api, events, pollMs = 1000, onStarted, onMinted }) {
       try {
         const latest = await api.getEvent(id);
         setTracked(latest);
-        if (mintStage(latest, { started: true }) === "confirmed") onMintedRef.current?.(latest);
+        setError(null);
+        setCheckedAt(new Date());
+        const latestStage = mintStage(latest, { started: true });
+        setPolls((count) => (latestStage === "broadcast" ? count + 1 : 0));
+        if (latestStage === "confirmed") onMintedRef.current?.(latest);
       } catch (pollError) {
-        setError(pollError.message);
+        setError(accessProblemText(pollError) ?? pollError.message);
       }
     }, pollMs);
     return () => clearInterval(timer);
@@ -46,19 +77,46 @@ export function MintPanel({ api, events, pollMs = 1000, onStarted, onMinted }) {
 
   async function start() {
     if (!selected || !confirmed) return;
+    // A retry of the same event after a lost answer reuses the attempt's key.
+    const key = attempt?.eventId === selected.id ? attempt.key : makeKey(selected.id);
+    setAttempt({ eventId: selected.id, key });
     setStarting(true);
     setError(null);
     try {
-      await api.mintEvent(selected.id);
-      setTracked({ ...selected, status: "minting", mint_txid: null });
+      const job = await api.mintEvent(selected.id, { idempotencyKey: key });
+      setTracked({
+        ...selected,
+        status: job?.status === "confirmed" ? "minted" : "minting",
+        mint_txid: job?.txid ?? null,
+      });
+      setPolls(0);
+      setRecheck(null);
       setConfirmed(false);
       onStarted?.(selected.id);
     } catch (startError) {
+      if (startError?.status !== NETWORK_PROBLEM.status) setAttempt(null);
       setError(accessProblemText(startError) ?? startError.problem?.detail ?? startError.message);
     } finally {
       setStarting(false);
     }
   }
+
+  async function checkAgain() {
+    setRecheck(null);
+    try {
+      const job = await api.mintEvent(tracked.id, { idempotencyKey: attempt?.key });
+      setPolls(0);
+      setRecheck({ tone: "info", text: `Sunucu işi yeniden izliyor (durum: ${job?.status ?? "?"}).` });
+    } catch (checkError) {
+      const text =
+        checkError?.problem?.code === "event_not_draft"
+          ? "Sunucu bu mint'i zaten izliyor; onay gelince ilerleme güncellenir."
+          : (accessProblemText(checkError) ?? checkError.problem?.detail ?? checkError.message);
+      setRecheck({ tone: "warning", text });
+    }
+  }
+
+  const slow = stage === "broadcast" && polls >= slowAfterPolls;
 
   if (tracked) {
     return (
@@ -92,8 +150,31 @@ export function MintPanel({ api, events, pollMs = 1000, onStarted, onMinted }) {
         </p>
         {tracked.mint_txid && (
           <p>
-            İşlem: <code className="panel__txid">{tracked.mint_txid}</code>
+            <TxLink txid={tracked.mint_txid} label="Mint işlemi" {...(explorer !== undefined ? { base: explorer } : {})} />
           </p>
+        )}
+        {stage === "broadcast" && (
+          <p className="panel__hint" aria-live="off">
+            Onay bekleniyor
+            {checkedAt ? ` · son kontrol ${checkedAt.toLocaleTimeString("tr-TR")}` : ""}
+          </p>
+        )}
+        {slow && (
+          <Notice tone="warning" title="Onay gecikiyor.">
+            İşlem ağda ama henüz bir bloğa girmedi. Ücret düşükse bu sürebilir. Sunucunun
+            beklemeyi bırakmış olma ihtimaline karşı durumu yeniden sorgulayabilirsiniz;
+            aynı işlem beklenir, yeni mint yapılmaz.
+            <div className="panel__actions">
+              <Button variant="secondary" onClick={checkAgain}>
+                Durumu yeniden sorgula
+              </Button>
+            </div>
+          </Notice>
+        )}
+        {recheck && (
+          <Notice tone={recheck.tone} title="Yeniden sorgulandı.">
+            {recheck.text}
+          </Notice>
         )}
         {stage === "confirmed" && (
           <Notice tone="success" title="Mint tamamlandı.">
@@ -111,7 +192,15 @@ export function MintPanel({ api, events, pollMs = 1000, onStarted, onMinted }) {
           </Notice>
         )}
         {!running && (
-          <Button variant="secondary" onClick={() => setTracked(null)}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              // A finished attempt is done: the next mint (also a retry after a
+              // failure) is a new request with a new key.
+              setAttempt(null);
+              setTracked(null);
+            }}
+          >
             {stage === "failed" ? "Geri dön" : "Başka etkinlik"}
           </Button>
         )}
@@ -153,10 +242,11 @@ export function MintPanel({ api, events, pollMs = 1000, onStarted, onMinted }) {
       {error && (
         <Notice tone="danger" title="Mint başlatılamadı.">
           {error}
+          {attempt?.eventId === selected?.id && " Tekrar denemek aynı isteği gönderir; iki kez mint yapılmaz."}
         </Notice>
       )}
       <Button onClick={start} disabled={!confirmed || starting}>
-        {starting ? "Başlatılıyor…" : "Mint başlat"}
+        {starting ? "Başlatılıyor…" : attempt?.eventId === selected?.id ? "Tekrar dene" : "Mint başlat"}
       </Button>
     </div>
   );
