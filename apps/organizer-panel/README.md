@@ -62,3 +62,20 @@ npm run dev --workspace @campus-tickets/organizer-panel
   (aşağı yuvarlanır) ya da sabit tutar olarak verilir ve `PUT /events/{id}` ile
   kaydedilir. Devir sınırı sözleşmede sabittir (3). Mint başladıktan sonra API
   değişikliği 409 ile reddeder.
+
+## Gerçek mint, işlem durumu ve explorer bağlantıları (PANEL-05)
+
+- **Mint isteği** `POST /events/{id}/mint`'e `Idempotency-Key` ile gider (API-05). Her deneme
+  yeni bir anahtar alır; yanıt ağda kaybolursa (bağlantı koptu) düğme **Tekrar dene** olur ve
+  aynı anahtarı gönderir: sunucu zaten başlattığı işi döndürür, ikinci mint olmaz. Başarısız
+  biten bir mint'ten sonra yeni deneme yeni anahtarla başlar.
+- **İşlem durumu** `GET /events/{id}` sorgulanarak izlenir: istek alındı → ağa gönderildi
+  (txid) → onaylandı. Gönderildikten sonra "Onay bekleniyor · son kontrol" gösterilir.
+  `slowAfterPolls` (varsayılan 30 sorgu) boyunca onay gelmezse **Onay gecikiyor** uyarısı ve
+  **Durumu yeniden sorgula** düğmesi çıkar: aynı anahtarla istek, sunucu aynı txid'yi
+  beklemeye devam eder. `409 event_not_draft` "zaten izleniyor" olarak açıklanır.
+- **Explorer bağlantıları**: mint ve atama işlemlerinin txid'leri kısaltılmış gösterilir
+  (tamamı `title`'da) ve signet explorer'a bağlanır (`target=_blank`,
+  `rel="noopener noreferrer"`). Önek `VITE_SIGNET_EXPLORER` (varsayılan
+  `https://mempool.space/signet/tx/`); `none` bağlantıları kapatır (regtest). Yalnızca
+  `http(s)` önekler ve 64 hex txid'ler bağlanır.
