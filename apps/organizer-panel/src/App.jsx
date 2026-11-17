@@ -15,8 +15,18 @@ import { ResaleRuleEditor } from "./resale/ResaleRuleEditor.jsx";
  * The panel talks to services/api at `apiUrl` (PANEL-02) with the organizer
  * token from the token card; `apiUrl="mock"` uses the in-memory API instead.
  * Passing `api` skips both (tests). `fetch` and `storage` are for tests too.
+ * `explorer`: txid link prefix (default VITE_SIGNET_EXPLORER or mempool.space signet;
+ * null for no links).
  */
-export function App({ api: givenApi, apiUrl = defaultApiUrl(), fetch, storage, pollMs, cameraProps }) {
+export function App({
+  api: givenApi,
+  apiUrl = defaultApiUrl(),
+  fetch,
+  storage,
+  pollMs,
+  cameraProps,
+  explorer,
+}) {
   const [token, setToken] = useState(() => loadToken(storage));
   const [rejected, setRejected] = useState(false);
   const tokenRef = useRef(token);
@@ -77,12 +87,18 @@ export function App({ api: givenApi, apiUrl = defaultApiUrl(), fetch, storage, p
             api={api}
             events={events.events}
             pollMs={pollMs}
+            explorer={explorer}
             onStarted={events.refresh}
             onMinted={events.refresh}
           />
         </Card>
         <Card title="Bilet atama">
-          <AssignPanel api={api} events={events.events} cameraProps={cameraProps} />
+          <AssignPanel
+            api={api}
+            events={events.events}
+            cameraProps={cameraProps}
+            explorer={explorer}
+          />
         </Card>
       </main>
     </div>

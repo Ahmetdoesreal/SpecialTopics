@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { KEY_ERRORS, parseHolderKey, shortKey, ticketNumber } from "./holderKey.js";
 import { CAMERA_TEXT, useCameraStream } from "./useCameraStream.js";
 import { accessProblemText } from "../events/serverErrors.js";
+import { txidOf } from "../chain/explorer.js";
+import { TxLink } from "../chain/TxLink.jsx";
 
 const ASSIGN_ERRORS = {
   ticket_not_unassigned: "Bu bilet az önce başka birine atandı. Listeden başka bir bilet seçin.",
@@ -43,7 +45,7 @@ function useUnassignedTickets(api, eventId) {
  * the key), confirm that payment was received outside the system (cash, bank
  * transfer), then POST /tickets/{id}/assign. The club signs alone.
  */
-export function AssignPanel({ api, events, cameraProps = {}, onAssigned }) {
+export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigned }) {
   const minted = events.filter((event) => event.status === "minted");
   const [eventId, setEventId] = useState("");
   const selectedEvent = minted.find((e) => e.id === eventId) ?? minted[0] ?? null;
@@ -99,6 +101,7 @@ export function AssignPanel({ api, events, cameraProps = {}, onAssigned }) {
         tone: "success",
         title: `Bilet #${ticketNumber(assigned)} atandı.`,
         text: `Alıcı anahtarı ${shortKey(assigned.holder_pubkey)}. Bilet alıcının cüzdanında görünecek.`,
+        txid: txidOf(assigned.outpoint),
       });
       setKeyText("");
       setKeyTouched(false);
@@ -209,6 +212,12 @@ export function AssignPanel({ api, events, cameraProps = {}, onAssigned }) {
       {result && (
         <Notice tone={result.tone} title={result.title}>
           {result.text}
+          {result.txid && (
+            <>
+              <br />
+              <TxLink txid={result.txid} label="Atama işlemi" {...(explorer !== undefined ? { base: explorer } : {})} />
+            </>
+          )}
         </Notice>
       )}
     </div>
