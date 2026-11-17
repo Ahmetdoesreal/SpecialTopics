@@ -219,6 +219,45 @@ describe("GateCheckIn", () => {
     expect(document.querySelector("[data-payload]")).toBeNull();
   });
 
+  // WALLET-08: version and time rules are checked before anything is signed.
+  it.each([
+    ["an expired challenge", () => ({ ...CHALLENGE }), CHALLENGE.expires_at + 1, /süresi dolmuş/],
+    ["a newer format version", () => ({ ...CHALLENGE, v: 2 }), null, /yeni bir sürümde/],
+    ["a window over 120 s", () => ({ ...CHALLENGE, expires_at: CHALLENGE.issued_at + 121 }), null, /120 sn/],
+    ["a window that ends before it starts", () => ({ ...CHALLENGE, expires_at: CHALLENGE.issued_at }), null, /120 sn/],
+    ["a phone clock far behind the gate", () => ({ ...CHALLENGE }), CHALLENGE.issued_at - 301, /saati yanlış/],
+  ])("refuses %s without signing", async (_name, make, at, text) => {
+    const { props, show } = setup();
+    if (at !== null) clock = at * 1000;
+    await mount(props);
+    show(JSON.stringify(make()));
+    await scan();
+    expect(props.sign).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toMatch(text);
+    expect(document.querySelector("[data-payload]")).toBeNull();
+  });
+
+  it("accepts the last second of a challenge and a gate clock slightly ahead", async () => {
+    for (const at of [CHALLENGE.expires_at, CHALLENGE.issued_at - 300]) {
+      const { props, show } = setup();
+      clock = at * 1000;
+      const { unmount } = await mount(props);
+      show(JSON.stringify(CHALLENGE));
+      await scan();
+      expect(props.sign).toHaveBeenCalledTimes(1);
+      unmount();
+    }
+  });
+
+  it("names the reason when the wallet refuses at signing time", async () => {
+    const refused = Object.assign(new Error("gate challenge refused"), { reason: "challenge_expired" });
+    const { props, show } = setup({ sign: vi.fn().mockRejectedValue(refused) });
+    await mount(props);
+    show(JSON.stringify(CHALLENGE));
+    await scan();
+    expect(screen.getByRole("alert").textContent).toMatch(/süresi dolmuş/);
+  });
+
   it.each([
     [{ secureContext: false }, /HTTPS/],
     [{ getUserMedia: vi.fn().mockRejectedValue(Object.assign(new Error("no"), { name: "NotAllowedError" })) }, /izni verilmedi/],
