@@ -128,6 +128,13 @@ function randomTxid() {
  * draft -> minting (pending) -> minting + mint_txid (broadcast) -> minted, one
  * step every `mintStepMs`; with `mintFailure` it falls back to draft instead.
  */
+/** A MintJob as the contract has it (the idempotency key stays server-side). */
+function publicJob(job) {
+  const copy = clone(job);
+  delete copy.idempotencyKey;
+  return copy;
+}
+
 export function createMockApi({
   latencyMs = 0,
   mintStepMs = 1500,
@@ -239,16 +246,21 @@ export function createMockApi({
       return null;
     },
 
-    /** POST /events/{id}/mint: 202 with a MintJob; progress shows on the event. */
-    async mintEvent(id) {
+    /**
+     * POST /events/{id}/mint: 202 with a MintJob; progress shows on the event.
+     * The same `idempotencyKey` gets the event's job back (API-05) instead of a 409.
+     */
+    async mintEvent(id, { idempotencyKey } = {}) {
       await wait(latencyMs);
       const event = events.get(id);
       if (!event) throw problem(404, "not_found", "Not found", `No event with id ${id}`);
+      const previous = jobs.get(id);
+      if (idempotencyKey && previous?.idempotencyKey === idempotencyKey) return publicJob(previous);
       if (event.status !== "draft") {
         throw problem(409, "event_not_draft", "Conflict", `event ${id} is ${event.status}; only draft events can be minted`);
       }
       const job = { event_id: id, status: "pending", ticket_count: event.capacity, txid: null };
-      jobs.set(id, job);
+      jobs.set(id, Object.assign(job, idempotencyKey ? { idempotencyKey } : {}));
       event.status = "minting";
       setTimeout(() => {
         if (mintFailure) {
@@ -265,7 +277,7 @@ export function createMockApi({
           issueTickets(event);
         }, mintStepMs);
       }, mintStepMs);
-      return clone(job);
+      return publicJob(job);
     },
 
     /** GET /tickets?event_id=&status= */
@@ -312,7 +324,7 @@ export function createMockApi({
 
     /** Mock-only inspection helper (not in the contract). */
     mintJob(id) {
-      return jobs.has(id) ? clone(jobs.get(id)) : null;
+      return jobs.has(id) ? publicJob(jobs.get(id)) : null;
     },
   };
 }

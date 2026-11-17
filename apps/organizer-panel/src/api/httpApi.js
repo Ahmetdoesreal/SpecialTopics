@@ -49,8 +49,8 @@ export function createHttpApi({
 } = {}) {
   const root = baseUrl.replace(/\/+$/, "");
 
-  async function request(method, path, { body, auth = false } = {}) {
-    const headers = { Accept: "application/json, application/problem+json" };
+  async function request(method, path, { body, auth = false, extraHeaders = {} } = {}) {
+    const headers = { Accept: "application/json, application/problem+json", ...extraHeaders };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (auth) {
       const token = getToken();
@@ -85,7 +85,16 @@ export function createHttpApi({
     getEvent: (eventId) => request("GET", `/events/${id(eventId)}`),
     replaceEvent: (eventId, input) => request("PUT", `/events/${id(eventId)}`, { body: input, auth: true }),
     deleteEvent: (eventId) => request("DELETE", `/events/${id(eventId)}`, { auth: true }),
-    mintEvent: (eventId) => request("POST", `/events/${id(eventId)}/mint`, { auth: true }),
+    /**
+     * POST /events/{id}/mint (API-05). With `idempotencyKey` a repeated call (lost
+     * response, "check again") gets the same job back instead of a 409, and a mint
+     * whose transaction is broadcast but unconfirmed is resumed, never minted twice.
+     */
+    mintEvent: (eventId, { idempotencyKey } = {}) =>
+      request("POST", `/events/${id(eventId)}/mint`, {
+        auth: true,
+        extraHeaders: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
+      }),
     listTickets: ({ event_id: eventId, status } = {}) =>
       request("GET", `/tickets${query({ event_id: eventId, status })}`),
     assignTicket: (ticketId, holderPubkey) =>
