@@ -238,3 +238,21 @@
   display: grid;
   gap: var(--ct-space-md);
 }
+
+/* PANEL-05: transaction ids with explorer links, actions inside notices. */
+.panel__tx {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  align-items: baseline;
+}
+
+.panel__tx a {
+  color: var(--ct-color-primary);
+}
+
+.panel__actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
