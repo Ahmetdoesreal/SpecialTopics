@@ -9,6 +9,7 @@ from campus_tickets_data.checkin import (
     UnknownTicketError,
     checkin_iri,
 )
+from campus_tickets_data.nonces import ConsumeResult, IssuedNonce, NonceStore, nonce_iri
 from campus_tickets_data.provenance import ProvenanceLog
 from campus_tickets_data.reports import EventTicketCounts, TicketReport, ticket_counts_query
 from campus_tickets_data.repositories import (
@@ -29,10 +30,13 @@ __all__ = [
     "CheckInError",
     "CheckInLog",
     "CheckInResult",
+    "ConsumeResult",
     "EventRecordError",
     "EventRepository",
     "EventSummary",
     "EventTicketCounts",
+    "IssuedNonce",
+    "NonceStore",
     "ProvenanceLog",
     "SyncResult",
     "TicketNotAssignedError",
@@ -45,5 +49,6 @@ __all__ = [
     "UtxoSync",
     "UnknownTicketError",
     "checkin_iri",
+    "nonce_iri",
     "ticket_counts_query",
 ]
