@@ -181,3 +181,21 @@ reddeder. Depoya yazılanlar: yenisinin mint grafı ve `/void/{mint outpoint}` g
 faaliyeti eski çıktıyı `prov:used`, eski bilet `ct:ticketStatus "void"` + `ct:replacedBy`,
 yenisi `prov:wasRevisionOf`). 409 kodları: `ticket_not_assigned`, `ticket_used`, `ticket_void`,
 `output_spent` (eski çıktı zincirde harcanmış).
+
+## Kapı: zincirde sahiplik, tek kullanımlık nonce, giriş kaydı (API-11)
+
+`/gate/verify` adımları (gate-message-v1 §6) artık API işçileri arasında ve zincire karşı da
+tutar:
+
+- **Nonce** (adım 4): varsayılan `StoredChallenges`, services/data `NonceStore` (DATA-08)
+  üzerinden ortak depoda. Bir nonce yeniden başlatmada kaybolmaz ve hangi işçiye giderse
+  gitsin bir kez kabul edilir. Her 64 challenge'da süresi çoktan dolmuş nonce'lar silinir.
+- **Sahiplik** (adım 5): depodaki sahip/outpoint kontrolünden sonra zincire biletin güncel
+  çıktısının harcanmadığı sorulur (`ChainClient.is_unspent`, `gettxout` mempool dahil).
+  Harcanmışsa `not_holder`. Düğüm hızlı yanıt veremezse (`GATE_CHAIN_TIMEOUT_S`, varsayılan
+  0,8 sn) deponun görüşü geçerlidir (UTXO senkronu, DATA-05): kapı bekletilmez.
+- **Giriş** (adım 7): `CheckInLog` (DATA-07) depoya yazar; bilet başına tek kayıt, yarışan
+  kapı/işçilerden biri kazanır, diğeri ilk girişin saatiyle `already_used` alır. Depoda geçmişi
+  olmayan (doğrudan API deposuna eklenmiş) biletler bellek içi kayda düşer.
+- **< 2 sn**: düğüm takılsa bile yanıt süresi zaman aşımıyla sınırlıdır; test asılı bir TCP
+  ucuyla bunu ölçer (`tests/api/test_gate_store.py`).
