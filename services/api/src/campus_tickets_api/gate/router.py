@@ -85,5 +85,10 @@ def verify(request: Request, device: GateDevice, body: JsonBody) -> dict[str, An
         check_gate_device(device, body["gate_id"])
     state = request.app.state
     return verify_response(
-        body, challenges=state.challenges, tickets=state.tickets, now=int(state.clock())
+        body,
+        challenges=state.challenges,
+        tickets=state.tickets,
+        now=int(state.clock()),
+        chain=state.chain,
+        checkins=state.checkins,
     )

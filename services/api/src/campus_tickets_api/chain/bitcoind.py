@@ -50,8 +50,11 @@ class BitcoindChain:
         poll_interval_s: float = 5,
         sleep: Callable[[float], None] = time.sleep,
         monotonic: Callable[[], float] = time.monotonic,
+        lookup: Any = None,
     ) -> None:
         self.wallet = wallet
+        # Gate lookups need a short timeout; the wallet client waits for funding/signing.
+        self.lookup = lookup if lookup is not None else wallet
         self.club_pubkey = club_pubkey.lower()
         self.fee_rate_sat_vb = fee_rate_sat_vb
         self.min_confirmations = min_confirmations
@@ -127,6 +130,15 @@ class BitcoindChain:
             raise ChainError(f"assignment of {outpoint} failed: {exc}") from exc
         return f"{txid}:{move.new_outpoint_vout}"
 
+    def is_unspent(self, outpoint: str) -> bool:
+        txid, _, vout = outpoint.partition(":")
+        try:
+            return self.lookup.call("gettxout", txid, int(vout), True) is not None
+        except OSError as exc:  # includes socket timeouts
+            raise ChainError(f"node unreachable: {exc}", code="unavailable") from exc
+        except (RpcError, ValueError) as exc:
+            raise ChainError(f"cannot look up {outpoint}: {exc}") from exc
+
     def reissue(
         self, voided_outpoint: str, holder_pubkey: str | None, lock_height: int | None
     ) -> Reissued:
@@ -167,9 +179,17 @@ def chain_from_env(environ: Mapping[str, str] | None = None) -> ChainClient:
         cookie_file=env.get("BITCOIND_RPC_COOKIE"),
         wallet=env.get("CLUB_WALLET", "club"),
     )
+    lookup = BitcoinRpc(
+        url,
+        user=env.get("BITCOIND_RPC_USER"),
+        password=env.get("BITCOIND_RPC_PASSWORD"),
+        cookie_file=env.get("BITCOIND_RPC_COOKIE"),
+        timeout=float(env.get("GATE_CHAIN_TIMEOUT_S", "0.8")),
+    )
     return BitcoindChain(
         wallet,
         club_pubkey,
+        lookup=lookup,
         fee_rate_sat_vb=Decimal(env.get("CHAIN_FEE_RATE_SAT_VB", "2")),
         min_confirmations=int(env.get("CHAIN_MIN_CONFIRMATIONS", "1")),
     )

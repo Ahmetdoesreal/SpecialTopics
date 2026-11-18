@@ -25,6 +25,8 @@ class MockChain:
     fail_mint: bool = False
     fail_assign: bool = False
     unspent: dict[str, dict] = field(default_factory=dict)
+    spent: set[str] = field(default_factory=set)
+    fail_lookup: bool = False
     transactions: list[str] = field(default_factory=list)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
@@ -55,11 +57,19 @@ class MockChain:
             if outpoint not in self.unspent:
                 raise ChainError(f"{outpoint} is not an unspent ticket output")
             del self.unspent[outpoint]
+            self.spent.add(outpoint)
             txid = _txid("assign", outpoint, holder_pubkey, str(lock_height))
             new = f"{txid}:0"
             self.unspent[new] = {"holder": holder_pubkey, "lock_height": lock_height}
             self.transactions.append(txid)
             return new
+
+    def is_unspent(self, outpoint: str) -> bool:
+        """Outputs this mock spent are spent; anything else (seeded tickets) is unspent."""
+        if self.fail_lookup:
+            raise ChainError("mock lookup failure", code="unavailable")
+        with self._lock:
+            return outpoint not in self.spent
 
     def reissue(
         self, voided_outpoint: str, holder_pubkey: str | None, lock_height: int | None

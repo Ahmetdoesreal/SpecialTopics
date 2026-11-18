@@ -69,6 +69,12 @@ class ChainClient(Protocol):
         Returns the new outpoint (the ticket output is always vout 0).
         """
 
+    def is_unspent(self, outpoint: str) -> bool:
+        """Whether ``outpoint`` is unspent, counting mempool spends (API-11 gate check).
+
+        Must answer fast (the gate waits); raises ChainError when it cannot tell.
+        """
+
     def reissue(
         self, voided_outpoint: str, holder_pubkey: str | None, lock_height: int | None
     ) -> Reissued:
