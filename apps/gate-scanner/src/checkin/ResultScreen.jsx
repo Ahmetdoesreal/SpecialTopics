@@ -3,18 +3,28 @@ import { useEffect, useRef } from "react";
 import { REASON_TEXT, formatTime } from "./parseResponse.js";
 
 /** How long each verdict stays up; rejections longer, the operator may need to talk. */
-export const HOLD_MS = Object.freeze({ accepted: 2500, rejected: 5000, local: 3000, error: 4000 });
+export const HOLD_MS = Object.freeze({ accepted: 2500, rejected: 5000, local: 3000, error: 4000, auth: 6000 });
 
 const VIEW = {
   accepted: { tone: "accepted", icon: "✓", title: "Giriş onaylandı." },
   rejected: { tone: "rejected", icon: "✕", title: "Giriş reddedildi." },
   local: { tone: "warning", icon: "!", title: "Okunamadı." },
   error: { tone: "warning", icon: "!", title: "Doğrulanamadı." },
+  auth: { tone: "warning", icon: "!", title: "Kapı anahtarı reddedildi." },
+};
+
+const AUTH_DETAIL = {
+  401: "Kapı anahtarı eksik ya da geçersiz. Ayarlardan anahtarı girin.",
+  403: "Anahtar bu kapıya ait değil. Kapı adını kontrol edin.",
 };
 
 export function resultDetail(result) {
-  if (result.kind === "accepted") return `Bilet ${result.ticketId.slice(0, 12)}…`;
+  if (result.kind === "accepted") {
+    const ticket = `Bilet ${result.ticketId.slice(0, 12)}…`;
+    return result.firstCheckinAt ? `${ticket} Giriş saati: ${formatTime(result.firstCheckinAt)}.` : ticket;
+  }
   if (result.kind === "error") return "Sunucuya ulaşılamadı. Tekrar okutun.";
+  if (result.kind === "auth") return AUTH_DETAIL[result.status] ?? AUTH_DETAIL[401];
   const text = REASON_TEXT[result.reason] ?? result.reason;
   return result.reason === "already_used" && result.firstCheckinAt
     ? `${text} İlk giriş: ${formatTime(result.firstCheckinAt)}.`
