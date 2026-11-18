@@ -110,3 +110,16 @@ sırasıyla uygular (`gate/gateMessage.js`, `checkChallenge` / `readChallenge`):
 "desteklenmiyor" diye raporlansın. `signWithWallet` aynı kontrolü yapar ve reddederse
 `ChallengeError(reason)` atar; **anahtar hiç yüklenmez**. Süre, telefonun saatiyle
 (`Date.now`) ölçülür; kapının yerel kontrolü (`GATE-08`) ve API yine kendi saatleriyle bakar.
+
+## Bilet durumları ve transfer geçmişi (WALLET-05)
+
+- **Durumlar** (`tickets/ticketState.js`): API'nin `status` alanı ile etkinliğin bitiş
+  saati birleştirilir. *Kullanılmamış* (atanmış, etkinlik sürüyor ya da gelecekte),
+  *Kullanıldı* (kapıdan geçildi), *Hatıra* (etkinlik bitti; katıldıysa yanında
+  "Katıldım" rozeti) ve *Geçersiz* (organizatör yeniden bastı ya da iptal etti).
+  Etkinliği alınamayan bilet hatıraya dönmez, kullanılabilir kalır.
+- **Geçmiş** (`tickets/TicketHistory.jsx`): her kartta "Geçmişi göster" düğmesi
+  `GET /tickets/{id}` çağırır ve `history` listesini basımdan güncel sahibe kadar
+  gösterir: işlem türü (basıldı, atandı, devredildi), tarih, devir fiyatı, sahibi
+  (sizseniz "siz", değilse kısaltılmış anahtar) ve işlemin txid'i. Liste yalnızca
+  istenince yüklenir; hata olursa "Tekrar dene" ile yeniden istenir.
