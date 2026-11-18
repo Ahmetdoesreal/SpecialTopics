@@ -1,4 +1,9 @@
-"""Single-use gate challenges, in memory (v1)."""
+"""Single-use gate challenges.
+
+``ChallengeStore`` keeps them in memory (v1, tests). ``StoredChallenges``
+(API-11) keeps them in the shared store through services/data's ``NonceStore``:
+a nonce survives a restart and is single-use across every API worker.
+"""
 
 from __future__ import annotations
 
@@ -55,7 +60,7 @@ class ChallengeStore:
             "expires_at": record.expires_at,
         }
 
-    def consume(self, response: dict) -> str | None:
+    def consume(self, response: dict, now: int | None = None) -> str | None:
         """Mark the response's nonce used; returns None or a rejection reason.
 
         The nonce must have been issued by this store for the same event, gate
@@ -90,3 +95,42 @@ class ChallengeStore:
 
     def __len__(self) -> int:
         return len(self._issued)
+
+
+class StoredChallenges:
+    """Same interface as ``ChallengeStore``, backed by ``NonceStore`` (DATA-08)."""
+
+    PURGE_EVERY = 64  # issues between sweeps of long-expired nonces
+
+    def __init__(self, nonces, *, lifetime_s: int = DEFAULT_LIFETIME_S) -> None:
+        if not 0 < lifetime_s <= MAX_CHALLENGE_LIFETIME_S:
+            raise ValueError(f"lifetime must be 1..{MAX_CHALLENGE_LIFETIME_S} seconds")
+        self.nonces = nonces
+        self.lifetime_s = lifetime_s
+        self._issued = 0
+        self._lock = threading.Lock()
+
+    def issue(self, event_id: str, gate_id: str, now: int) -> dict:
+        issued = self.nonces.issue(event_id, gate_id, now=now, lifetime_s=self.lifetime_s)
+        with self._lock:
+            self._issued += 1
+            sweep = self._issued % self.PURGE_EVERY == 0
+        if sweep:
+            self.nonces.purge(now=now)
+        challenge = issued.challenge()
+        challenge["v"] = VERSION
+        return challenge
+
+    def consume(self, response: dict, now: int | None = None) -> str | None:
+        result = self.nonces.consume(
+            response["nonce"],
+            event_id=response["event_id"],
+            gate_id=response["gate_id"],
+            issued_at=response["issued_at"],
+            expires_at=response["expires_at"],
+            now=response["issued_at"] if now is None else now,
+        )
+        return result.reason
+
+    def __len__(self) -> int:
+        return self.nonces.count()
