@@ -7,6 +7,7 @@ nonce is its own named graph, ``/nonce/{nonce}``, in the shared Oxigraph store:
 
     /nonce/{nonce}   ct:GateNonce
       ct:nonce, ct:eventId, ct:gateId, ct:issuedAt, ct:expiresAt  (Unix seconds)
+      ct:issueAttempt                                             (who wrote it)
       ct:consumedAttempt, ct:consumedAt                         (once answered)
 
 Issuing inserts only into a still-empty graph (a colliding nonce is drawn again).
@@ -110,7 +111,10 @@ class NonceStore:
         raise RuntimeError("could not draw an unused nonce")
 
     def _insert_new(self, issued: IssuedNonce) -> bool:
+        """Insert unless the nonce exists; True only if *this* call wrote it (an
+        identical earlier challenge with the same nonce does not count)."""
         node = nonce_iri(issued.nonce)
+        attempt = secrets.token_hex(16)
         graph = new_graph()
         graph.add((node, RDF.type, CT.GateNonce))
         graph.add((node, CT.nonce, Literal(issued.nonce)))
@@ -118,12 +122,15 @@ class NonceStore:
         graph.add((node, CT.gateId, Literal(issued.gate_id)))
         graph.add((node, CT.issuedAt, Literal(issued.issued_at, datatype=XSD.integer)))
         graph.add((node, CT.expiresAt, Literal(issued.expires_at, datatype=XSD.integer)))
+        graph.add((node, CT.issueAttempt, Literal(attempt)))
         self.store.update(
             f"INSERT {{ GRAPH <{node}> {{\n{serialize(graph, 'nt')}}} }}\n"
             f"WHERE {{ FILTER NOT EXISTS {{ GRAPH <{node}> {{ ?s ?p ?o }} }} }}"
         )
-        stored = self.get(issued.nonce)
-        return stored == issued
+        rows = self.store.select(
+            _PREFIX + f"SELECT ?a WHERE {{ GRAPH <{node}> {{ <{node}> ct:issueAttempt ?a }} }}"
+        )
+        return [row["a"] for row in rows] == [attempt]
 
     # --- read --------------------------------------------------------------------
 
