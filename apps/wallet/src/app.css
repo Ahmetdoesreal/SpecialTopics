@@ -206,3 +206,25 @@
   font-family: ui-monospace, monospace;
   resize: vertical;
 }
+
+/* Ticket states and history (WALLET-05) */
+.wallet__badge--souvenir {
+  margin-left: var(--ct-space-xs);
+  color: var(--ct-color-text-muted);
+}
+
+.wallet__history {
+  margin-top: var(--ct-space-sm);
+}
+
+.wallet__history-list {
+  display: grid;
+  gap: var(--ct-space-xs);
+  margin: 0;
+  padding-left: var(--ct-space-md);
+  font-size: 0.875rem;
+}
+
+.wallet__history-current strong {
+  color: var(--ct-color-success);
+}

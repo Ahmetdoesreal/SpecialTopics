@@ -2,6 +2,8 @@ import { Button, Card, Notice } from "@campus-tickets/ui";
 import { NetworkError } from "../api/walletApi.js";
 import { ticketBlock } from "../transfers/transferRules.js";
 import { ATTENDANCE, attendance, splitTickets } from "./pastTickets.js";
+import { TicketHistory } from "./TicketHistory.jsx";
+import { TICKET_STATES, ticketState } from "./ticketState.js";
 import { useTickets } from "./useTickets.js";
 
 export const STATUS_LABELS = {
@@ -28,12 +30,15 @@ export function shortTicketId(id) {
   return `${txid.slice(0, 8)}…:${vout}`;
 }
 
-function TicketCard({ ticket, onCheckIn, onTransfer }) {
+function TicketCard({ ticket, onCheckIn, onTransfer, api, publicKey, nowMs }) {
   const { event } = ticket;
   const title = event?.name ?? ticket.event_id;
+  const state = ticketState(ticket, nowMs);
   return (
     <Card as="li" title={title} headingLevel={3} className={`wallet__ticket wallet__ticket--${ticket.status}`}>
-      <p className={`wallet__badge wallet__badge--${ticket.status}`}>{STATUS_LABELS[ticket.status] ?? ticket.status}</p>
+      <p className={`wallet__badge wallet__badge--${ticket.status}`} data-state={state}>
+        {TICKET_STATES[state]?.label ?? STATUS_LABELS[ticket.status] ?? ticket.status}
+      </p>
       {event ? (
         <dl className="wallet__facts">
           <dt>Tarih</dt>
@@ -64,6 +69,7 @@ function TicketCard({ ticket, onCheckIn, onTransfer }) {
           Devret
         </Button>
       )}
+      {api?.getTicket && <TicketHistory api={api} ticketId={ticket.id} publicKey={publicKey} />}
     </Card>
   );
 }
@@ -77,8 +83,9 @@ const ENTRY_FORMAT = new Intl.DateTimeFormat("tr-TR", {
 });
 
 /** A ticket for an event that has ended: no actions, only whether the holder came. */
-function PastTicketCard({ ticket }) {
+function PastTicketCard({ ticket, api, publicKey, nowMs }) {
   const kind = attendance(ticket);
+  const state = ticketState(ticket, nowMs);
   const { label, icon } = ATTENDANCE[kind];
   return (
     <Card
@@ -91,6 +98,11 @@ function PastTicketCard({ ticket }) {
         <span aria-hidden="true">{icon} </span>
         {label}
       </p>
+      {state === "souvenir" && (
+        <p className="wallet__badge wallet__badge--souvenir" data-state="souvenir">
+          {TICKET_STATES.souvenir.label}
+        </p>
+      )}
       <dl className="wallet__facts">
         <dt>Tarih</dt>
         <dd>
@@ -110,6 +122,7 @@ function PastTicketCard({ ticket }) {
       <p className="wallet__ticket-id">
         Bilet <code title={ticket.id}>{shortTicketId(ticket.id)}</code>
       </p>
+      {api?.getTicket && <TicketHistory api={api} ticketId={ticket.id} publicKey={publicKey} />}
     </Card>
   );
 }
@@ -121,7 +134,8 @@ function PastTicketCard({ ticket }) {
 export function TicketList({ api, publicKey, onCheckIn, onTransfer, now = Date.now }) {
   const { status, tickets: all, error, refresh } = useTickets(api, publicKey);
   const busy = status === "loading" || status === "refreshing";
-  const { current: tickets, past } = splitTickets(all, now());
+  const nowMs = now();
+  const { current: tickets, past } = splitTickets(all, nowMs);
 
   return (
     <section className="wallet__tickets" aria-labelledby="wallet-tickets-title" aria-busy={busy}>
@@ -153,7 +167,15 @@ export function TicketList({ api, publicKey, onCheckIn, onTransfer, now = Date.n
       {tickets.length > 0 && (
         <ul className="wallet__ticket-list">
           {tickets.map((ticket) => (
-            <TicketCard key={ticket.id} ticket={ticket} onCheckIn={onCheckIn} onTransfer={onTransfer} />
+            <TicketCard
+              key={ticket.id}
+              ticket={ticket}
+              onCheckIn={onCheckIn}
+              onTransfer={onTransfer}
+              api={api}
+              publicKey={publicKey}
+              nowMs={nowMs}
+            />
           ))}
         </ul>
       )}
@@ -165,7 +187,7 @@ export function TicketList({ api, publicKey, onCheckIn, onTransfer, now = Date.n
           </p>
           <ul className="wallet__ticket-list">
             {past.map((ticket) => (
-              <PastTicketCard key={ticket.id} ticket={ticket} />
+              <PastTicketCard key={ticket.id} ticket={ticket} api={api} publicKey={publicKey} nowMs={nowMs} />
             ))}
           </ul>
         </section>
