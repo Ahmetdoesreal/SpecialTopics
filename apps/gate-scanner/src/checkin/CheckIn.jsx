@@ -13,6 +13,14 @@ import {
   scannerPaused,
 } from "./scanMode.js";
 import { useChallenge } from "./useChallenge.js";
+import { maskToken, normalizeToken } from "../auth/gateToken.js";
+import { ApiError } from "../api/gateApi.js";
+
+/** What the operator reads when the API refuses the device token (GATE-05). */
+export const AUTH_TEXT = Object.freeze({
+  401: "Kapı anahtarı eksik ya da geçersiz. Ayarlardan bu kapının anahtarını girin.",
+  403: "Bu anahtar bu kapıya ait değil. Kapı adı, anahtarın verildiği kapıyla aynı olmalı.",
+});
 
 const SLUG = /^[A-Za-z0-9_-]{1,64}$/;
 const SETTINGS_KEY = "campus-tickets-gate-settings";
@@ -27,9 +35,10 @@ export function loadSettings(storage = globalThis.localStorage) {
   return null;
 }
 
-function GateSettings({ initial, onSave }) {
+function GateSettings({ initial, token, requireToken, onSave, onClearToken }) {
   const [eventId, setEventId] = useState(initial?.eventId ?? "");
   const [gateId, setGateId] = useState(initial?.gateId ?? "");
+  const [tokenText, setTokenText] = useState("");
   const [errors, setErrors] = useState({});
 
   function submit(event) {
@@ -37,8 +46,11 @@ function GateSettings({ initial, onSave }) {
     const next = {};
     if (!SLUG.test(eventId)) next.eventId = "Harf, rakam, - ve _ (en çok 64).";
     if (!SLUG.test(gateId)) next.gateId = "Harf, rakam, - ve _ (en çok 64).";
+    const entered = tokenText.trim() ? normalizeToken(tokenText) : null;
+    if (tokenText.trim() && !entered) next.token = "Anahtar boşluk içeremez (en çok 512 karakter).";
+    if (requireToken && !entered && !token) next.token = "Kapı anahtarı gerekli.";
     setErrors(next);
-    if (Object.keys(next).length === 0) onSave({ eventId, gateId });
+    if (Object.keys(next).length === 0) onSave({ eventId, gateId }, entered);
   }
 
   return (
@@ -58,9 +70,31 @@ function GateSettings({ initial, onSave }) {
           error={errors.gateId}
           onChange={(e) => setGateId(e.target.value.trim())}
         />
+        {(requireToken || token) && (
+          <TextField
+            id="gate-token"
+            label="Kapı anahtarı"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            hint={
+              token
+                ? `Kayıtlı anahtar: ${maskToken(token)}. Boş bırakırsanız korunur.`
+                : "Organizatörün bu kapı için verdiği anahtar."
+            }
+            value={tokenText}
+            error={errors.token}
+            onChange={(e) => setTokenText(e.target.value)}
+          />
+        )}
         <Button type="submit" fullWidth>
           Kaydet
         </Button>
+        {token && (
+          <Button type="button" variant="secondary" fullWidth onClick={onClearToken}>
+            Anahtarı sil
+          </Button>
+        )}
       </form>
     </Card>
   );
@@ -76,6 +110,7 @@ function ChallengeStation({
   storage,
   feedbackFactory,
   holdMs,
+  authProblem,
 }) {
   const challenge = useChallenge(api, settings, { now });
   const [result, setResultState] = useState(null);
@@ -108,11 +143,12 @@ function ChallengeStation({
       const verdict = await api.verify(parsed.response);
       setResult(
         verdict.result === "accepted"
-          ? { kind: "accepted", ticketId: verdict.ticket_id }
+          ? { kind: "accepted", ticketId: verdict.ticket_id, firstCheckinAt: verdict.first_checkin_at }
           : { kind: "rejected", reason: verdict.reason, firstCheckinAt: verdict.first_checkin_at },
       );
-    } catch {
-      setResult({ kind: "error" });
+    } catch (error) {
+      const auth = error instanceof ApiError && AUTH_TEXT[error.status];
+      setResult(auth ? { kind: "auth", status: error.status } : { kind: "error" });
     } finally {
       busy.current = false;
       challenge.refresh();
@@ -127,7 +163,12 @@ function ChallengeStation({
           <Notice tone="danger" title="QR alınamadı.">
             {challenge.error?.status === 404
               ? "Etkinlik bulunamadı. Kapı ayarlarını kontrol edin."
-              : "Sunucuya ulaşılamadı."}
+              : (AUTH_TEXT[challenge.error?.status] ?? "Sunucuya ulaşılamadı.")}
+          </Notice>
+        )}
+        {authProblem && challenge.status !== "error" && (
+          <Notice tone="danger" title="Kapı anahtarı reddedildi.">
+            {AUTH_TEXT[authProblem]}
           </Notice>
         )}
         {challenge.challenge && (
@@ -193,16 +234,27 @@ export function CheckIn({
   offlineStore,
   feedbackFactory,
   holdMs,
+  token = null,
+  requireToken = false,
+  onTokenChange,
+  authProblem = null,
 }) {
   const [settings, setSettings] = useState(() => loadSettings(storage));
-  const [editing, setEditing] = useState(settings === null);
+  const [editing, setEditing] = useState(settings === null || (requireToken && !token));
 
   if (editing || settings === null) {
     return (
       <GateSettings
         initial={settings}
-        onSave={(next) => {
+        token={token}
+        requireToken={requireToken}
+        onClearToken={() => {
+          onTokenChange?.(null);
+          setEditing(true);
+        }}
+        onSave={(next, newToken) => {
           storage?.setItem(SETTINGS_KEY, JSON.stringify(next));
+          if (newToken) onTokenChange?.(newToken);
           setSettings(next);
           setEditing(false);
         }}
@@ -221,6 +273,7 @@ export function CheckIn({
       storage={storage}
       feedbackFactory={feedbackFactory}
       holdMs={holdMs}
+      authProblem={authProblem}
     />
   );
 }
