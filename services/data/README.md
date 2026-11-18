@@ -163,3 +163,32 @@ while True:
         log.info("%s %s -> %s", result.action, result.outpoint, result.current)
     time.sleep(10)
 ```
+
+## Tek kullanımlık kapı nonce'ları (DATA-08)
+
+`NonceStore` kapı challenge'larının nonce'larını depoda tutar; bellek yerine depoda olduğu
+için yeniden başlatmada kaybolmaz ve birden çok API işçisi aynı kümeyi görür.
+
+```python
+from campus_tickets_data import NonceStore
+
+nonces = NonceStore(store)
+issued = nonces.issue("spring-fest-2027", "north-1", now=unix_now, lifetime_s=60)
+issued.challenge()       # gate-challenge v1 QR yükü
+result = nonces.consume(nonce, event_id=..., gate_id=..., issued_at=..., expires_at=..., now=unix_now)
+result.accepted, result.reason   # True, None | False, "unknown_nonce" | "nonce_reused"
+nonces.purge(now=unix_now)       # süresi 120 sn'den uzun süre önce dolanları siler
+```
+
+- Her nonce kendi adlı grafıdır: `/nonce/{nonce}` (`ct:GateNonce`; event, gate, zamanlar).
+- **Verme**: graf boşsa yazar (tek SPARQL update); çakışan nonce yeniden çekilir. Yazanın
+  kendisi olduğu `ct:issueAttempt` ile doğrulanır, aynı alanlı eski bir challenge sayılmaz.
+- **Tüketme**: alanlar birebir tutuyor ve henüz `ct:consumedAttempt` yoksa ekleyen tek bir
+  update; ardından kimin denemesinin yazıldığı okunur. Oxigraph her update'i tek işlemde
+  çalıştırdığı için yarışan kapı/işçilerden **tam biri** kabul edilir. Alanları tutmayan
+  yanıt nonce'u yakmaz (gerçek yanıt yine kabul edilir).
+- Süre kontrolü bu sınıfta değildir: kapı önce süreye bakar (gate-message-v1, adım 3);
+  `purge` 120 sn'lik bir ek süre bırakır ki geç gelen tekrar "unknown" değil "expired" okunsun.
+- İki kapı senaryosu (`tests/data/test_nonce_concurrency.py`): aynı bilet iki kapıda aynı
+  anda okutulursa iki nonce da geçerlidir; girişi `CheckInLog` (DATA-07) belirler, ikinci
+  kapı ilk girişin kapısını ve saatini görür.
