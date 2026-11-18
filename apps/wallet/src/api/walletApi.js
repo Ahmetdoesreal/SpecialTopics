@@ -50,6 +50,8 @@ export function createWalletApi({ baseUrl = "/api", fetch = globalThis.fetch, ti
   return {
     /** GET /tickets?holder_pubkey= -> Ticket[] held by this key. */
     listTickets: (holderPubkey) => get(`/tickets?holder_pubkey=${encodeURIComponent(holderPubkey)}`),
+    /** GET /tickets/{id} -> Ticket with `history` (mint, assignment, transfers; WALLET-05). */
+    getTicket: (ticketId) => get(`/tickets/${encodeURIComponent(ticketId)}`),
     /** GET /events/{id} -> Event (name, venue and dates for the ticket card). */
     getEvent: (eventId) => get(`/events/${encodeURIComponent(eventId)}`),
     /** POST /tickets/{id}/transfers -> TransferRequest (201), or 422 rule_violation / 409. */

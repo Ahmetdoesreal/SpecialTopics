@@ -22,6 +22,22 @@ function randomUuid() {
   return globalThis.crypto.randomUUID();
 }
 
+function defaultHistory(ticket) {
+  const [txid] = ticket.id.split(":");
+  const entries = [{ kind: "mint", txid, outpoint: ticket.id, holder_pubkey: null, at: null, spent: ticket.outpoint !== ticket.id }];
+  if (ticket.outpoint !== ticket.id) {
+    entries.push({
+      kind: ticket.transfer_count > 0 ? "transfer" : "assignment",
+      txid: ticket.outpoint.split(":")[0],
+      outpoint: ticket.outpoint,
+      holder_pubkey: ticket.holder_pubkey ?? null,
+      at: null,
+      spent: false,
+    });
+  }
+  return entries;
+}
+
 /**
  * `tickets`: Ticket[]; `events`: Event[]. `now` gives the request time,
  * `newId` the request id (both injectable for tests).
@@ -49,6 +65,14 @@ export function createMockWalletApi({
   return {
     async listTickets(holderPubkey) {
       return [...ticketMap.values()].filter((t) => t.holder_pubkey === holderPubkey).map(clone);
+    },
+
+    /** A fixture ticket may carry `history`; without one it is just its mint and assignment. */
+    async getTicket(ticketId) {
+      const ticket = ticketMap.get(ticketId);
+      if (!ticket) throw notFound("ticket", ticketId);
+      const history = ticket.history ?? defaultHistory(ticket);
+      return clone({ ...ticket, history });
     },
 
     async getEvent(eventId) {
