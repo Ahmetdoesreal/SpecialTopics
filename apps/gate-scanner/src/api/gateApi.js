@@ -1,5 +1,10 @@
 // Client for the gate endpoints of contracts/openapi.yaml (tag gate).
 // In development the Vite server proxies /api to services/api (no CORS needed).
+//
+// Every gate operation needs the device's bearer token (x-roles: gate, GATE-05).
+// `getToken()` is read on each call, so a token entered in the settings is used
+// at once; `onUnauthorized(error)` hears 401 (missing/wrong token) and 403
+// (token of another gate or role).
 
 export class ApiError extends Error {
   constructor(status, problem) {
@@ -17,13 +22,21 @@ export class NetworkError extends Error {
   }
 }
 
-export function createGateApi({ baseUrl = "/api", fetch = globalThis.fetch, timeoutMs = 8000 } = {}) {
+export function createGateApi({
+  baseUrl = "/api",
+  fetch = globalThis.fetch,
+  timeoutMs = 8000,
+  getToken = () => null,
+  onUnauthorized,
+} = {}) {
   async function request(path, init) {
+    const token = getToken?.();
+    const headers = { ...init.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) };
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     let response;
     try {
-      response = await fetch(`${baseUrl}${path}`, { ...init, signal: controller.signal });
+      response = await fetch(`${baseUrl}${path}`, { ...init, headers, signal: controller.signal });
     } catch (error) {
       throw new NetworkError(error);
     } finally {
@@ -36,7 +49,11 @@ export function createGateApi({ baseUrl = "/api", fetch = globalThis.fetch, time
     } catch {
       payload = null;
     }
-    if (!response.ok) throw new ApiError(response.status, payload);
+    if (!response.ok) {
+      const error = new ApiError(response.status, payload);
+      if (response.status === 401 || response.status === 403) onUnauthorized?.(error);
+      throw error;
+    }
     return payload;
   }
 
