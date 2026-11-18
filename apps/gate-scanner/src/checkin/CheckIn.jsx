@@ -48,7 +48,7 @@ function GateSettings({ initial, token, requireToken, onSave, onClearToken }) {
     if (!SLUG.test(gateId)) next.gateId = "Harf, rakam, - ve _ (en çok 64).";
     const entered = tokenText.trim() ? normalizeToken(tokenText) : null;
     if (tokenText.trim() && !entered) next.token = "Anahtar boşluk içeremez (en çok 512 karakter).";
-    if (requireToken && !entered && !token) next.token = "Kapı anahtarı gerekli.";
+    else if (requireToken && !entered && !token) next.token = "Kapı anahtarı gerekli.";
     setErrors(next);
     if (Object.keys(next).length === 0) onSave({ eventId, gateId }, entered);
   }
