@@ -23,3 +23,18 @@ Testler `tests/gate/` altındadır.
 - **Fener** (`camera/torch.js`): kameranın `torch` yeteneği varsa (Android Chrome)
   "Feneri aç" düğmesi görünür; yoksa (iOS Safari, masaüstü) gizlenir. Kamera sürekli
   odak/pozlama sunuyorsa açılışta istenir.
+
+## Kapı anahtarı ve sonuç ekranı (GATE-05)
+
+- **Kapı anahtarı**: her kapı cihazı organizatörün verdiği bir token ile çalışır
+  (`python -m campus_tickets_api.auth new gate <gate_id>`). Anahtar "Kapı ayarları"
+  formunda girilir (parola alanı, otomatik doldurma kapalı), cihazda
+  `campus-tickets-gate-token` altında saklanır ve tüm kapı çağrılarında
+  `Authorization: Bearer …` olarak gönderilir (`auth/gateToken.js`, `api/gateApi.js`).
+  Kayıtlı anahtar yalnızca baştan ve sondan 4 karakteriyle gösterilir; "Anahtarı sil"
+  cihazdan kaldırır. Anahtar yokken API'ye hiç istek atılmaz.
+- **401 / 403**: API anahtarı reddederse (eksik/geçersiz → 401, başka kapının anahtarı →
+  403) hem QR alınırken hem doğrulamada ayrı bir uyarı ve "Kapı anahtarı reddedildi."
+  sonucu gösterilir; sunucuya ulaşılamaması ile karıştırılmaz.
+- **Sonuç**: yeşil ekranda bilet ve giriş saati (`first_checkin_at`), kırmızı ekranda
+  red sebebi (`REASON_TEXT`) ve bilet daha önce kullanıldıysa ilk giriş saati yazar.
