@@ -256,3 +256,40 @@
   gap: 0.5rem;
   margin-top: 0.5rem;
 }
+
+/* Event detail (PANEL-08) */
+.panel__detail {
+  display: grid;
+  gap: var(--ct-space-sm);
+}
+
+.panel__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: var(--ct-space-sm);
+  margin: 0;
+}
+
+.panel__tile {
+  padding: var(--ct-space-sm);
+  border: 1px solid var(--ct-color-border);
+  border-radius: var(--ct-radius-sm);
+}
+
+.panel__tile dt {
+  font-size: 0.875rem;
+  color: var(--ct-color-text-muted);
+}
+
+.panel__tile dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ct-space-xs);
+}

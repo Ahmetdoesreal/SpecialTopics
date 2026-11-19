@@ -5,6 +5,7 @@ import { createMockApi } from "./api/mockApi.js";
 import { AssignPanel } from "./assign/AssignPanel.jsx";
 import { defaultApiUrl, loadToken, saveToken } from "./auth/organizerToken.js";
 import { TokenCard } from "./auth/TokenCard.jsx";
+import { EventDetail } from "./events/EventDetail.jsx";
 import { EventForm } from "./events/EventForm.jsx";
 import { EventList } from "./events/EventList.jsx";
 import { useEvents } from "./events/useEvents.js";
@@ -26,6 +27,7 @@ export function App({
   pollMs,
   cameraProps,
   explorer,
+  detailPollMs,
 }) {
   const [token, setToken] = useState(() => loadToken(storage));
   const [rejected, setRejected] = useState(false);
@@ -78,6 +80,9 @@ export function App({
         </Card>
         <Card title="Etkinlikler">
           <EventList {...events} />
+        </Card>
+        <Card title="Etkinlik detayı">
+          <EventDetail api={api} events={events.events} pollMs={detailPollMs} explorer={explorer} />
         </Card>
         <Card title="Yeniden satış kuralı">
           <ResaleRuleEditor api={api} events={events.events} onSaved={events.refresh} />
