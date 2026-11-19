@@ -861,7 +861,6 @@ components:
         by_gate:
           type: object
           additionalProperties: { type: integer, minimum: 1 }
-      additionalProperties: false
     ReportSummary:
       type: object
       required: [generated_at, events, checkins_by_hour]
@@ -882,6 +881,7 @@ components:
                 required: [event_id]
                 properties:
                   event_id: { $ref: "#/components/schemas/Slug" }
+            unevaluatedProperties: false
       additionalProperties: false
     EventReport:
       allOf:
@@ -893,7 +893,9 @@ components:
             tz: { type: string }
             checkins_by_hour:
               type: array
-              items: { $ref: "#/components/schemas/HourlyEntries" }
+              items:
+                $ref: "#/components/schemas/HourlyEntries"
+                unevaluatedProperties: false
       unevaluatedProperties: false
     ReportMove:
       type: object
