@@ -131,3 +131,11 @@
   color: #fff;
   font-size: 0.875rem;
 }
+
+/* Offline verdicts (GATE-08) */
+.gate-result__mode {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  opacity: 0.9;
+}

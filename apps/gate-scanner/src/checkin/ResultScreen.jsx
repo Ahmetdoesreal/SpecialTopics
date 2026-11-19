@@ -56,6 +56,7 @@ export function ResultScreen({ result, onDismiss, holdMs = HOLD_MS }) {
       </div>
       <p className="gate-result__title">{view.title}</p>
       <p className="gate-result__detail">{resultDetail(result)}</p>
+      {result.offline && <p className="gate-result__mode">Çevrimdışı doğrulandı (cihazdaki liste)</p>}
       <Button ref={button} variant="secondary" size="lg" onClick={() => dismiss.current()}>
         Devam
       </Button>

@@ -63,7 +63,11 @@ export function useOfflineList(api, eventId, { openStore = openTicketStore, now 
 
 /** Card on the check-in screen: how many tickets are on this device, and refresh. */
 export function OfflineList({ api, eventId, storeOptions }) {
-  const { status, meta, error, download } = useOfflineList(api, eventId, storeOptions);
+  return <OfflineListCard {...useOfflineList(api, eventId, storeOptions)} />;
+}
+
+/** The card alone, for a screen that already holds the list state (GATE-08). */
+export function OfflineListCard({ status, meta, error, download }) {
   const busy = status === "loading" || status === "downloading";
 
   return (

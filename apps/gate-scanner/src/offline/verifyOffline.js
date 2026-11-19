@@ -72,7 +72,6 @@ export function createLocalChallenge({ eventId, gateId }, nowMs, { lifetime = 60
     nonce: bytesToHex(bytes),
     issued_at: issued,
     expires_at: issued + lifetime,
-    local: true,
   };
 }
 

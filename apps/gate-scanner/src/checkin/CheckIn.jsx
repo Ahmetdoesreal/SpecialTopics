@@ -1,9 +1,10 @@
 import { Button, Card, Notice, QrCode, TextField } from "@campus-tickets/ui";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CameraGate } from "../camera/CameraGate.jsx";
 import { feedbackKind } from "../feedback/feedback.js";
 import { useFeedback } from "../feedback/useFeedback.js";
-import { OfflineList } from "../offline/OfflineList.jsx";
+import { OfflineListCard, useOfflineList } from "../offline/OfflineList.jsx";
+import { createLocalChallenge, verifyOffline } from "../offline/verifyOffline.js";
 import { parseGateResponse } from "./parseResponse.js";
 import { ResultScreen } from "./ResultScreen.jsx";
 import {
@@ -14,7 +15,7 @@ import {
 } from "./scanMode.js";
 import { useChallenge } from "./useChallenge.js";
 import { maskToken, normalizeToken } from "../auth/gateToken.js";
-import { ApiError } from "../api/gateApi.js";
+import { ApiError, NetworkError } from "../api/gateApi.js";
 
 /** What the operator reads when the API refuses the device token (GATE-05). */
 export const AUTH_TEXT = Object.freeze({
@@ -112,7 +113,43 @@ function ChallengeStation({
   holdMs,
   authProblem,
 }) {
-  const challenge = useChallenge(api, settings, { now });
+  const online = useChallenge(api, settings, { now });
+  const clock = now ?? (() => Date.now());
+  const offlineList = useOfflineList(api, settings.eventId, offlineStore);
+  // GATE-08: no server, but a ticket list on the device -> this gate makes its own
+  // challenges and checks answers against the list.
+  const serverDown = online.status === "error" && !(online.error instanceof ApiError);
+  const offline = serverDown && Boolean(offlineList.meta);
+  const [localChallenge, setLocalChallenge] = useState(null);
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!offline) {
+      setLocalChallenge(null);
+      return undefined;
+    }
+    const renew = () =>
+      setLocalChallenge((current) =>
+        current && clock() / 1000 < current.expires_at ? current : createLocalChallenge(settings, clock()),
+      );
+    renew();
+    const timer = setInterval(() => {
+      setTick((n) => n + 1);
+      renew();
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [offline, settings.eventId, settings.gateId]);
+  const challenge = offline
+    ? {
+        ...online,
+        status: localChallenge ? "ready" : "loading",
+        challenge: localChallenge,
+        secondsLeft: localChallenge ? Math.max(0, Math.ceil(localChallenge.expires_at - clock() / 1000)) : 0,
+        refresh: () => {
+          setLocalChallenge(createLocalChallenge(settings, clock()));
+          online.refresh(); // back online as soon as the server answers again
+        },
+      }
+    : online;
   const [result, setResultState] = useState(null);
   const busy = useRef(false);
   const feedback = useFeedback({ storage, factory: feedbackFactory });
@@ -130,6 +167,20 @@ function ChallengeStation({
     feedback.play(feedbackKind(next));
   }
 
+  /** Online verdict; offline (GATE-08) for a local challenge or when the API is unreachable. */
+  async function verdictFor(response) {
+    const store = offlineList.store.current;
+    const local = () =>
+      verifyOffline(response, { challenge: challenge.challenge, store, nowMs: clock(), gateId: settings.gateId });
+    if (offline && store) return local();
+    try {
+      return await api.verify(response);
+    } catch (error) {
+      if (error instanceof NetworkError && store && offlineList.meta) return local();
+      throw error;
+    }
+  }
+
   async function handleDecode(text) {
     if (busy.current || !challenge.challenge) return;
     if (!firstSight(text)) return; // the same screen is still in front of the camera
@@ -140,11 +191,21 @@ function ChallengeStation({
     }
     busy.current = true;
     try {
-      const verdict = await api.verify(parsed.response);
+      const verdict = await verdictFor(parsed.response);
       setResult(
         verdict.result === "accepted"
-          ? { kind: "accepted", ticketId: verdict.ticket_id, firstCheckinAt: verdict.first_checkin_at }
-          : { kind: "rejected", reason: verdict.reason, firstCheckinAt: verdict.first_checkin_at },
+          ? {
+              kind: "accepted",
+              ticketId: verdict.ticket_id,
+              firstCheckinAt: verdict.first_checkin_at,
+              offline: Boolean(verdict.offline),
+            }
+          : {
+              kind: "rejected",
+              reason: verdict.reason,
+              firstCheckinAt: verdict.first_checkin_at,
+              offline: Boolean(verdict.offline),
+            },
       );
     } catch (error) {
       const auth = error instanceof ApiError && AUTH_TEXT[error.status];
@@ -159,6 +220,12 @@ function ChallengeStation({
     // Browsers start audio only after a gesture: any tap at the station unlocks it.
     <div className="gate__station" onPointerDown={feedback.unlock}>
       <Card title={`${settings.eventId} · ${settings.gateId}`}>
+        {offline && (
+          <Notice tone="warning" title="Çevrimdışı mod.">
+            Sunucuya ulaşılamıyor. Biletler bu cihazdaki listeden ({offlineList.meta.count} bilet) ve
+            imzadan doğrulanıyor; girişler cihazda tutuluyor.
+          </Notice>
+        )}
         {challenge.status === "error" && (
           <Notice tone="danger" title="QR alınamadı.">
             {challenge.error?.status === 404
@@ -220,7 +287,7 @@ function ChallengeStation({
         paused={scannerPaused({ continuous: scan.continuous, showingResult: result !== null })}
         {...cameraProps}
       />
-      <OfflineList api={api} eventId={settings.eventId} storeOptions={offlineStore} />
+      <OfflineListCard {...offlineList} />
     </div>
   );
 }
