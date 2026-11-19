@@ -29,8 +29,10 @@ from campus_tickets_chain.tx import hash160
 _B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 _HARDENED = 0x80000000
 _PRIVATE_VERSIONS = {bytes.fromhex("04358394"), bytes.fromhex("0488ade4")}  # tprv, xprv
+# Core writes private descriptors as wpkh(<master xprv>/84h/1h/0h/0/*); one with a key
+# origin, wpkh([fp/84h/1h/0h]<account xprv>/0/*), is read too.
 _DESCRIPTOR = re.compile(
-    r"^wpkh\(\[(?P<fp>[0-9a-f]{8})(?P<origin>(?:/\d+[h']?)*)\]"
+    r"^wpkh\((?:\[(?P<fp>[0-9a-f]{8})(?P<origin>(?:/\d+[h']?)*)\])?"
     r"(?P<xprv>[1-9A-HJ-NP-Za-km-z]+)(?P<rest>(?:/\d+[h']?)*)/\*\)"
 )
 
@@ -66,6 +68,12 @@ def _path(text: str) -> list[int]:
         hardened = part[-1] in "h'"
         steps.append(int(part.rstrip("h'")) + (_HARDENED if hardened else 0))
     return steps
+
+
+def master_fingerprint(xprv: str) -> str:
+    """First 4 bytes of hash160 of the extended key's public key (BIP32 fingerprint)."""
+    key = _b58check_decode(xprv)[46:78]
+    return hash160(PrivateKey(key).public_key.format(compressed=True))[:4].hex()
 
 
 def derive_private_key(xprv: str, path: list[int]) -> bytes:
@@ -134,12 +142,15 @@ class ClubSigner:
         descriptors = wallet.call("listdescriptors", True)["descriptors"]
         for entry in descriptors:
             match = _DESCRIPTOR.match(entry["desc"])
-            if not match or match["fp"] != fingerprint:
+            if not match:
                 continue
-            prefix = _path(match["origin"]) + _path(match["rest"])
+            origin = _path(match["origin"] or "")
+            if (match["fp"] or master_fingerprint(match["xprv"])) != fingerprint:
+                continue
+            prefix = origin + _path(match["rest"])
             if path[: len(prefix)] != prefix or len(path) != len(prefix) + 1:
                 continue
-            secret = derive_private_key(match["xprv"], path[len(_path(match["origin"])) :])
+            secret = derive_private_key(match["xprv"], path[len(origin) :])
             return cls(secret, expected_pubkey=pubkey)
         raise SignerError("no private descriptor of this wallet derives the club key")
 
