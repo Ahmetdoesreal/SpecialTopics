@@ -1,0 +1,178 @@
+import { Button, Notice, SelectField } from "@campus-tickets/ui";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { shortKey, ticketNumber } from "../assign/holderKey.js";
+import { TxLink } from "../chain/TxLink.jsx";
+import { txidOf } from "../chain/explorer.js";
+import { failureNotice } from "./serverErrors.js";
+import { TICKET_FILTERS, filterTickets, sortTickets, summarizeTickets } from "./ticketSummary.js";
+
+export const TICKET_STATUS_TEXT = Object.freeze({
+  unassigned: "Atanmamış",
+  assigned: "Satıldı",
+  used: "Kullanıldı",
+  void: "Geçersiz",
+});
+
+const TIME = new Intl.DateTimeFormat("tr-TR", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Istanbul",
+});
+
+const percent = (ratio) =>
+  ratio === null ? "—" : new Intl.NumberFormat("tr-TR", { style: "percent", maximumFractionDigits: 0 }).format(ratio);
+
+/**
+ * GET /tickets?event_id= for one event, polled every `pollMs` while shown so
+ * sales, transfers and gate entries appear without a manual refresh.
+ */
+export function useEventTickets(api, eventId, { pollMs = 10000 } = {}) {
+  const [state, setState] = useState({ status: "idle", tickets: [], error: null, at: null });
+  const request = useRef(0);
+
+  const refresh = useCallback(async () => {
+    if (!eventId) return;
+    const id = ++request.current;
+    setState((s) => ({ ...s, status: s.at ? "refreshing" : "loading" }));
+    try {
+      const tickets = await api.listTickets({ event_id: eventId });
+      if (id === request.current) setState({ status: "ready", tickets, error: null, at: Date.now() });
+    } catch (error) {
+      if (id === request.current) setState((s) => ({ ...s, status: "error", error }));
+    }
+  }, [api, eventId]);
+
+  useEffect(() => {
+    setState({ status: "idle", tickets: [], error: null, at: null });
+    refresh();
+    if (!eventId || !pollMs) return () => (request.current += 1);
+    const timer = setInterval(refresh, pollMs);
+    return () => {
+      clearInterval(timer);
+      request.current += 1;
+    };
+  }, [eventId, pollMs, refresh]);
+
+  return { ...state, refresh };
+}
+
+/** One event's tickets: what was sold, transferred and used, live from the API. */
+export function EventDetail({ api, events, pollMs, explorer }) {
+  const minted = events.filter((e) => e.status === "minted" || e.status === "finished");
+  const [eventId, setEventId] = useState("");
+  const [filter, setFilter] = useState("all");
+  const event = minted.find((e) => e.id === eventId) ?? minted[0] ?? null;
+  const { status, tickets, error, at, refresh } = useEventTickets(api, event?.id, { pollMs });
+
+  if (minted.length === 0) {
+    return <p className="panel__hint">Biletleri basılmış bir etkinlik yok. Önce bir etkinliği mint edin.</p>;
+  }
+
+  const summary = summarizeTickets(tickets, event);
+  const shown = sortTickets(filterTickets(tickets, filter));
+  const failure = status === "error" ? failureNotice(error, "Biletler alınamadı.") : null;
+  const tiles = [
+    ["minted", "Basılan", summary.minted],
+    ["sold", "Satılan", summary.sold],
+    ["transferred", "Devredilen", summary.transferred],
+    ["used", "Kullanılan", summary.used],
+    ["turnout", "Kapıdan geçen", percent(summary.turnout)],
+  ];
+
+  return (
+    <div className="panel__detail" aria-busy={status === "loading" || status === "refreshing"}>
+      <div className="panel__row">
+        <SelectField
+          id="detail-event"
+          label="Etkinlik"
+          value={event.id}
+          onChange={(e) => {
+            setEventId(e.target.value);
+            setFilter("all");
+          }}
+          options={minted.map((e) => ({ value: e.id, label: e.name }))}
+        />
+        <Button variant="secondary" onClick={refresh} disabled={status === "loading" || status === "refreshing"}>
+          Yenile
+        </Button>
+      </div>
+      {failure && (
+        <Notice tone={failure.tone} title={failure.title}>
+          {failure.message}
+        </Notice>
+      )}
+      {status === "loading" && (
+        <p className="panel__hint" role="status">
+          Biletler yükleniyor…
+        </p>
+      )}
+      {at && (
+        <>
+          <dl className="panel__tiles">
+            {tiles.map(([key, label, value]) => (
+              <div key={key} className="panel__tile" data-tile={key}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="panel__hint">
+            Kapasite {summary.capacity ?? "—"} · {summary.unassigned} bilet atanmayı bekliyor
+            {summary.void > 0 && ` · ${summary.void} bilet geçersiz`} · son güncelleme{" "}
+            <time dateTime={new Date(at).toISOString()}>{TIME.format(at)}</time>
+          </p>
+          <div className="panel__filters" role="group" aria-label="Bilet süzgeci">
+            {TICKET_FILTERS.map((f) => (
+              <Button
+                key={f.key}
+                variant={filter === f.key ? "primary" : "secondary"}
+                aria-pressed={filter === f.key}
+                onClick={() => setFilter(f.key)}
+              >
+                {f.label} ({filterTickets(tickets, f.key).length})
+              </Button>
+            ))}
+          </div>
+          {shown.length === 0 ? (
+            <p className="panel__hint">Bu süzgece uyan bilet yok.</p>
+          ) : (
+            <table className="panel__table" aria-label={`${event.name} biletleri`}>
+              <thead>
+                <tr>
+                  <th scope="col">Bilet</th>
+                  <th scope="col">Durum</th>
+                  <th scope="col">Sahibi</th>
+                  <th scope="col">Devir</th>
+                  <th scope="col">Giriş</th>
+                  <th scope="col">Çıktı</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((t) => (
+                  <tr key={t.id} data-status={t.status}>
+                    <th scope="row">
+                      <span title={t.id}>#{ticketNumber(t)}</span>
+                    </th>
+                    <td>{TICKET_STATUS_TEXT[t.status] ?? t.status}</td>
+                    <td>{t.holder_pubkey ? <code title={t.holder_pubkey}>{shortKey(t.holder_pubkey)}</code> : "—"}</td>
+                    <td>{t.transfer_count ?? 0}</td>
+                    <td>
+                      {t.checked_in_at ? (
+                        <time dateTime={t.checked_in_at}>{TIME.format(new Date(t.checked_in_at))}</time>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td>{txidOf(t.outpoint) ? <TxLink txid={txidOf(t.outpoint)} base={explorer} /> : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
