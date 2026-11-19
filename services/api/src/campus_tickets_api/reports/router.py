@@ -111,3 +111,22 @@ def event_report(request: Request, event_id: EventId, tz: TimeZone = "UTC") -> d
         "tz": tz,
         "checkins_by_hour": [entry.as_dict() for entry in report.hourly_entries(iri, tz=zone)],
     }
+
+
+@router.get(
+    "/events/{event_id}/transfers",
+    operation_id="getEventTransferReport",
+    summary="Each ticket of an event with its assignment and transfers",
+    responses={404: PROBLEM, **auth_responses()},
+    **protected("organizer"),
+)
+def event_transfers(request: Request, event_id: EventId) -> dict[str, Any]:
+    event = _event(request, event_id)
+    tickets = _report(request).transfer_history(str(event_iri(event["id"])))
+    return {
+        "generated_at": _now(request),
+        "event_id": event["id"],
+        "transferred": sum(1 for ticket in tickets if ticket.transfer_count > 0),
+        "transfers": sum(ticket.transfer_count for ticket in tickets),
+        "tickets": [ticket.as_dict() for ticket in tickets],
+    }
