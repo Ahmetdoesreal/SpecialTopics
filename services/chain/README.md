@@ -234,3 +234,39 @@ eski çıktıyı `gettxout` (mempool dahil) ile denetler; `ReissueError.code`:
 | `script_mismatch` | verilen `script_pubkey_hex` (depodaki P2WSH) tutmuyor |
 
 Kontrol başarısızsa hiçbir şey mint edilmez. `broadcast=False` kuru çalıştırmadır, coin kilitlemez.
+
+## Kulüp ortak imzası, ücret girdisi, finalize ve yayın (CHAIN-08)
+
+`cosign.cosign_move(wallet, psbt, ticket, new_script, signer, current=..., max_fee_sat=50000, broadcast=True)`
+CHAIN-07'nin kurduğu taşıma PSBT'sini sahibin imzasıyla alır ve zincire gönderir:
+
+1. PSBT hâlâ kurulan taşıma mı: aynı bilet girdisi ve witness UTXO, vout 0 yeni sahibin
+   script'ine aynı değerle, en fazla bir para üstü ve o da bilet script'ine gitmiyor.
+   Aksi `not_this_move`.
+2. Transferde sahibin kısmi imzası BIP143 özetine karşı doğrulanır; yoksa
+   `holder_signature_missing`, tutmuyorsa `bad_holder_signature`. Kulüp bundan önce
+   hiçbir şey imzalamaz.
+3. Kulüp imzası eklenir, bilet girdisi işbirlikli witness ile finalize edilir.
+4. Kulüp cüzdanı ücret girdilerini imzalar ve finalize eder (`walletprocesspsbt`,
+   `finalizepsbt`); txid'in değişmediği kontrol edilir.
+5. Ücret `max_fee_sat`'ı aşamaz (`fee_too_high`); `testmempoolaccept` reddederse
+   (`rejected`) girdilerin kilidi açılır. `broadcast=True` ise `sendrawtransaction`.
+   Yalnızca signet ve regtest.
+
+İlk atamada sahip imzası yoktur: bilet girdisi kulübün P2WPKH mint çıktısıdır ve cüzdan
+onu ücret girdileriyle birlikte imzalar (`signer=None`).
+
+**Ücret girdisi ekleme**: `add_fee_inputs(wallet, psbt, ticket, new_script)` yalnızca bilet
+girdisi ve çıktısı olan (ücretsiz) bir taşıma PSBT'sine kulüp cüzdanından ücret girdileri
+ve para üstü ekler. SIGHASH_ALL tüm girdileri kapsadığı için bu kimse imzalamadan önce
+yapılmalıdır; imzalı bir PSBT `already_signed` ile reddedilir.
+
+**Kulüp anahtarı** (`club_signer.ClubSigner`): Bitcoin Core özel IF/ELSE script'ini,
+PSBT'de anahtarın BIP32 yolu olsa bile imzalamaz (regtest'te denendi). Kulüp imzası bu
+yüzden burada libsecp256k1 ile (`coincurve==21.0.0`: sabit zamanlı, RFC 6979, düşük S)
+atılır. `ClubSigner.from_wallet(wallet, CLUB_PUBKEY, network=...)` anahtarı kulüp
+cüzdanının özel tanımlayıcılarından (`listdescriptors true`) anahtarın `hdkeypath`'i
+boyunca BIP32 ile türetir; anahtar yalnızca cüzdanda saklanır. `from_secret` testler
+içindir. Her iki yolda da türetilen açık anahtar `CLUB_PUBKEY`'e eşit olmalıdır.
+`ecdsa` paketi imzalamada zamanlama yan kanalına açık olduğu (CVE-2024-23342) için
+sunucu tarafı imza için kullanılmaz.
