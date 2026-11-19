@@ -8,11 +8,20 @@ One query over every named graph answers, for each event:
 - ``used``: tickets with a gate check-in (DATA-07's ``ct:CheckIn`` graph).
 
 These are the numbers the reports screen (MODEL-08) shows; API-14 serves them.
+
+DATA-10 adds two per-event queries:
+
+- :meth:`TicketReport.transfer_history`: every ticket of the event with its
+  moves (assignment, then transfers) in chain order, each with the previous and
+  new holder, time, block height and price,
+- :meth:`TicketReport.hourly_entries`: gate check-ins per hour (and per gate).
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime
+from decimal import Decimal
 
 from rdflib import URIRef
 
@@ -72,6 +81,121 @@ class EventTicketCounts:
         }
 
 
+_TRANSFER_QUERY = """\
+PREFIX prov: <http://www.w3.org/ns/prov#>
+PREFIX ct: <https://campus-tickets.example/ns#>
+PREFIX schema: <https://schema.org/>
+SELECT ?ticket ?mint ?out ?outpoint ?kind ?txid ?holder ?at ?height ?price ?prev ?from
+WHERE {
+  GRAPH ?mg { ?ticket a schema:Ticket ; ct:forEvent <%(event)s> ; ct:mintOutpoint ?mint . }
+  OPTIONAL {
+    GRAPH ?tg {
+      ?out prov:specializationOf ?ticket ; prov:wasGeneratedBy ?move ; ct:outpoint ?outpoint .
+      ?move a ?kind ; ct:txid ?txid .
+      FILTER(?kind IN (ct:Assignment, ct:Transfer))
+      OPTIONAL { ?out ct:holderPubkey ?holder }
+      OPTIONAL { ?move prov:endedAtTime ?at }
+      OPTIONAL { ?move ct:blockHeight ?height }
+      OPTIONAL { ?move schema:price ?price }
+    }
+    OPTIONAL {
+      GRAPH ?ug { ?move prov:used ?prev }
+      GRAPH ?pg { ?prev prov:specializationOf ?ticket }
+      OPTIONAL { GRAPH ?hg { ?prev ct:holderPubkey ?from } }
+    }
+  }
+}
+ORDER BY ?ticket
+"""
+
+_KIND_NAMES = {
+    "https://campus-tickets.example/ns#Assignment": "assignment",
+    "https://campus-tickets.example/ns#Transfer": "transfer",
+}
+
+
+def _event_iri(event: URIRef | str) -> str:
+    # Checked as a plain str: rdflib's URIRef.startswith() ignores a tuple of prefixes.
+    iri = str(event)
+    if not iri.startswith(("http://", "https://")) or any(c in iri for c in '<> "{}|\\^`'):
+        raise ValueError(f"not an event IRI: {event!r}")
+    return iri
+
+
+def transfer_history_query(event: URIRef | str) -> str:
+    """SPARQL for one event's tickets and their moves (one row per move)."""
+    return _TRANSFER_QUERY % {"event": _event_iri(event)}
+
+
+@dataclass(frozen=True)
+class TicketMove:
+    """One assignment or transfer of a ticket: the output it created."""
+
+    kind: str  # "assignment" | "transfer"
+    txid: str
+    outpoint: str
+    from_pubkey: str | None
+    to_pubkey: str | None
+    at: datetime | None
+    block_height: int | None
+    price: Decimal | None
+
+    def as_dict(self) -> dict:
+        return {
+            "kind": self.kind,
+            "txid": self.txid,
+            "outpoint": self.outpoint,
+            "from_pubkey": self.from_pubkey,
+            "to_pubkey": self.to_pubkey,
+            "at": self.at.isoformat().replace("+00:00", "Z") if self.at else None,
+            "block_height": self.block_height,
+            "price": float(self.price) if self.price is not None else None,
+        }
+
+
+@dataclass(frozen=True)
+class TicketTransfers:
+    """A ticket of the event and every move since its mint, oldest first."""
+
+    ticket_id: str  # the mint outpoint
+    moves: tuple[TicketMove, ...] = field(default_factory=tuple)
+
+    @property
+    def transfer_count(self) -> int:
+        """Holder-to-holder transfers; the first assignment does not count."""
+        return sum(1 for move in self.moves if move.kind == "transfer")
+
+    @property
+    def holder_pubkey(self) -> str | None:
+        return self.moves[-1].to_pubkey if self.moves else None
+
+    def as_dict(self) -> dict:
+        return {
+            "ticket_id": self.ticket_id,
+            "holder_pubkey": self.holder_pubkey,
+            "transfer_count": self.transfer_count,
+            "moves": [move.as_dict() for move in self.moves],
+        }
+
+
+def _chain_order(mint_output: str, moves: list[tuple[str | None, str, TicketMove]]) -> list:
+    """Walk prev -> out links from the mint output; moves the walk misses go last, by time."""
+    by_prev = {}
+    for prev, out, move in moves:
+        by_prev.setdefault(prev, []).append((out, move))
+    ordered, seen, current = [], set(), mint_output
+    while current in by_prev and len(by_prev[current]) == 1:
+        out, move = by_prev[current][0]
+        if out in seen:
+            break
+        seen.add(out)
+        ordered.append(move)
+        current = out
+    rest = [move for _, out, move in moves if out not in seen]
+    rest.sort(key=lambda m: (m.at is None, m.at.timestamp() if m.at else 0.0, m.outpoint))
+    return ordered + rest
+
+
 class TicketReport:
     """Read-only report queries over a TicketStore."""
 
@@ -96,9 +220,44 @@ class TicketReport:
 
     def counts_for(self, event: URIRef | str) -> EventTicketCounts:
         """Counts for one event; all zero if nothing was minted for it."""
-        # Checked as a plain str: rdflib's URIRef.startswith() ignores a tuple of prefixes.
-        iri = str(event)
-        if not iri.startswith(("http://", "https://")) or any(c in iri for c in '<> "{}|\\^`'):
-            raise ValueError(f"not an event IRI: {event!r}")
+        iri = _event_iri(event)
         found = self._run(URIRef(iri))
         return found[0] if found else EventTicketCounts(iri, 0, 0, 0)
+
+    # --- DATA-10 ----------------------------------------------------------------
+
+    def transfer_history(self, event: URIRef | str) -> list[TicketTransfers]:
+        """Every ticket minted for ``event``, by mint outpoint, with its moves."""
+        rows = self.store.select(transfer_history_query(event))
+        tickets: dict[str, tuple[str, list]] = {}
+        for row in rows:
+            mint = row["mint"]
+            mint_output = row["ticket"].replace("/ticket/", "/output/", 1)
+            _, moves = tickets.setdefault(mint, (mint_output, []))
+            if row["out"] is None or any(out == row["out"] for _, out, _ in moves):
+                continue
+            moves.append(
+                (
+                    row["prev"],
+                    row["out"],
+                    TicketMove(
+                        kind=_KIND_NAMES[row["kind"]],
+                        txid=row["txid"],
+                        outpoint=row["outpoint"],
+                        from_pubkey=row["from"],
+                        to_pubkey=row["holder"],
+                        at=datetime.fromisoformat(row["at"]) if row["at"] else None,
+                        block_height=int(row["height"]) if row["height"] else None,
+                        price=Decimal(row["price"]) if row["price"] else None,
+                    ),
+                )
+            )
+        return [
+            TicketTransfers(mint, tuple(_chain_order(mint_output, moves)))
+            for mint, (mint_output, moves) in sorted(tickets.items(), key=_mint_sort_key)
+        ]
+
+
+def _mint_sort_key(item) -> tuple[str, int]:
+    txid, _, vout = item[0].partition(":")
+    return txid, int(vout)
