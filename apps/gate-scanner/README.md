@@ -38,3 +38,27 @@ Testler `tests/gate/` altındadır.
   sonucu gösterilir; sunucuya ulaşılamaması ile karıştırılmaz.
 - **Sonuç**: yeşil ekranda bilet ve giriş saati (`first_checkin_at`), kırmızı ekranda
   red sebebi (`REASON_TEXT`) ve bilet daha önce kullanıldıysa ilk giriş saati yazar.
+
+## Çevrimdışı imza doğrulama (GATE-08)
+
+Kapı, sunucuya ulaşamadığında cihazdaki bilet listesiyle (GATE-07) çalışmaya devam eder.
+
+- **Ne zaman**: challenge alınamıyorsa (ağ hatası; 401/403/404 değil) ve cihazda liste varsa
+  kapı kendi challenge'ını üretir (`createLocalChallenge`, 32 bayt rastgele nonce, 60 sn) ve
+  "Çevrimdışı mod" uyarısını gösterir. Sunucudan alınmış bir challenge'a verilen yanıtı
+  `/gate/verify`'a gönderirken ağ koparsa aynı yanıt listeden doğrulanır. Sonuç ekranında
+  "Çevrimdışı doğrulandı" yazar.
+- **Doğrulama** (`offline/verifyOffline.js`), `contracts/gate-message-v1.md` §6 sırasıyla:
+  sürüm, şema, süre (en çok 120 sn), nonce (ekrandaki challenge'ın nonce'u ve bu kapıda
+  kullanılmamış), sahiplik (listedeki bilet, aynı güncel outpoint ve `holder_pubkey`),
+  imza (secp256k1 ECDSA, etiketli SHA256 özeti, 64 bayt `r||s`, yalnızca düşük S;
+  `@noble/curves` 2.2.0) ve daha önce kullanılmamış olması. Nonce, API'deki gibi sahiplik ve
+  imza kontrolünden önce yakılır. Sözleşmenin test vektörleri birebir geçer.
+- **Yerel kayıtlar** (IndexedDB sürüm 2, `offline/ticketStore.js`): `used` deposu biletin bu
+  cihazdaki ilk girişini (saat, kapı, `synced: false`), `nonces` deposu yanıtlanmış
+  nonce'ları tutar. İkisi de `add()` ile yazılır; aynı bilet için yarışan iki okumadan yalnızca
+  biri kabul edilir, diğeri ilk girişin saatiyle "zaten kullanıldı" görür. Sürüm 1 veritabanı
+  listeleri korunarak yükseltilir. `listUsed` çevrimdışı girişleri sunucuya bildirmek için
+  sırayla verir.
+- Sınır: başka bir kapının çevrimdışı girişleri bu cihazda görünmez; bağlantı gelince sunucu
+  tek kaynak olur.
