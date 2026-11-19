@@ -17,7 +17,7 @@ function TokenForm({ rejected, onSave }) {
     onSave(token);
   }
   return (
-    <Card title="Organizatör anahtarı" className="reports__card">
+    <Card title="Raporlara giriş" className="reports__card">
       {rejected && (
         <Notice tone="danger" title="Anahtar reddedildi.">
           API bu anahtarı organizatör olarak tanımadı ({rejected}).
