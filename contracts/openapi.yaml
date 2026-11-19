@@ -31,6 +31,7 @@ tags:
   - name: events
   - name: tickets
   - name: gate
+  - name: reports
 
 paths:
   /events:
@@ -464,6 +465,75 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  /reports/summary:
+    get:
+      tags: [reports]
+      operationId: getReportSummary
+      security: [{ bearerAuth: [] }]
+      x-roles: [organizer]
+      summary: Ticket counts per event and check-ins per hour
+      description: |
+        Every event (by start time) with `minted`, `transferred` (moved at least
+        once after assignment) and `used` (checked in) counts from the store's
+        SPARQL (DATA-09), and the gate check-ins of all events per UTC hour
+        (DATA-10). This is the shape the reports screen reads.
+      responses:
+        "200":
+          description: Report
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportSummary" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /reports/events/{event_id}:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    get:
+      tags: [reports]
+      operationId: getEventReport
+      security: [{ bearerAuth: [] }]
+      x-roles: [organizer]
+      summary: One event's ticket counts and hourly gate entries
+      parameters:
+        - name: tz
+          in: query
+          required: false
+          description: IANA time zone the hours are counted in (default UTC)
+          schema: { type: string, maxLength: 64, default: UTC, example: Europe/Istanbul }
+      responses:
+        "200":
+          description: Event report
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventReport" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /reports/events/{event_id}/transfers:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    get:
+      tags: [reports]
+      operationId: getEventTransferReport
+      security: [{ bearerAuth: [] }]
+      x-roles: [organizer]
+      summary: Each ticket of an event with its assignment and transfers
+      description: |
+        Every ticket minted for the event, by mint outpoint, with its moves in
+        chain order (DATA-10). `transfer_count` does not count the assignment.
+      responses:
+        "200":
+          description: Transfer report
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransferReport" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -768,4 +838,113 @@ components:
         block_height: { type: integer, minimum: 0 }
         price: { type: number, minimum: 0, description: Transfer price, if one was recorded }
         spent: { type: boolean, description: True once a later transaction spent this output }
+      additionalProperties: false
+
+    ReportEventRow:
+      type: object
+      required: [event_id, name, starts_at, ends_at, capacity, minted, transferred, used]
+      properties:
+        event_id: { $ref: "#/components/schemas/Slug" }
+        name: { type: string }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        capacity: { type: integer, minimum: 1 }
+        minted: { type: integer, minimum: 0 }
+        transferred: { type: integer, minimum: 0, description: Tickets moved holder-to-holder at least once }
+        used: { type: integer, minimum: 0, description: Tickets checked in at a gate }
+    HourlyEntries:
+      type: object
+      required: [hour, count, by_gate]
+      properties:
+        hour: { type: string, format: date-time, description: Start of the hour, in the report's time zone }
+        count: { type: integer, minimum: 0 }
+        by_gate:
+          type: object
+          additionalProperties: { type: integer, minimum: 1 }
+      additionalProperties: false
+    ReportSummary:
+      type: object
+      required: [generated_at, events, checkins_by_hour]
+      properties:
+        generated_at: { type: string, format: date-time }
+        events:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/ReportEventRow"
+            unevaluatedProperties: false
+        checkins_by_hour:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/HourlyEntries"
+              - type: object
+                required: [event_id]
+                properties:
+                  event_id: { $ref: "#/components/schemas/Slug" }
+      additionalProperties: false
+    EventReport:
+      allOf:
+        - $ref: "#/components/schemas/ReportEventRow"
+        - type: object
+          required: [generated_at, tz, checkins_by_hour]
+          properties:
+            generated_at: { type: string, format: date-time }
+            tz: { type: string }
+            checkins_by_hour:
+              type: array
+              items: { $ref: "#/components/schemas/HourlyEntries" }
+      unevaluatedProperties: false
+    ReportMove:
+      type: object
+      required: [kind, txid, outpoint, from_pubkey, to_pubkey, at, block_height, price]
+      properties:
+        kind: { type: string, enum: [assignment, transfer] }
+        txid: { $ref: "#/components/schemas/Txid" }
+        outpoint: { $ref: "#/components/schemas/Outpoint" }
+        from_pubkey:
+          oneOf:
+            - $ref: "#/components/schemas/PubKey"
+            - type: "null"
+        to_pubkey:
+          oneOf:
+            - $ref: "#/components/schemas/PubKey"
+            - type: "null"
+        at:
+          oneOf:
+            - { type: string, format: date-time }
+            - type: "null"
+        block_height:
+          oneOf:
+            - { type: integer, minimum: 0 }
+            - type: "null"
+        price:
+          oneOf:
+            - { type: number, minimum: 0 }
+            - type: "null"
+      additionalProperties: false
+    TransferReport:
+      type: object
+      required: [generated_at, event_id, transferred, transfers, tickets]
+      properties:
+        generated_at: { type: string, format: date-time }
+        event_id: { $ref: "#/components/schemas/Slug" }
+        transferred: { type: integer, minimum: 0, description: Tickets with at least one transfer }
+        transfers: { type: integer, minimum: 0, description: Transfers of all tickets }
+        tickets:
+          type: array
+          items:
+            type: object
+            required: [ticket_id, holder_pubkey, transfer_count, moves]
+            properties:
+              ticket_id: { $ref: "#/components/schemas/Outpoint" }
+              holder_pubkey:
+                oneOf:
+                  - $ref: "#/components/schemas/PubKey"
+                  - type: "null"
+              transfer_count: { type: integer, minimum: 0 }
+              moves:
+                type: array
+                items: { $ref: "#/components/schemas/ReportMove" }
+            additionalProperties: false
       additionalProperties: false
