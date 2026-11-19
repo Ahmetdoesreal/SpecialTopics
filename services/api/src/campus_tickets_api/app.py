@@ -19,6 +19,7 @@ from campus_tickets_api.gate.challenges import ChallengeStore, StoredChallenges
 from campus_tickets_api.gate.router import router as gate_router
 from campus_tickets_api.linked_data import router as linked_data_router
 from campus_tickets_api.mint.service import MintService
+from campus_tickets_api.reports.router import router as reports_router
 from campus_tickets_api.storage import StoreUnavailableError, store_from_env
 from campus_tickets_api.tickets.repository import InMemoryTicketRepository
 from campus_tickets_api.tickets.router import router as tickets_router
@@ -94,6 +95,7 @@ def create_app(
     app.include_router(transfers_router)
     app.include_router(gate_router)
     app.include_router(linked_data_router)
+    app.include_router(reports_router)
     return app
 
 
