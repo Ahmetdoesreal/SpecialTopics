@@ -193,3 +193,29 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* Live data and the event detail (MODEL-09) */
+.reports__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ct-color-primary, inherit);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.reports__event-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ct-space-sm) var(--ct-space-md);
+}
+
+.reports__detail {
+  display: grid;
+  gap: var(--ct-space-md);
+}
+
+.reports__detail h2 {
+  margin: 0;
+}

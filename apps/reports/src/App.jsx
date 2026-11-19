@@ -27,7 +27,7 @@ const SERIES = METRICS.map((key) => ({ key, label: METRIC_LABELS[key], color: SE
  * "Past" is judged at the report's own `generated_at`, so the numbers and
  * the attendance rate always describe the same moment.
  */
-export function App({ report = SAMPLE_REPORT }) {
+export function App({ report = SAMPLE_REPORT, live = false, onOpenEvent }) {
   const now = Date.parse(report.generated_at);
   const events = useMemo(() => eventsByDate(report), [report]);
   const withCheckins = events.filter((e) => checkinsFor(report, e.event_id).length > 0);
@@ -40,11 +40,21 @@ export function App({ report = SAMPLE_REPORT }) {
       <header className="reports__header">
         <h1>Raporlar</h1>
         <p className="reports__hint">
-          Örnek veri · {formatDate(report.generated_at)} itibarıyla
+          {live ? "Canlı veri" : "Örnek veri"} · {formatDate(report.generated_at)} itibarıyla
         </p>
       </header>
       <main className="reports__main">
         <StatTiles totals={totals(report, now)} />
+
+        {onOpenEvent && events.length > 0 && (
+          <nav className="reports__event-links" aria-label="Etkinlik ayrıntıları">
+            {events.map((e) => (
+              <button key={e.event_id} type="button" className="reports__link" onClick={() => onOpenEvent(e.event_id)}>
+                {e.name} ayrıntısı
+              </button>
+            ))}
+          </nav>
+        )}
 
         <ChartCard
           title="Etkinlik başına biletler"
@@ -71,10 +81,16 @@ export function App({ report = SAMPLE_REPORT }) {
               ]}
               rows={events.map((e) => ({
                 key: e.event_id,
-                name: e.name,
+                name: onOpenEvent ? (
+                  <button type="button" className="reports__link" onClick={() => onOpenEvent(e.event_id)}>
+                    {e.name}
+                  </button>
+                ) : (
+                  e.name
+                ),
                 date: formatDate(e.starts_at),
                 ...Object.fromEntries(METRICS.map((m) => [m, formatCount(e[m])])),
-                attendance: isPast(e, now) ? formatPercent(e.used / e.minted) : "—",
+                attendance: isPast(e, now) && e.minted > 0 ? formatPercent(e.used / e.minted) : "—",
               }))}
             />
           }
