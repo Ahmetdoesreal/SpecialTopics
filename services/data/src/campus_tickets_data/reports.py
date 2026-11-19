@@ -236,8 +236,13 @@ class HourlyEntries:
 
 
 def _floor_hour(moment: datetime, zone: tzinfo) -> datetime:
+    """Start of ``moment``'s local hour in ``zone``, as a UTC instant.
+
+    Keys are UTC instants because aware datetimes in the same zone compare by
+    wall clock and ignore ``fold``: the repeated hour of a DST change would merge.
+    """
     local = moment.astimezone(zone)
-    return local.replace(minute=0, second=0, microsecond=0)
+    return local.replace(minute=0, second=0, microsecond=0).astimezone(UTC)
 
 
 class TicketReport:
@@ -315,8 +320,7 @@ class TicketReport:
             moment = datetime.fromisoformat(row["at"])
             if moment.tzinfo is None:  # stored without an offset: taken as UTC
                 moment = moment.replace(tzinfo=UTC)
-            hour = _floor_hour(moment, tz)
-            gates = buckets.setdefault(hour, {})
+            gates = buckets.setdefault(_floor_hour(moment, tz), {})
             gate = row["gate"] or "unknown"
             gates[gate] = gates.get(gate, 0) + 1
         if not buckets:
@@ -324,14 +328,17 @@ class TicketReport:
         hours = sorted(buckets)
         if fill_gaps:
             # Step in UTC so a DST change neither repeats nor skips an hour.
-            first, last = hours[0].astimezone(UTC), hours[-1].astimezone(UTC)
-            hours, step = [], first
-            while step <= last:
-                hours.append(_floor_hour(step, tz))
+            filled, step = set(), hours[0]
+            while step <= hours[-1]:
+                filled.add(_floor_hour(step, tz))
                 step += timedelta(hours=1)
-            hours = sorted(set(hours))
+            hours = sorted(filled)
         return [
-            HourlyEntries(hour, sum(buckets.get(hour, {}).values()), dict(buckets.get(hour, {})))
+            HourlyEntries(
+                hour.astimezone(tz),
+                sum(buckets.get(hour, {}).values()),
+                dict(buckets.get(hour, {})),
+            )
             for hour in hours
         ]
 
