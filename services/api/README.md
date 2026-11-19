@@ -199,3 +199,17 @@ tutar:
   olmayan (doğrudan API deposuna eklenmiş) biletler bellek içi kayda düşer.
 - **< 2 sn**: düğüm takılsa bile yanıt süresi zaman aşımıyla sınırlıdır; test asılı bir TCP
   ucuyla bunu ölçer (`tests/api/test_gate_store.py`).
+
+## Rapor uçları (API-14)
+
+Üç uç da yalnızca `organizer` token'ıyla çağrılır (yoksa 401, kapı token'ıyla 403).
+Sayılar bellekteki bilet deposundan değil, store'daki RDF'ten (mint, hareket ve
+giriş kayıtları) SPARQL ile gelir (`campus_tickets_data.TicketReport`).
+
+| Uç | İçerik |
+|---|---|
+| `GET /reports/summary` | Her etkinlik (başlangıç sırasıyla) için `minted`, `transferred`, `used` (DATA-09) ve tüm etkinliklerin saatlik girişleri (UTC, DATA-10). Rapor ekranının okuduğu biçim. |
+| `GET /reports/events/{id}?tz=Europe/Istanbul` | Tek etkinliğin sayıları ve kapı başına saatlik girişleri, istenen IANA saat diliminde (varsayılan UTC; bilinmeyen dilim 422). |
+| `GET /reports/events/{id}/transfers` | Her biletin atama ve devirleri zincir sırasıyla: önceki/yeni sahip, txid, zaman, fiyat. |
+
+Bilinmeyen etkinlik 404'tür; hiç bilet basılmamış etkinlik sıfır sayılarla döner.
