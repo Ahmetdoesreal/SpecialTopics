@@ -85,6 +85,22 @@ Bileti mint edilmemiş etkinlikler `ticket_counts()` sonucunda yer almaz; `count
 bu etkinlikler için sıfır döner. Rapor ekranı (`apps/reports`, MODEL-08) bu sayıları
 gösterir.
 
+## Transfer geçmişi ve saatlik giriş dağılımı (DATA-10)
+
+`TicketReport` (`reports.py`) iki etkinlik sorgusu daha sunar; HTTP ucu `API-14`'tedir.
+
+- `transfer_history(event)`: etkinliğin her bileti (mint outpoint sırasıyla) ve
+  basımdan sonraki tüm hareketleri: atama, sonra devirler. Her hareket için önceki ve
+  yeni sahip, txid, outpoint, zaman, blok yüksekliği ve fiyat. Tek bir SPARQL sorgusu
+  (`transfer_history_query`) tüm satırları getirir; sıralama zaman damgasına değil
+  zincire göre yapılır (her çıktı bir öncekini harcar), zamanı kaydedilmemiş bir devir
+  de doğru yerine oturur. `transfer_count` ilk atamayı saymaz.
+- `hourly_entries(event, tz=UTC, fill_gaps=True)`: kapı girişleri saat başına ve kapı
+  başına (`by_gate`). Saatler Python'da sayılır, çünkü SPARQL 1.1 bir `dateTime`'ı başka
+  saat dilimine taşıyamaz (`checkin_times_query` yalnızca zamanları ve kapıları seçer).
+  Kovalar UTC anlarıyla anahtarlanır: yaz saati dönüşünde tekrarlanan yerel saat iki
+  ayrı satır olur. `fill_gaps` ilk ve son giriş arasındaki boş saatleri 0 ile doldurur.
+
 ## Repository sınıfları (DATA-02)
 
 v1 modülleri Oxigraph'a doğrudan (`store.oxigraph.query/update`) erişiyordu. Artık
