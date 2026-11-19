@@ -79,3 +79,17 @@ npm run dev --workspace @campus-tickets/organizer-panel
   `rel="noopener noreferrer"`). Önek `VITE_SIGNET_EXPLORER` (varsayılan
   `https://mempool.space/signet/tx/`); `none` bağlantıları kapatır (regtest). Yalnızca
   `http(s)` önekler ve 64 hex txid'ler bağlanır.
+
+## Etkinlik detayı (PANEL-08)
+
+"Etkinlik detayı" kartı mint edilmiş bir etkinliğin biletlerini `GET /tickets?event_id=`
+ile canlı gösterir (anahtar gerekmez). Kart açıkken liste 10 sn'de bir yenilenir; kapıdan
+geçen bir bilet sayfayı yenilemeden "Kullanılan" sayısına eklenir. "Yenile" hemen sorar.
+
+- **Sayılar**: basılan, satılan (atanmış ya da kullanılmış), devredilen (en az bir kez
+  sahip değiştirmiş), kullanılan ve satılanların kapıdan geçme oranı; altında kapasite,
+  atanmayı bekleyen ve geçersiz (yeniden basılmış) bilet sayısı.
+- **Tablo**: bilet no, durum, sahibin kısaltılmış anahtarı, devir sayısı, giriş saati ve
+  güncel çıktının işlemi (explorer bağlantısıyla). Süzgeçler: tümü, satılan, devredilen,
+  kullanılan, atanmamış, geçersiz.
+- Bir istek başarısız olursa son sayılar ekranda kalır ve hata ayrıca yazılır.
