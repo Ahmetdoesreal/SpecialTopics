@@ -11,7 +11,16 @@ from campus_tickets_data.checkin import (
 )
 from campus_tickets_data.nonces import ConsumeResult, IssuedNonce, NonceStore, nonce_iri
 from campus_tickets_data.provenance import ProvenanceLog
-from campus_tickets_data.reports import EventTicketCounts, TicketReport, ticket_counts_query
+from campus_tickets_data.reports import (
+    EventTicketCounts,
+    HourlyEntries,
+    TicketMove,
+    TicketReport,
+    TicketTransfers,
+    checkin_times_query,
+    ticket_counts_query,
+    transfer_history_query,
+)
 from campus_tickets_data.repositories import (
     EventRecordError,
     EventRepository,
@@ -35,6 +44,7 @@ __all__ = [
     "EventRepository",
     "EventSummary",
     "EventTicketCounts",
+    "HourlyEntries",
     "IssuedNonce",
     "NonceStore",
     "ProvenanceLog",
@@ -43,12 +53,16 @@ __all__ = [
     "TicketOutputRecord",
     "TicketOutputRepository",
     "TicketRecord",
+    "TicketMove",
     "TicketReport",
     "TicketRepository",
     "TicketStore",
+    "TicketTransfers",
     "UtxoSync",
     "UnknownTicketError",
     "checkin_iri",
+    "checkin_times_query",
     "nonce_iri",
     "ticket_counts_query",
+    "transfer_history_query",
 ]

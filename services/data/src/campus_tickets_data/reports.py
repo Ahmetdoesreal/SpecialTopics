@@ -20,7 +20,7 @@ DATA-10 adds two per-event queries:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime, timedelta, tzinfo
 from decimal import Decimal
 
 from rdflib import URIRef
@@ -196,6 +196,50 @@ def _chain_order(mint_output: str, moves: list[tuple[str | None, str, TicketMove
     return ordered + rest
 
 
+_CHECKIN_QUERY = """\
+PREFIX prov: <http://www.w3.org/ns/prov#>
+PREFIX ct: <https://campus-tickets.example/ns#>
+SELECT ?checkin ?at ?gate
+WHERE {
+  GRAPH ?g {
+    ?checkin a ct:CheckIn ; ct:forEvent <%(event)s> ; prov:endedAtTime ?at .
+    OPTIONAL { ?checkin ct:gateId ?gate }
+  }
+}
+ORDER BY ?at
+"""
+
+
+def checkin_times_query(event: URIRef | str) -> str:
+    """SPARQL for one event's check-in times and gates (one row per check-in).
+
+    The hours are counted in Python: SPARQL 1.1 cannot move a dateTime into
+    another time zone, and the report is read in the event's local time.
+    """
+    return _CHECKIN_QUERY % {"event": _event_iri(event)}
+
+
+@dataclass(frozen=True)
+class HourlyEntries:
+    """Check-ins in ``[hour, hour + 1h)``, local to the report's time zone."""
+
+    hour: datetime
+    count: int
+    by_gate: dict[str, int] = field(default_factory=dict)
+
+    def as_dict(self) -> dict:
+        return {
+            "hour": self.hour.isoformat().replace("+00:00", "Z"),
+            "count": self.count,
+            "by_gate": dict(sorted(self.by_gate.items())),
+        }
+
+
+def _floor_hour(moment: datetime, zone: tzinfo) -> datetime:
+    local = moment.astimezone(zone)
+    return local.replace(minute=0, second=0, microsecond=0)
+
+
 class TicketReport:
     """Read-only report queries over a TicketStore."""
 
@@ -255,6 +299,40 @@ class TicketReport:
         return [
             TicketTransfers(mint, tuple(_chain_order(mint_output, moves)))
             for mint, (mint_output, moves) in sorted(tickets.items(), key=_mint_sort_key)
+        ]
+
+    def hourly_entries(
+        self, event: URIRef | str, *, tz: tzinfo = UTC, fill_gaps: bool = True
+    ) -> list[HourlyEntries]:
+        """Gate check-ins per hour, first to last entry hour, in ``tz``.
+
+        With ``fill_gaps`` the hours with no entry between them are listed with
+        count 0, so a chart's x axis has no holes. No check-ins -> ``[]``.
+        """
+        rows = self.store.select(checkin_times_query(event))
+        buckets: dict[datetime, dict[str, int]] = {}
+        for row in rows:
+            moment = datetime.fromisoformat(row["at"])
+            if moment.tzinfo is None:  # stored without an offset: taken as UTC
+                moment = moment.replace(tzinfo=UTC)
+            hour = _floor_hour(moment, tz)
+            gates = buckets.setdefault(hour, {})
+            gate = row["gate"] or "unknown"
+            gates[gate] = gates.get(gate, 0) + 1
+        if not buckets:
+            return []
+        hours = sorted(buckets)
+        if fill_gaps:
+            # Step in UTC so a DST change neither repeats nor skips an hour.
+            first, last = hours[0].astimezone(UTC), hours[-1].astimezone(UTC)
+            hours, step = [], first
+            while step <= last:
+                hours.append(_floor_hour(step, tz))
+                step += timedelta(hours=1)
+            hours = sorted(set(hours))
+        return [
+            HourlyEntries(hour, sum(buckets.get(hour, {}).values()), dict(buckets.get(hour, {})))
+            for hour in hours
         ]
 
 
