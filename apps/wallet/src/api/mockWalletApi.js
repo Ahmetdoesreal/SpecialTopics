@@ -1,10 +1,15 @@
 // In-memory stand-in for the wallet's endpoints, shaped by contracts/openapi.yaml.
 // It applies the same resale rules as services/api (API-07) so the transfer
 // form can be built and tested before the wallet talks to a running server.
+import { buildTransferPsbt, holderSignatureValid } from "../transfers/transferPsbt.js";
 import { ticketBlock, transfersLeft } from "../transfers/transferRules.js";
 import { ApiError } from "./walletApi.js";
 
 const PUBKEY = /^0[23][0-9a-f]{64}$/;
+// The mock club key (secp256k1 generator) and the lock height of fixture tickets without one.
+export const MOCK_CLUB_PUBKEY = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
+export const MOCK_LOCK_HEIGHT = 250_000;
+const OPEN = ["pending", "flagged"];
 
 const clone = (value) => structuredClone(value);
 
@@ -40,17 +45,20 @@ function defaultHistory(ticket) {
 
 /**
  * `tickets`: Ticket[]; `events`: Event[]. `now` gives the request time,
- * `newId` the request id (both injectable for tests).
+ * `newId` the request id (both injectable for tests). `flagTransfer(request)`
+ * returns API-08 flags ([{code, message}]) for a transfer to hold for an organizer.
  */
 export function createMockWalletApi({
   tickets = [],
   events = [],
   now = () => new Date(),
   newId = randomUuid,
+  flagTransfer = () => [],
 } = {}) {
   const ticketMap = new Map(tickets.map((t) => [t.id, clone(t)]));
   const eventMap = new Map(events.map((e) => [e.id, clone(e)]));
   const requests = [];
+  const stamp = () => now().toISOString().replace(/\.\d{3}Z$/, "Z");
 
   function notFound(what, id) {
     return new ApiError(404, {
@@ -119,7 +127,7 @@ export function createMockWalletApi({
           errors: rules.map((r) => ({ ...r, message: r.code })),
         });
       }
-      const pending = requests.find((r) => r.ticket_id === ticketId && r.status === "pending");
+      const pending = requests.find((r) => r.ticket_id === ticketId && OPEN.includes(r.status));
       if (pending) {
         throw new ApiError(409, {
           type: "/problems/conflict",
@@ -129,6 +137,13 @@ export function createMockWalletApi({
           detail: `ticket ${ticketId} already has pending transfer request ${pending.id}`,
         });
       }
+      const move = buildTransferPsbt({
+        outpoint: ticket.outpoint,
+        holder: ticket.holder_pubkey,
+        club: MOCK_CLUB_PUBKEY,
+        lockHeight: ticket.lock_height ?? MOCK_LOCK_HEIGHT,
+        to: body.to_pubkey,
+      });
       const created = {
         id: newId(),
         ticket_id: ticketId,
@@ -138,10 +153,56 @@ export function createMockWalletApi({
         currency: event.currency,
         status: "pending",
         transfer_number: (ticket.transfer_count ?? 0) + 1,
-        created_at: now().toISOString().replace(/\.\d{3}Z$/, "Z"),
+        created_at: stamp(),
+        psbt: move.psbt,
+        txid: move.txid,
       };
       requests.push(created);
       return clone(created);
+    },
+
+    async getTransfer(transferId) {
+      const found = requests.find((r) => r.id === transferId);
+      if (!found) throw notFound("transfer request", transferId);
+      return clone(found);
+    },
+
+    /** Checks the holder's signature like services/api (API-08), then completes or flags. */
+    async submitTransferPsbt(transferId, psbt) {
+      const found = requests.find((r) => r.id === transferId);
+      if (!found) throw notFound("transfer request", transferId);
+      if (found.status !== "pending") {
+        throw new ApiError(409, {
+          type: "/problems/conflict",
+          title: "Conflict",
+          status: 409,
+          code: "transfer_not_pending",
+          detail: `transfer request ${transferId} is ${found.status}`,
+        });
+      }
+      const ticket = ticketMap.get(found.ticket_id);
+      if (typeof psbt !== "string" || !holderSignatureValid(psbt, ticket.outpoint, found.from_pubkey)) {
+        throw new ApiError(422, {
+          type: "/problems/invalid-psbt",
+          title: "The signed PSBT is not acceptable",
+          status: 422,
+          code: "invalid_psbt",
+          errors: [{ field: "/psbt", code: "bad_holder_signature", message: "bad_holder_signature" }],
+        });
+      }
+      const flags = flagTransfer(clone(found)) ?? [];
+      if (flags.length > 0) {
+        Object.assign(found, { status: "flagged", flags, flagged_at: stamp() });
+        return clone(found);
+      }
+      ticketMap.set(ticket.id, {
+        ...ticket,
+        holder_pubkey: found.to_pubkey,
+        outpoint: `${found.txid}:0`,
+        transfer_count: (ticket.transfer_count ?? 0) + 1,
+      });
+      Object.assign(found, { status: "completed", completed_at: stamp() });
+      return clone(found);
     },
 
     /** Mock-only: the requests made so far. */

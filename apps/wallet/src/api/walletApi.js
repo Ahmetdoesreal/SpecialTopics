@@ -60,5 +60,14 @@ export function createWalletApi({ baseUrl = "/api", fetch = globalThis.fetch, ti
         method: "POST",
         body: { to_pubkey, price },
       }),
+    /** GET /transfers/{id} -> TransferRequest (status pending/flagged/completed/rejected). */
+    getTransfer: (transferId) => get(`/transfers/${encodeURIComponent(transferId)}`),
+    /**
+     * POST /transfers/{id}/psbt with the holder-signed PSBT (WALLET-11) ->
+     * TransferRequest: 200 completed (broadcast) or 202 flagged (waits for an organizer);
+     * 422 invalid_psbt / rule_violation, 409 transfer_not_pending / ticket_changed.
+     */
+    submitTransferPsbt: (transferId, psbt) =>
+      request(`/transfers/${encodeURIComponent(transferId)}/psbt`, { method: "POST", body: { psbt } }),
   };
 }
