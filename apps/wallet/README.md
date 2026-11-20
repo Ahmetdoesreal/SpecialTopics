@@ -123,3 +123,39 @@ sırasıyla uygular (`gate/gateMessage.js`, `checkChallenge` / `readChallenge`):
   gösterir: işlem türü (basıldı, atandı, devredildi), tarih, devir fiyatı, sahibi
   (sizseniz "siz", değilse kısaltılmış anahtar) ve işlemin txid'i. Liste yalnızca
   istenince yüklenir; hata olursa "Tekrar dene" ile yeniden istenir.
+
+## Devir PSBT'sini imzalama (WALLET-11)
+
+Devir isteği kabul edilince (`POST /tickets/{id}/transfers`, API-08) yanıt kulübün
+kurduğu PSBT'yi taşır. Cüzdan onu `bitcoinjs-lib` ile okur ve **imzalamadan önce**
+denetler (`src/transfers/transferPsbt.js`):
+
+* bir girdi tam olarak biletin şu anki outpoint'ini harcar; girdinin witness
+  script'i bilet script'idir (`OP_IF <sahip> OP_CHECKSIGVERIFY <kulüp> OP_CHECKSIG
+  OP_ELSE <kilit> OP_CLTV OP_DROP <sahip> OP_CHECKSIG OP_ENDIF`) ve sahip bu
+  cüzdanın anahtarıdır, kilit yüksekliği biletinkidir, tutar 1000 sat'tır;
+* 0. çıktı aynı script'in yalnızca sahibi alıcının anahtarıyla değiştirilmiş
+  hâlinin P2WSH'idir (aynı kulüp anahtarı, aynı kilit, 1000 sat);
+* imzasız işlemin txid'i isteğin `txid`'idir; bilet girdisi daha önce imzalanmamıştır.
+
+Uymayan PSBT imzalanmaz (`PsbtCheckError`, kod: `not_my_ticket`,
+`wrong_new_holder`, `wrong_txid`, …) ve ekranda "İşlem imzalanmadı." görünür.
+Uyan PSBT'de yalnızca bilet girdisi imzalanır: BIP143, `SIGHASH_ALL`, düşük S
+(noble secp256k1), imza `validateSignaturesOfInput` ile doğrulanır. Özel anahtar
+kayıtlı ifadeden yalnızca imza için türetilir ve hemen silinir. Ücret girdileri
+ve para üstü kulübündür, onları kulüp imzalar.
+
+İmzalı PSBT `POST /transfers/{id}/psbt` ile gönderilir. Sonuç:
+
+| Yanıt | Ekran |
+| --- | --- |
+| 200 `completed` | "Bilet devredildi." ve işlem kimliği |
+| 202 `flagged` | "Organizatör onayı bekleniyor." ve bayrakların açıklaması |
+| 422 / 409 | Sunucunun nedeni (ör. "Bilet bu arada başka bir işlemle taşındı.") |
+| ağ hatası, 502 | "Tekrar dene": aynı imza yeniden gönderilir, yeniden imzalanmaz |
+
+`bitcoinjs-lib` için tarih istisnası `7.0.2` sürümüyle sınırlıdır. Bu sürüm
+7 Eylül 2026'da yayımlandı ve [GHSA-8vv3-6qpc-gpw6](https://github.com/advisories/GHSA-8vv3-6qpc-gpw6)
+düzeltmesini içerir. Cüzdan tam sürümün npm tarball adresini kullanır. Lockfile
+paketin bütünlük değerini kaydeder. npm, diğer paketleri ve alt bağımlılıkları
+5 Haziran 2026 kesimine göre çözmeye devam eder.
