@@ -73,7 +73,7 @@ Every broken rule is listed in a `422` with `code: rule_violation`:
 A malformed body is `422 validation_failed`, a second pending request for the same
 ticket is `409 transfer_pending`. In v1 the rules read the in-memory ticket state
 written by assignment and the gate (API-10); v2 reads the Oxigraph store. The
-request is completed by the signed PSBT in API-08.
+request is completed by the signed PSBT (API-08, below).
 
 ## Device tokens and roles (API-13)
 
@@ -213,3 +213,40 @@ giriş kayıtları) SPARQL ile gelir (`campus_tickets_data.TicketReport`).
 | `GET /reports/events/{id}/transfers` | Her biletin atama ve devirleri zincir sırasıyla: önceki/yeni sahip, txid, zaman, fiyat. |
 
 Bilinmeyen etkinlik 404'tür; hiç bilet basılmamış etkinlik sıfır sayılarla döner.
+
+## Devir PSBT'si, olağandışı geçmiş ve organizatör onayı (API-08)
+
+Devir üç adımdır:
+
+1. `POST /tickets/{id}/transfers` kuralları denetler (API-07) ve kulüp cüzdanı
+   devir PSBT'sini kurar (CHAIN-07). Yanıttaki `psbt` sahibin imzalayacağı
+   PSBT'dir, `txid` devrin işlemi (bilet `txid:0`'a geçer). Ücret girdileri bu
+   devir için kilitli kalır. Zincir hatası 502'dir.
+2. Cüzdan imzalı PSBT'yi `POST /transfers/{id}/psbt` ile `{psbt}` olarak gönderir
+   (herkese açık uç; `GET /transfers/{id}` isteği ve durumunu verir). Zincir
+   servisi PSBT'nin tam olarak bu devir olduğunu ve sahibin imzasının geçerli
+   olduğunu yayınlamadan denetler (CHAIN-08). Bozuk ya da başka bir devrin
+   PSBT'si `422 invalid_psbt`'dir; nedeni `errors[0].code`'dadır
+   (`not_this_move`, `holder_signature_missing`, `bad_holder_signature`,
+   `invalid_psbt`). Kurallar yeniden denetlenir; bilet bu arada taşındıysa
+   `409 ticket_changed` döner.
+3. Geçmiş olağansa kulüp ortak imzayı atar, işlemi yayınlar, bileti ve PROV-O
+   geçmişini (fiyatla) günceller: `200`, durum `completed`. Olağandışıysa işlem
+   yayınlanmaz, durum `flagged` olur (`202`) ve `flags` alanı dolar:
+
+| Bayrak | Ne zaman |
+| --- | --- |
+| `rapid_resale` | Bilet son kez 1 saatten kısa süre önce taşındı |
+| `bounce_back` | Yeni anahtar bu bileti daha önce tuttu (A → B → A) |
+| `bulk_buyer` | Yeni anahtarın bu etkinlikte zaten 4 ya da daha çok bileti var |
+
+Organizatör (`organizer` token'ı) bekleyenleri `GET /transfers?status=flagged`
+ile görür. `POST /transfers/{id}/approve` saklanan imzalı PSBT'yi ortak imzalayıp
+yayınlar; zincir hatasında istek `flagged` kalır. `POST /transfers/{id}/reject`
+isteği `rejected` yapar, bilet sahibinde kalır ve kulüp cüzdanındaki ücret
+girdilerinin kilidi açılır. Karar verilmiş ya da henüz `pending` olan istek
+`409`'dur.
+
+Gerçek zincirde (`BitcoindChain`) kulüp anahtarı cüzdanın tanımlayıcılarından bir
+kez okunur (`ClubSigner.from_wallet`). Mock zincirde PSBT base64 JSON'dur;
+`MockChain.sign_as_holder(psbt, pubkey)` cüzdanın imzasını taklit eder.
