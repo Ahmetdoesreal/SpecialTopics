@@ -25,6 +25,7 @@ from campus_tickets_api.tickets.repository import InMemoryTicketRepository
 from campus_tickets_api.tickets.router import router as tickets_router
 from campus_tickets_api.transfers.repository import InMemoryTransferRepository
 from campus_tickets_api.transfers.router import router as transfers_router
+from campus_tickets_api.transfers.router import transfers_router as transfer_requests_router
 
 API_VERSION = "0.1.0"
 
@@ -93,6 +94,7 @@ def create_app(
     app.include_router(events_router)
     app.include_router(tickets_router)
     app.include_router(transfers_router)
+    app.include_router(transfer_requests_router)
     app.include_router(gate_router)
     app.include_router(linked_data_router)
     app.include_router(reports_router)
