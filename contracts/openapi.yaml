@@ -386,7 +386,10 @@ paths:
         and only an assigned ticket that has not been used can move.
         Rule failures are 422 with `code: rule_violation` and one entry per
         broken rule in `errors`. A ticket has at most one pending request.
-        The accepted request waits for the signed PSBT (API-08).
+        The accepted request carries the transfer PSBT (`psbt`, CHAIN-07) for the
+        holder's wallet to sign and send to POST /transfers/{transfer_id}/psbt;
+        the club wallet's fee inputs stay locked for it. A chain failure building
+        it is 502.
       requestBody:
         required: true
         content:
@@ -411,9 +414,147 @@ paths:
                 status: pending
                 transfer_number: 1
                 created_at: "2027-05-01T10:00:00Z"
+                psbt: "cHNidP8BAH0CAAAAAQ=="
+                txid: "9f2c45e1d3b8a07c6e5f4d3c2b1a0918273645546372819a0b1c2d3e4f506172"
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/RuleViolation" }
+        "502": { $ref: "#/components/responses/ChainError" }
+
+  /transfers:
+    get:
+      tags: [tickets]
+      operationId: listTransferRequests
+      security: [{ bearerAuth: [] }]
+      x-roles: [organizer]
+      summary: Transfer requests, e.g. the flagged ones waiting for a decision
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [pending, flagged, completed, rejected, cancelled]
+      responses:
+        "200":
+          description: Requests, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/TransferRequest" }
+                additionalProperties: false
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /transfers/{transfer_id}:
+    parameters:
+      - $ref: "#/components/parameters/TransferId"
+    get:
+      tags: [tickets]
+      operationId: getTransferRequest
+      summary: A transfer request, its PSBT to sign and its status
+      responses:
+        "200":
+          description: The request
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransferRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /transfers/{transfer_id}/psbt:
+    parameters:
+      - $ref: "#/components/parameters/TransferId"
+    post:
+      tags: [tickets]
+      operationId: submitTransferPsbt
+      summary: Hand in the holder-signed transfer PSBT
+      description: |
+        The PSBT must be exactly the requested move (same inputs and outputs as
+        `psbt`) with a valid signature of the current holder; otherwise 422
+        `invalid_psbt` with the reason in `errors[0].code` (`not_this_move`,
+        `holder_signature_missing`, `bad_holder_signature`, `invalid_psbt`, ...).
+        The resale rules are checked again, and 409 `ticket_changed` if the
+        ticket moved meanwhile.
+
+        A transfer with an unusual history is not broadcast: it becomes `flagged`
+        (202) with its `flags` (`rapid_resale`: moved less than an hour ago;
+        `bounce_back`: the new key held it before; `bulk_buyer`: the new key
+        already holds 4 or more tickets of the event) and waits for an organizer.
+        Any other is co-signed by the club, broadcast and recorded (200, `completed`
+        with the broadcast `txid`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SignedPsbt" }
+      responses:
+        "200":
+          description: Co-signed and broadcast
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransferRequest" }
+        "202":
+          description: Flagged for an organizer's decision
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransferRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/RuleViolation" }
+        "502": { $ref: "#/components/responses/ChainError" }
+
+  /transfers/{transfer_id}/approve:
+    parameters:
+      - $ref: "#/components/parameters/TransferId"
+    post:
+      tags: [tickets]
+      operationId: approveTransfer
+      security: [{ bearerAuth: [] }]
+      x-roles: [organizer]
+      summary: Approve a flagged transfer, co-sign and broadcast it
+      description: |
+        Only a `flagged` request (else 409 `transfer_not_flagged`). The ticket must
+        not have moved and the rules must still hold. A chain failure (502) keeps
+        the request flagged.
+      responses:
+        "200":
+          description: Broadcast; the request is `completed`
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransferRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/RuleViolation" }
+        "502": { $ref: "#/components/responses/ChainError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /transfers/{transfer_id}/reject:
+    parameters:
+      - $ref: "#/components/parameters/TransferId"
+    post:
+      tags: [tickets]
+      operationId: rejectTransfer
+      security: [{ bearerAuth: [] }]
+      x-roles: [organizer]
+      summary: Reject a flagged transfer; the ticket stays with its holder
+      description: The club wallet unlocks the transfer's fee inputs.
+      responses:
+        "200":
+          description: The request is `rejected`
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransferRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /gate/challenge:
     post:
@@ -553,6 +694,11 @@ components:
       required: true
       description: Mint outpoint `txid:vout`; stable for the ticket's whole life.
       schema: { $ref: "#/components/schemas/Outpoint" }
+    TransferId:
+      name: transfer_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
 
   responses:
     ChainError:
@@ -762,13 +908,42 @@ components:
         currency: { type: string, pattern: "^[A-Z]{3}$" }
         status:
           type: string
-          enum: [pending, completed, rejected, cancelled]
+          enum: [pending, flagged, completed, rejected, cancelled]
         transfer_number:
           type: integer
           minimum: 1
           maximum: 3
           description: Which transfer of the ticket this will be (1st, 2nd or 3rd).
         created_at: { type: string, format: date-time }
+        psbt:
+          type: string
+          description: The unsigned transfer PSBT (base64) for the holder to sign
+        txid:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: The transfer transaction; the ticket moves to txid:0
+        flags:
+          type: array
+          description: Why the transfer waits for an organizer (status flagged)
+          items:
+            type: object
+            required: [code, message]
+            properties:
+              code: { type: string, enum: [rapid_resale, bounce_back, bulk_buyer] }
+              message: { type: string }
+            additionalProperties: false
+        flagged_at: { type: string, format: date-time }
+        completed_at: { type: string, format: date-time }
+        decided_at:
+          type: string
+          format: date-time
+          description: When an organizer approved or rejected the flagged transfer
+      additionalProperties: false
+    SignedPsbt:
+      type: object
+      required: [psbt]
+      properties:
+        psbt: { type: string, minLength: 1, maxLength: 100000, description: base64 PSBT }
       additionalProperties: false
 
     Ticket:

@@ -13,6 +13,8 @@ PUBLIC = {
     "getTicketDocument",
     "getTransactionDocument",
     "requestTicketTransfer",
+    "getTransferRequest",
+    "submitTransferPsbt",
 }
 
 

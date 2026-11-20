@@ -93,7 +93,9 @@ def test_accepted_request(api, ticket_id):
     assert (request["price"], request["currency"]) == (20000, "TRY")
     assert (request["status"], request["transfer_number"]) == ("pending", 1)
     assert request["created_at"] == "2027-05-01T10:00:00Z"
-    assert api.app.state.transfers.get(request["id"]) == request
+    stored = api.app.state.transfers.get(request["id"])
+    assert {k: v for k, v in stored.items() if not k.startswith("_")} == request
+    assert request["psbt"] and len(request["txid"]) == 64  # API-08: the PSBT to sign
 
 
 def test_a_gift_is_allowed(api, ticket_id):
