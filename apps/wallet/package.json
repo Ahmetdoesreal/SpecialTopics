@@ -15,6 +15,7 @@
     "@noble/hashes": "2.2.0",
     "@scure/bip32": "2.2.0",
     "@scure/bip39": "2.2.0",
+    "bitcoinjs-lib": "https://registry.npmjs.org/bitcoinjs-lib/-/bitcoinjs-lib-7.0.2.tgz",
     "react": "19.1.0",
     "react-dom": "19.1.0"
   },
