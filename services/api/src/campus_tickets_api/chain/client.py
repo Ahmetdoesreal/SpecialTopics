@@ -49,6 +49,31 @@ class Reissued:
         return f"{self.replacement_txid}:{self.replacement_vout}"
 
 
+@dataclass(frozen=True)
+class TransferPsbt:
+    """An unsigned transfer move (CHAIN-07) for the current holder to sign.
+
+    ``txid`` is fixed before signing (segwit); the ticket lands at ``txid:0``.
+    """
+
+    psbt: str
+    txid: str
+
+
+# ChainError codes from complete_transfer that mean "the PSBT is wrong" (422 for the
+# caller), as opposed to the chain failing (502).
+PSBT_REFUSALS = frozenset(
+    {
+        "invalid_psbt",
+        "not_this_move",
+        "holder_signature_missing",
+        "bad_holder_signature",
+        "already_signed",
+        "fee_too_high",
+    }
+)
+
+
 class ChainClient(Protocol):
     def tip_height(self) -> int:
         """Current best block height."""
@@ -74,6 +99,35 @@ class ChainClient(Protocol):
 
         Must answer fast (the gate waits); raises ChainError when it cannot tell.
         """
+
+    def build_transfer(
+        self, outpoint: str, holder_pubkey: str, lock_height: int, to_pubkey: str
+    ) -> TransferPsbt:
+        """The PSBT that moves the ticket at ``outpoint`` to ``to_pubkey`` (API-08).
+
+        The club wallet adds and locks the fee inputs; the new output keeps the
+        ticket's ``lock_height``.
+        """
+
+    def complete_transfer(
+        self,
+        psbt: str,
+        outpoint: str,
+        holder_pubkey: str,
+        lock_height: int,
+        to_pubkey: str,
+        *,
+        broadcast: bool = True,
+    ) -> str:
+        """Check the holder-signed PSBT, co-sign, finalize, and broadcast if asked.
+
+        Returns the new ticket outpoint (``txid:0``). A PSBT that is not the
+        expected move or lacks a valid holder signature raises ChainError with a
+        code in ``PSBT_REFUSALS``; ``broadcast=False`` only checks (flagged transfers).
+        """
+
+    def release_transfer(self, psbt: str) -> None:
+        """Unlock the fee inputs of a transfer that will not be broadcast."""
 
     def reissue(
         self, voided_outpoint: str, holder_pubkey: str | None, lock_height: int | None

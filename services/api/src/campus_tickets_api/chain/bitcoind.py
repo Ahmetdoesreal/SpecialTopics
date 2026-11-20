@@ -7,7 +7,11 @@ wallet on a regtest or signet node:
 - ``wait_confirmed``: polls until the transaction has ``min_confirmations``;
 - ``assign``: builds the move PSBT (CHAIN-07), the club wallet signs alone
   (its key controls the mint output), finalizes and broadcasts;
-- ``reissue``: checks the lost ticket's output and mints one replacement (CHAIN-14).
+- ``reissue``: checks the lost ticket's output and mints one replacement (CHAIN-14);
+- ``build_transfer`` / ``complete_transfer`` / ``release_transfer`` (API-08): the
+  transfer PSBT for the holder to sign (CHAIN-07), then the club's co-signature,
+  fee inputs, finalize and broadcast (CHAIN-08). The club key is read from the
+  wallet's descriptors once (``ClubSigner.from_wallet``).
 
 Every failure (RPC error, policy rejection, timeout) is a ``ChainError`` so the
 routes answer 502 without knowing which layer failed.
@@ -25,14 +29,23 @@ from collections.abc import Callable, Mapping
 from decimal import Decimal
 from typing import Any
 
+from campus_tickets_chain.club_signer import ClubSigner, SignerError
+from campus_tickets_chain.cosign import CosignError, cosign_move
 from campus_tickets_chain.mint import MintError, mint_tickets
 from campus_tickets_chain.move import MoveError, TicketInput, build_move_psbt, release_move
+from campus_tickets_chain.psbt import Psbt, PsbtError
 from campus_tickets_chain.reissue import ReissueError, reissue_ticket
 from campus_tickets_chain.rpc import BitcoinRpc, RpcError
 from campus_tickets_chain.ticket_script import TicketScript
 from campus_tickets_chain.tx import TICKET_OUTPUT_VALUE_SAT
 
-from campus_tickets_api.chain.client import ChainClient, ChainError, MintedOutputs, Reissued
+from campus_tickets_api.chain.client import (
+    ChainClient,
+    ChainError,
+    MintedOutputs,
+    Reissued,
+    TransferPsbt,
+)
 from campus_tickets_api.chain.mock import MockChain
 
 _FAILURES = (RpcError, MintError, MoveError, OSError)
@@ -51,6 +64,7 @@ class BitcoindChain:
         sleep: Callable[[float], None] = time.sleep,
         monotonic: Callable[[], float] = time.monotonic,
         lookup: Any = None,
+        signer: ClubSigner | None = None,
     ) -> None:
         self.wallet = wallet
         # Gate lookups need a short timeout; the wallet client waits for funding/signing.
@@ -62,6 +76,28 @@ class BitcoindChain:
         self.poll_interval_s = poll_interval_s
         self._sleep = sleep
         self._monotonic = monotonic
+        self._signer: ClubSigner | None = signer
+
+    def _club_signer(self) -> ClubSigner:
+        if self._signer is None:
+            try:
+                network = self.wallet.call("getblockchaininfo")["chain"]
+                self._signer = ClubSigner.from_wallet(
+                    self.wallet, self.club_pubkey, network=network
+                )
+            except (*_FAILURES, SignerError) as exc:
+                raise ChainError(f"the club key is not available: {exc}") from exc
+        return self._signer
+
+    def _scripts(self, holder_pubkey: str, lock_height: int, to_pubkey: str):
+        try:
+            current = TicketScript.from_hex(holder_pubkey, self.club_pubkey, lock_height)
+            new = TicketScript.from_hex(to_pubkey, self.club_pubkey, lock_height)
+        except ValueError as exc:
+            raise ChainError(
+                f"cannot build the ticket scripts: {exc}", code="not_this_move"
+            ) from exc
+        return current, new
 
     def tip_height(self) -> int:
         try:
@@ -138,6 +174,67 @@ class BitcoindChain:
             raise ChainError(f"node unreachable: {exc}", code="unavailable") from exc
         except (RpcError, ValueError) as exc:
             raise ChainError(f"cannot look up {outpoint}: {exc}") from exc
+
+    def build_transfer(
+        self, outpoint: str, holder_pubkey: str, lock_height: int, to_pubkey: str
+    ) -> TransferPsbt:
+        current, _ = self._scripts(holder_pubkey, lock_height, to_pubkey)
+        ticket = TicketInput.holder_output(outpoint, current, TICKET_OUTPUT_VALUE_SAT)
+        try:
+            move = build_move_psbt(
+                self.wallet,
+                ticket,
+                to_pubkey,
+                self.club_pubkey,
+                lock_height,
+                fee_rate_sat_vb=self.fee_rate_sat_vb,
+            )
+        except (*_FAILURES, ValueError) as exc:
+            raise ChainError(f"cannot build the transfer of {outpoint}: {exc}") from exc
+        return TransferPsbt(move.base64, move.txid)
+
+    def complete_transfer(
+        self,
+        psbt: str,
+        outpoint: str,
+        holder_pubkey: str,
+        lock_height: int,
+        to_pubkey: str,
+        *,
+        broadcast: bool = True,
+    ) -> str:
+        current, new = self._scripts(holder_pubkey, lock_height, to_pubkey)
+        ticket = TicketInput.holder_output(outpoint, current, TICKET_OUTPUT_VALUE_SAT)
+        try:
+            result = cosign_move(
+                self.wallet,
+                psbt,
+                ticket,
+                new,
+                self._club_signer(),
+                current=current,
+                broadcast=broadcast,
+            )
+        except CosignError as exc:
+            raise ChainError(str(exc), code=exc.code) from exc
+        except (*_FAILURES, ValueError) as exc:
+            raise ChainError(f"transfer of {outpoint} failed: {exc}") from exc
+        return result.ticket_outpoint
+
+    def release_transfer(self, psbt: str) -> None:
+        """Unlock the PSBT's inputs that the wallet locked when it was built."""
+        try:
+            parsed = Psbt.from_base64(psbt)
+            locked = {(c["txid"], c["vout"]) for c in self.wallet.call("listlockunspent")}
+            coins = [
+                {"txid": i.prevout.txid, "vout": i.prevout.vout}
+                for i in parsed.tx.inputs
+                if (i.prevout.txid, i.prevout.vout) in locked
+            ]
+            if coins:
+                self.wallet.call("lockunspent", True, coins)
+        except (*_FAILURES, PsbtError) as exc:
+            raise ChainError(f"cannot release the transfer's inputs: {exc}") from exc
 
     def reissue(
         self, voided_outpoint: str, holder_pubkey: str | None, lock_height: int | None
