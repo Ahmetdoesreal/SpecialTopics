@@ -1,6 +1,6 @@
 import { Button, Card, Notice, QrScanner, TextField } from "@campus-tickets/ui";
 import { useEffect, useState } from "react";
-import { NetworkError } from "../api/walletApi.js";
+import { ApiError, NetworkError } from "../api/walletApi.js";
 import { CAMERA_TEXT, useCameraStream } from "../gate/useCameraStream.js";
 import { shortTicketId } from "../tickets/TicketList.jsx";
 import {
@@ -12,6 +12,7 @@ import {
   serverErrors,
   transfersLeft,
 } from "./transferRules.js";
+import { PsbtCheckError } from "./transferPsbt.js";
 
 const shortKey = (key) => `${key.slice(0, 6)}…${key.slice(-4)}`;
 
@@ -54,14 +55,26 @@ function KeyScanner({ cameraProps, onKey, onClose }) {
   );
 }
 
-function RequestSent({ request, onClose }) {
+export const FLAG_TEXT = {
+  rapid_resale: "Bilet kısa süre önce el değiştirdi.",
+  bounce_back: "Alıcı bu bileti daha önce tutmuştu.",
+  bulk_buyer: "Alıcının bu etkinlikte zaten çok sayıda bileti var.",
+};
+
+export const SIGN_ERROR_TEXT = {
+  invalid_psbt: "Sunucudan gelen işlem okunamadı.",
+  ticket_input_missing: "İşlem bu bileti harcamıyor.",
+  not_my_ticket: "İşlemdeki bilet bu cüzdanın anahtarına ait değil.",
+  wrong_new_holder: "İşlem bileti girdiğiniz alıcıya göndermiyor.",
+  wrong_ticket_value: "İşlemdeki bilet tutarı beklenen değil.",
+  wrong_txid: "İşlem, devir isteğinin adını verdiği işlem değil.",
+  already_signed: "İşlem zaten imzalanmış.",
+  signing_failed: "İmza doğrulanamadı.",
+};
+
+function TransferFacts({ request }) {
   return (
-    <Card title="Devir isteği gönderildi">
-      <Notice tone="success" title="İstek alındı, beklemede.">
-        Bilet, alıcının onayı ve zincirdeki işlem tamamlanınca devredilir. O zamana kadar bilet
-        sizde kalır.
-      </Notice>
-      <dl className="wallet__facts">
+    <dl className="wallet__facts">
         <dt>Alıcı</dt>
         <dd>
           <code>{shortKey(request.to_pubkey)}</code>
@@ -72,8 +85,93 @@ function RequestSent({ request, onClose }) {
         <dd>
           {request.transfer_number}. devir (en çok {MAX_TRANSFERS})
         </dd>
-      </dl>
-      <Button fullWidth onClick={onClose}>
+      {request.status === "completed" && request.txid && (
+        <>
+          <dt>İşlem</dt>
+          <dd>
+            <code>{shortKey(request.txid)}</code>
+          </dd>
+        </>
+      )}
+    </dl>
+  );
+}
+
+function submitErrorText(error) {
+  if (error instanceof NetworkError) return "Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.";
+  if (error instanceof ApiError) {
+    const code = error.problem?.code;
+    if (code === "invalid_psbt") return "Sunucu imzalı işlemi kabul etmedi.";
+    if (code === "ticket_changed") return "Bilet bu arada başka bir işlemle taşındı.";
+    if (code === "rule_violation") return "Devir artık kurallara uymuyor (bilet kullanılmış ya da hak dolmuş olabilir).";
+    if (code === "transfer_not_pending") return "Bu devir isteği artık beklemede değil.";
+    if (error.status === 502) return "Zincir işlemi şu an yapılamadı. Biraz sonra tekrar deneyin.";
+  }
+  return "İmzalı işlem gönderilemedi.";
+}
+
+/** After the request: sign the PSBT and hand it in, then show what happened. */
+function TransferOutcome({ request, outcome, busy, onRetry, onClose }) {
+  let body;
+  if (busy) {
+    body = (
+      <p className="wallet__hint" role="status">
+        İşlem denetleniyor ve imzalanıyor…
+      </p>
+    );
+  } else if (outcome?.kind === "completed") {
+    body = (
+      <Notice tone="success" title="Bilet devredildi.">
+        Kulüp işlemi ortak imzayla yayınladı. Bilet artık alıcının cüzdanında.
+      </Notice>
+    );
+  } else if (outcome?.kind === "flagged") {
+    body = (
+      <Notice tone="warning" title="Organizatör onayı bekleniyor.">
+        İmzanız alındı; bu devir olağandışı göründüğü için bir organizatör inceleyecek. Onaylanana
+        kadar bilet sizde kalır.
+        <ul className="wallet__flags">
+          {(outcome.request.flags ?? []).map((f) => (
+            <li key={f.code} data-flag={f.code}>
+              {FLAG_TEXT[f.code] ?? f.message}
+            </li>
+          ))}
+        </ul>
+      </Notice>
+    );
+  } else if (outcome?.kind === "refused") {
+    body = (
+      <Notice tone="danger" title="İşlem imzalanmadı.">
+        {SIGN_ERROR_TEXT[outcome.code] ?? "İşlem anlaşmayla uyuşmuyor."} Bilet sizde kalır; isteği
+        organizatöre bildirin.
+      </Notice>
+    );
+  } else if (outcome?.kind === "error") {
+    body = (
+      <Notice tone="danger" title="Devir tamamlanamadı.">
+        {outcome.text}
+      </Notice>
+    );
+  } else {
+    body = (
+      <Notice tone="success" title="İstek alındı, beklemede.">
+        Bilet, alıcının onayı ve zincirdeki işlem tamamlanınca devredilir. O zamana kadar bilet
+        sizde kalır.
+      </Notice>
+    );
+  }
+  const title =
+    outcome?.kind === "completed" ? "Devir tamamlandı" : outcome?.kind === "flagged" ? "Devir incelemede" : "Devir isteği gönderildi";
+  return (
+    <Card title={title}>
+      {body}
+      <TransferFacts request={outcome?.request ?? request} />
+      {outcome?.kind === "error" && outcome.retry && (
+        <Button fullWidth onClick={onRetry} disabled={busy}>
+          Tekrar dene
+        </Button>
+      )}
+      <Button variant={outcome?.kind === "error" ? "secondary" : "primary"} fullWidth onClick={onClose} disabled={busy}>
         Biletlerime dön
       </Button>
     </Card>
@@ -85,7 +183,7 @@ function RequestSent({ request, onClose }) {
  * wallet's key QR or pasted) and the agreed price, checked against the resale
  * rules before POST /tickets/{id}/transfers.
  */
-export function TransferForm({ ticket, api, onClose, onRequested, cameraProps = {} }) {
+export function TransferForm({ ticket, api, signTransfer, onClose, onRequested, onCompleted, cameraProps = {} }) {
   const { event } = ticket;
   const [keyText, setKeyText] = useState("");
   const [priceText, setPriceText] = useState("");
@@ -94,8 +192,52 @@ export function TransferForm({ ticket, api, onClose, onRequested, cameraProps = 
   const [sending, setSending] = useState(false);
   const [server, setServer] = useState(null); // { field: text }
   const [sent, setSent] = useState(null);
+  const [outcome, setOutcome] = useState(null);
+  const [finishing, setFinishing] = useState(false);
+  const [signed, setSigned] = useState(null); // kept for a retry after a network error
 
-  if (sent) return <RequestSent request={sent} onClose={onClose} />;
+  async function finish(request, alreadySigned = signed) {
+    setFinishing(true);
+    setOutcome(null);
+    try {
+      let psbt = alreadySigned;
+      if (!psbt) {
+        try {
+          psbt = await signTransfer(request, ticket);
+        } catch (error) {
+          setOutcome({
+            kind: error instanceof PsbtCheckError ? "refused" : "error",
+            code: error.code,
+            text: "İşlem imzalanamadı.",
+          });
+          return;
+        }
+        setSigned(psbt);
+      }
+      try {
+        const result = await api.submitTransferPsbt(request.id, psbt);
+        setOutcome({ kind: result.status === "flagged" ? "flagged" : "completed", request: result });
+        if (result.status === "completed") onCompleted?.(result);
+      } catch (error) {
+        const retry = error instanceof NetworkError || error?.status === 502;
+        setOutcome({ kind: "error", text: submitErrorText(error), retry });
+      }
+    } finally {
+      setFinishing(false);
+    }
+  }
+
+  if (sent) {
+    return (
+      <TransferOutcome
+        request={sent}
+        outcome={outcome}
+        busy={finishing}
+        onRetry={() => finish(sent)}
+        onClose={onClose}
+      />
+    );
+  }
 
   const check = checkTransferForm({ keyText, priceText }, ticket, event);
   const fieldError = (field) => {
@@ -115,6 +257,7 @@ export function TransferForm({ ticket, api, onClose, onRequested, cameraProps = 
       const request = await api.requestTransfer(ticket.id, check.body);
       setSent(request);
       onRequested?.(request);
+      if (request.psbt && signTransfer) finish(request, null);
     } catch (error) {
       setServer(
         error instanceof NetworkError

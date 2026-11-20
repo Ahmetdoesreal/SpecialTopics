@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { signWithWallet } from "../gate/gateMessage.js";
+import { signTransferWithWallet } from "../transfers/transferPsbt.js";
 import { openWalletStore } from "./storage.js";
 import {
   RestoreError,
@@ -107,5 +108,15 @@ export function useWallet({ openStore = openWalletStore, storage, now } = {}) {
     [now],
   );
 
-  return { ...state, create, restore, revealPhrase, markBackedUp, sign };
+  /**
+   * Check a transfer request's PSBT and sign the ticket input (WALLET-11).
+   * Throws PsbtCheckError when the PSBT is not the agreed move; nothing is signed then.
+   */
+  const signTransfer = useCallback(async (request, ticket) => {
+    const store = storeRef.current;
+    if (!store) throw new Error("wallet is not open");
+    return signTransferWithWallet(store, request, ticket);
+  }, []);
+
+  return { ...state, create, restore, revealPhrase, markBackedUp, sign, signTransfer };
 }

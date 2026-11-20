@@ -123,6 +123,7 @@ export function WalletSetup({
       <TransferForm
         ticket={transferring}
         api={api}
+        signTransfer={wallet.signTransfer}
         onClose={() => setTransferring(null)}
         cameraProps={cameraProps}
       />

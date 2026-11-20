@@ -228,3 +228,9 @@
 .wallet__history-current strong {
   color: var(--ct-color-success);
 }
+
+/* WALLET-11: why a transfer waits for an organizer */
+.wallet__flags {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
