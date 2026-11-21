@@ -62,3 +62,26 @@ Kapı, sunucuya ulaşamadığında cihazdaki bilet listesiyle (GATE-07) çalış
   sırayla verir.
 - Sınır: başka bir kapının çevrimdışı girişleri bu cihazda görünmez; bağlantı gelince sunucu
   tek kaynak olur.
+
+## Uçtan uca testler (GATE-12)
+
+`tests/gate/e2e/` gerçek API ile kapı tarayıcısını ve cüzdanı birlikte çalıştırır
+(Playwright, makinede kurulu Google Chrome; tarayıcı indirilmez):
+
+```bash
+npm run e2e -w apps/gate-scanner
+```
+
+Komut `services/api`'yi (uvicorn, bellekte store, mock zincir, yalnızca test için
+kapı ve organizatör anahtarları), kapıyı (:5174) ve cüzdanı (:5175) başlatır.
+Tek taklit kameradır: `getUserMedia` bir canvas akışı döndürür ve test, öbür
+uygulamanın ekrandaki QR'ının ekran görüntüsünü o canvas'a çizer. Böylece iki
+taraf da QR'ları gerçek tarayıcılarıyla okur.
+
+| Senaryo | Beklenen |
+| --- | --- |
+| Organizatör etkinlik açar, mint eder, bileti cüzdanın anahtarına atar; cüzdan kapı QR'ını okur, kapı yanıtı okur | "Giriş onaylandı.", bilet API'de `used` |
+| Aynı yanıtın kopyası (ekran görüntüsü) kapıya tekrar gösterilir | Kapı yeni QR'a geçtiği için kopya sunucuya gitmeden reddedilir: "Yanıt eski bir QR için." |
+| Aynı cüzdan kapının yeni QR'ını okuyup geçerli yeni bir yanıt üretir | "Giriş reddedildi.", "Bu bilet daha önce kullanıldı. İlk giriş: SS:DD." |
+
+Portlar 8765, 5174 ve 5175 boş olmalıdır.
