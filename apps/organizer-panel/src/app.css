@@ -328,3 +328,28 @@
   align-items: center;
   gap: 0.5rem;
 }
+
+/* PANEL-11: bulk assignment and assignment history */
+.panel__section {
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--ct-border, #d0d4dc);
+  padding-top: 1rem;
+}
+.panel__section h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+.panel__csv {
+  width: 100%;
+  font-family: ui-monospace, monospace;
+}
+.panel__file {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0.5rem 0;
+}
+.panel__table tr[data-state="invalid"] td,
+.panel__table tr[data-state="failed"] td {
+  color: var(--ct-danger, #b42318);
+}

@@ -1,6 +1,7 @@
 import { Button, Notice, QrScanner, SelectField, TextField } from "@campus-tickets/ui";
 import { useCallback, useEffect, useState } from "react";
 import { KEY_ERRORS, parseHolderKey, shortKey, ticketNumber } from "./holderKey.js";
+import { BulkAssign } from "./BulkAssign.jsx";
 import { CAMERA_TEXT, useCameraStream } from "./useCameraStream.js";
 import { accessProblemText } from "../events/serverErrors.js";
 import { txidOf } from "../chain/explorer.js";
@@ -219,6 +220,19 @@ export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigne
             </>
           )}
         </Notice>
+      )}
+      {tickets.length > 0 && (
+        <section className="panel__section" aria-labelledby="bulk-assign-title">
+          <h3 id="bulk-assign-title">Toplu atama (CSV)</h3>
+          <BulkAssign
+            key={selectedEvent?.id}
+            api={api}
+            tickets={tickets}
+            problemText={problemText}
+            onAssigned={onAssigned}
+            onFinished={reload}
+          />
+        </section>
       )}
     </div>
   );
