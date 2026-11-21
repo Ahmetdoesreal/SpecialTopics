@@ -36,6 +36,10 @@ def _state_violation(ticket: dict[str, Any]) -> Violation | None:
         return Violation("", "ticket_used", "a used ticket cannot be transferred")
     if ticket["status"] == "void":
         return Violation("", "ticket_void", "a void ticket cannot be transferred")
+    if ticket.get("released_txid"):
+        return Violation(
+            "", "ticket_released", "the holder took the ticket after its lock; it cannot move"
+        )
     if ticket["status"] != "assigned" or not ticket.get("holder_pubkey"):
         return Violation("", "ticket_unassigned", "assign the ticket before transferring it")
     return None

@@ -372,6 +372,58 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  /tickets/{ticket_id}/souvenir:
+    parameters:
+      - $ref: "#/components/parameters/TicketId"
+    get:
+      tags: [tickets]
+      operationId: getTicketSouvenir
+      summary: When the holder alone controls the ticket, and what to sign for it
+      description: |
+        WALLET-14. The ticket script's holder-only branch opens at `lock_height`
+        (CLTV). `blocks_left` counts down to it; `open` means a holder-only spend is
+        accepted for the next block. The wallet rebuilds `witness_script_hex` from
+        its own key and `lock_height` before signing. 409 codes: `ticket_void`,
+        `ticket_not_assigned`, `no_lock_height`.
+      responses:
+        "200":
+          description: Lock state and the script to sign
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SouvenirStatus" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "502": { $ref: "#/components/responses/ChainError" }
+    post:
+      tags: [tickets]
+      operationId: releaseTicketSouvenir
+      summary: Broadcast the holder's own spend of the ticket after its CLTV lock
+      description: |
+        The holder signed the ticket input on the holder-only path
+        (`<sig> <empty> <witness_script>`, nLockTime between `lock_height` and the
+        tip, non-final nSequence); the club is not needed. The API checks it is
+        exactly that spend of this ticket, then broadcasts. Afterwards the ticket
+        has `released_txid` and can no longer be transferred or used at a gate.
+        409 codes: `ticket_void`, `ticket_not_assigned`, `no_lock_height`,
+        `already_released`, `lock_not_open`, `output_spent`. 422 `invalid_tx` with
+        `errors[0].code`: `invalid_tx`, `not_this_ticket`, `not_holder_only`,
+        `bad_locktime`, `bad_signature`, `no_output`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SouvenirSpend" }
+      responses:
+        "200":
+          description: Broadcast; the ticket with `released_txid`
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ticket" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "502": { $ref: "#/components/responses/ChainError" }
+
   /tickets/{ticket_id}/transfers:
     parameters:
       - $ref: "#/components/parameters/TicketId"
@@ -979,10 +1031,45 @@ components:
         replaces:
           $ref: "#/components/schemas/Outpoint"
           description: The lost ticket this one replaces
+        released_txid:
+          $ref: "#/components/schemas/Txid"
+          description: The holder's own spend after the CLTV lock (WALLET-14)
+        released_at: { type: string, format: date-time }
         history:
           type: array
           description: Only on GET /tickets/{ticket_id}. Mint first, current output last.
           items: { $ref: "#/components/schemas/TicketHistoryEntry" }
+      additionalProperties: false
+    SouvenirStatus:
+      type: object
+      required:
+        [ticket_id, outpoint, holder_pubkey, lock_height, tip_height, blocks_left, open,
+         witness_script_hex, value_sat]
+      properties:
+        ticket_id: { $ref: "#/components/schemas/Outpoint" }
+        outpoint: { $ref: "#/components/schemas/Outpoint" }
+        holder_pubkey: { $ref: "#/components/schemas/PubKey" }
+        lock_height: { type: integer, minimum: 0 }
+        tip_height: { type: integer, minimum: 0 }
+        blocks_left: { type: integer, minimum: 0 }
+        open: { type: boolean }
+        witness_script_hex: { type: string, pattern: "^[0-9a-f]+$" }
+        value_sat: { type: integer, minimum: 1 }
+        released_txid:
+          oneOf:
+            - $ref: "#/components/schemas/Txid"
+            - type: "null"
+      additionalProperties: false
+    SouvenirSpend:
+      type: object
+      required: [tx_hex]
+      properties:
+        tx_hex:
+          type: string
+          minLength: 2
+          maxLength: 20000
+          pattern: "^([0-9a-f]{2})+$"
+          description: The signed transaction, serialized with its witness
       additionalProperties: false
     TicketReissue:
       type: object

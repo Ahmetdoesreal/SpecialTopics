@@ -15,6 +15,8 @@ PUBLIC = {
     "requestTicketTransfer",
     "getTransferRequest",
     "submitTransferPsbt",
+    "getTicketSouvenir",
+    "releaseTicketSouvenir",
 }
 
 

@@ -40,6 +40,8 @@ class Ticket(BaseModel):
     history: list[TicketHistoryEntry] | None = None
     replaced_by: Outpoint | None = None
     replaces: Outpoint | None = None
+    released_txid: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")] | None = None
+    released_at: str | None = None
 
 
 class TicketReissue(BaseModel):
@@ -52,3 +54,20 @@ class TicketReissue(BaseModel):
     replacement_vout: Annotated[int, Field(ge=0)]
     voided: Ticket
     replacement: Ticket
+
+
+class SouvenirStatus(BaseModel):
+    """GET /tickets/{id}/souvenir: the holder-only path of the ticket script (WALLET-14)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ticket_id: Outpoint
+    outpoint: Outpoint
+    holder_pubkey: PubKey
+    lock_height: Annotated[int, Field(ge=0)]
+    tip_height: Annotated[int, Field(ge=0)]
+    blocks_left: Annotated[int, Field(ge=0)]
+    open: bool
+    witness_script_hex: Annotated[str, Field(pattern=r"^[0-9a-f]+$")]
+    value_sat: Annotated[int, Field(ge=1)]
+    released_txid: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")] | None = None
