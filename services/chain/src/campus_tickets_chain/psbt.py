@@ -3,6 +3,13 @@
 Enough to read the PSBTs Bitcoin Core produces, check and complete the ticket
 input (witness UTXO, witness script) and hand them back. Unknown fields are kept
 byte for byte, so a round trip never loses what another signer added.
+
+Parsing enforces the BIP174 rules on the fields it knows (CHAIN-09), as Bitcoin
+Core does: single-byte keys where the type has no key data, 33/65-byte public
+keys in partial signature and BIP32 keys, values that parse, a non-witness UTXO
+that is the spent transaction, an unsigned transaction in legacy serialization
+without scriptSigs or witnesses, no PSBT version other than 0 and no PSBTv2
+(BIP370) fields.
 """
 
 from __future__ import annotations
@@ -23,6 +30,33 @@ PSBT_IN_SIGHASH_TYPE = 0x03
 PSBT_IN_WITNESS_SCRIPT = 0x05
 PSBT_IN_FINAL_SCRIPTWITNESS = 0x08
 PSBT_OUT_WITNESS_SCRIPT = 0x01
+
+PSBT_GLOBAL_XPUB = 0x01
+PSBT_GLOBAL_VERSION = 0xFB
+PSBT_IN_REDEEM_SCRIPT = 0x04
+PSBT_IN_BIP32_DERIVATION = 0x06
+PSBT_IN_FINAL_SCRIPTSIG = 0x07
+PSBT_OUT_REDEEM_SCRIPT = 0x00
+PSBT_OUT_BIP32_DERIVATION = 0x02
+
+# Fields that exist only in PSBT version 2 (BIP370); a version 0 PSBT must not have them.
+_V2_GLOBAL = frozenset({0x02, 0x03, 0x04, 0x05, 0x06})
+_V2_INPUT = frozenset({0x0E, 0x0F, 0x10, 0x11, 0x12})
+_V2_OUTPUT = frozenset({0x03, 0x04})
+# Types whose key is the type byte alone.
+_BARE_GLOBAL = frozenset({PSBT_GLOBAL_UNSIGNED_TX, PSBT_GLOBAL_VERSION})
+_BARE_INPUT = frozenset(
+    {
+        PSBT_IN_NON_WITNESS_UTXO,
+        PSBT_IN_WITNESS_UTXO,
+        PSBT_IN_SIGHASH_TYPE,
+        PSBT_IN_REDEEM_SCRIPT,
+        PSBT_IN_WITNESS_SCRIPT,
+        PSBT_IN_FINAL_SCRIPTSIG,
+        PSBT_IN_FINAL_SCRIPTWITNESS,
+    }
+)
+_BARE_OUTPUT = frozenset({PSBT_OUT_REDEEM_SCRIPT, PSBT_OUT_WITNESS_SCRIPT})
 
 SEQUENCE_FINAL = 0xFFFFFFFF
 SEQUENCE_RBF = 0xFFFFFFFD  # BIP125 opt-in; also enables nLockTime (needed for CLTV)
@@ -205,6 +239,89 @@ def _write_map(entries: PsbtMap) -> bytes:
     return b"".join(_var_bytes(k) + _var_bytes(v) for k, v in entries.items()) + b"\x00"
 
 
+# --- BIP174 field rules ----------------------------------------------------------------
+
+
+def _is_pubkey(data: bytes) -> bool:
+    return (len(data) == 33 and data[0] in (2, 3)) or (len(data) == 65 and data[0] == 4)
+
+
+def _check_derivation(where: str, key: bytes, value: bytes) -> None:
+    if not _is_pubkey(key[1:]):
+        raise PsbtError(f"{where}: BIP32 derivation key is not a public key")
+    if len(value) < 4 or len(value) % 4:
+        raise PsbtError(f"{where}: BIP32 derivation must be a fingerprint and 32-bit path")
+
+
+def _check_bare(where: str, key: bytes, bare: frozenset[int]) -> None:
+    if key[0] in bare and len(key) != 1:
+        raise PsbtError(f"{where}: key type {key[0]:#04x} takes no key data")
+
+
+def _check_global(entries: PsbtMap) -> None:
+    for key, value in entries.items():
+        kind = key[0]
+        _check_bare("global", key, _BARE_GLOBAL)
+        if kind in _V2_GLOBAL:
+            raise PsbtError(f"global: PSBTv2 field {kind:#04x} in a version 0 PSBT")
+        if kind == PSBT_GLOBAL_VERSION:
+            if len(value) != 4:
+                raise PsbtError("global: PSBT version must be 4 bytes")
+            if int.from_bytes(value, "little") != 0:
+                raise PsbtError("global: only PSBT version 0 is supported")
+        elif kind == PSBT_GLOBAL_XPUB:
+            if len(key) != 79:
+                raise PsbtError("global: an xpub key must be 78 bytes")
+            if len(value) < 4 or len(value) % 4:
+                raise PsbtError("global: xpub origin must be a fingerprint and 32-bit path")
+
+
+def _check_input(index: int, entries: PsbtMap, txin: TxIn) -> None:
+    where = f"input {index}"
+    for key, value in entries.items():
+        kind = key[0]
+        _check_bare(where, key, _BARE_INPUT)
+        if kind in _V2_INPUT:
+            raise PsbtError(f"{where}: PSBTv2 field {kind:#04x} in a version 0 PSBT")
+        if kind == PSBT_IN_NON_WITNESS_UTXO:
+            prev = Tx.parse(value)
+            if prev.txid != txin.prevout.txid or txin.prevout.vout >= len(prev.outputs):
+                raise PsbtError(f"{where}: non-witness UTXO is not the spent transaction")
+        elif kind == PSBT_IN_WITNESS_UTXO:
+            parse_txout(value)
+        elif kind == PSBT_IN_PARTIAL_SIG:
+            if not _is_pubkey(key[1:]):
+                raise PsbtError(f"{where}: partial signature key is not a public key")
+            if not value:
+                raise PsbtError(f"{where}: empty partial signature")
+        elif kind == PSBT_IN_SIGHASH_TYPE:
+            if len(value) != 4:
+                raise PsbtError(f"{where}: sighash type must be 4 bytes")
+        elif kind == PSBT_IN_BIP32_DERIVATION:
+            _check_derivation(where, key, value)
+        elif kind == PSBT_IN_FINAL_SCRIPTWITNESS:
+            _check_witness_stack(where, value)
+
+
+def _check_witness_stack(where: str, value: bytes) -> None:
+    reader = _Reader(value)
+    for _ in range(reader.varint()):
+        reader.bytes_()
+    if not reader.done:
+        raise PsbtError(f"{where}: trailing bytes after the final witness")
+
+
+def _check_output(index: int, entries: PsbtMap) -> None:
+    where = f"output {index}"
+    for key, value in entries.items():
+        kind = key[0]
+        _check_bare(where, key, _BARE_OUTPUT)
+        if kind in _V2_OUTPUT:
+            raise PsbtError(f"{where}: PSBTv2 field {kind:#04x} in a version 0 PSBT")
+        if kind == PSBT_OUT_BIP32_DERIVATION:
+            _check_derivation(where, key, value)
+
+
 @dataclass
 class Psbt:
     tx: Tx
@@ -235,10 +352,17 @@ class Psbt:
         if raw_tx is None:
             raise PsbtError("PSBT has no unsigned transaction")
         tx = Tx.parse(raw_tx)
+        if tx.witnesses:
+            raise PsbtError("the unsigned transaction must use the legacy serialization")
         inputs = [_read_map(reader) for _ in tx.inputs]
         outputs = [_read_map(reader) for _ in tx.outputs]
         if not reader.done:
             raise PsbtError("trailing bytes after PSBT")
+        _check_global(global_map)
+        for index, entries in enumerate(inputs):
+            _check_input(index, entries, tx.inputs[index])
+        for index, entries in enumerate(outputs):
+            _check_output(index, entries)
         return cls(tx, global_map, inputs, outputs)
 
     @classmethod
