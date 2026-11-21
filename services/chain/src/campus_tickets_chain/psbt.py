@@ -348,6 +348,7 @@ class Psbt:
         reader = _Reader(data)
         reader.read(len(PSBT_MAGIC))
         global_map = _read_map(reader)
+        _check_global(global_map)
         raw_tx = global_map.pop(bytes([PSBT_GLOBAL_UNSIGNED_TX]), None)
         if raw_tx is None:
             raise PsbtError("PSBT has no unsigned transaction")
@@ -358,7 +359,6 @@ class Psbt:
         outputs = [_read_map(reader) for _ in tx.outputs]
         if not reader.done:
             raise PsbtError("trailing bytes after PSBT")
-        _check_global(global_map)
         for index, entries in enumerate(inputs):
             _check_input(index, entries, tx.inputs[index])
         for index, entries in enumerate(outputs):
