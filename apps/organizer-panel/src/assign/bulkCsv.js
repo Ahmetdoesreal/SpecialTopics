@@ -30,7 +30,7 @@ function splitLine(line) {
   return line.split(separator).map((cell) => cell.trim().replace(/^"(.*)"$/, "$1").trim());
 }
 
-/** CSV text -> [{line, key, keyError, ticketNo, ticketError}] (empty lines skipped). */
+/** CSV text -> [{line, key, error, ticketNo}] (empty and # lines skipped). */
 export function parseCsv(text) {
   const rows = [];
   const lines = String(text ?? "").replace(/^\uFEFF/, "").split(/\r?\n/);

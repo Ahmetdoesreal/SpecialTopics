@@ -1,6 +1,8 @@
 import { Button, Notice, QrScanner, SelectField, TextField } from "@campus-tickets/ui";
 import { useCallback, useEffect, useState } from "react";
 import { KEY_ERRORS, parseHolderKey, shortKey, ticketNumber } from "./holderKey.js";
+import { AssignmentHistory } from "./AssignmentHistory.jsx";
+import { appendLog, clearLog, loadLog } from "./assignLog.js";
 import { BulkAssign } from "./BulkAssign.jsx";
 import { CAMERA_TEXT, useCameraStream } from "./useCameraStream.js";
 import { accessProblemText } from "../events/serverErrors.js";
@@ -46,7 +48,7 @@ function useUnassignedTickets(api, eventId) {
  * the key), confirm that payment was received outside the system (cash, bank
  * transfer), then POST /tickets/{id}/assign. The club signs alone.
  */
-export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigned }) {
+export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigned, storage, now = () => new Date() }) {
   const minted = events.filter((event) => event.status === "minted");
   const [eventId, setEventId] = useState("");
   const selectedEvent = minted.find((e) => e.id === eventId) ?? minted[0] ?? null;
@@ -63,6 +65,25 @@ export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigne
   const [scanNotice, setScanNotice] = useState(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null); // { tone, title, text }
+  const [log, setLog] = useState(() => loadLog(storage));
+
+  function record(assigned, mode) {
+    setLog(
+      appendLog(
+        [
+          {
+            event_id: assigned.event_id,
+            ticket_id: assigned.id,
+            holder_pubkey: assigned.holder_pubkey,
+            txid: txidOf(assigned.outpoint),
+            mode,
+            at: now().toISOString(),
+          },
+        ],
+        storage,
+      ),
+    );
+  }
 
   const { mediaDevices, secureContext, scannerProps } = cameraProps;
   const camera = useCameraStream({ mediaDevices, secureContext });
@@ -108,6 +129,7 @@ export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigne
       setKeyTouched(false);
       setPaid(false);
       setTicketId("");
+      record(assigned, "single");
       onAssigned?.(assigned);
     } catch (error) {
       setResult({ tone: "danger", title: "Bilet atanamadı.", text: problemText(error) });
@@ -229,11 +251,25 @@ export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigne
             api={api}
             tickets={tickets}
             problemText={problemText}
-            onAssigned={onAssigned}
+            onAssigned={(assigned) => {
+              record(assigned, "bulk");
+              onAssigned?.(assigned);
+            }}
             onFinished={reload}
           />
         </section>
       )}
+      <section className="panel__section" aria-labelledby="assign-history-title">
+        <h3 id="assign-history-title">Atama geçmişi</h3>
+        <AssignmentHistory
+          entries={log.filter((e) => e.event_id === selectedEvent?.id)}
+          explorer={explorer}
+          onClear={() => {
+            clearLog(storage);
+            setLog([]);
+          }}
+        />
+      </section>
     </div>
   );
 }

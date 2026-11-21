@@ -30,6 +30,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
 });
 afterEach(() => {
+  globalThis.localStorage?.clear(); // PANEL-11: the assignment log lives there
   cleanup();
   vi.useRealTimers();
 });
@@ -183,7 +184,7 @@ describe("AssignPanel", () => {
     await act(async () => fireEvent.click(assignButton()));
     await settle();
     expect(screen.getByText("Bilet #2 atandı.")).toBeTruthy();
-    expect(screen.getByText(/02c604…9ee5/)).toBeTruthy();
+    expect(screen.getByText(/Alıcı anahtarı 02c604…9ee5/)).toBeTruthy();
     expect(onAssigned).toHaveBeenCalledWith(expect.objectContaining({ holder_pubkey: KEY }));
     const stored = await setup.api.listTickets({ event_id: setup.event.id, status: "assigned" });
     expect(stored.map((t) => t.id)).toEqual([`${setup.event.mint_txid}:1`]);

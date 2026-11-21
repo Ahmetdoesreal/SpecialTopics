@@ -111,6 +111,7 @@ export function App({
             events={events.events}
             cameraProps={cameraProps}
             explorer={explorer}
+            storage={storage}
           />
         </Card>
       </main>
