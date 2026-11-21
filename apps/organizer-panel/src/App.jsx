@@ -10,6 +10,7 @@ import { EventForm } from "./events/EventForm.jsx";
 import { EventList } from "./events/EventList.jsx";
 import { useEvents } from "./events/useEvents.js";
 import { MintPanel } from "./mint/MintPanel.jsx";
+import { FlaggedTransfers } from "./resale/FlaggedTransfers.jsx";
 import { ResaleRuleEditor } from "./resale/ResaleRuleEditor.jsx";
 
 /**
@@ -28,6 +29,7 @@ export function App({
   cameraProps,
   explorer,
   detailPollMs,
+  transferPollMs,
 }) {
   const [token, setToken] = useState(() => loadToken(storage));
   const [rejected, setRejected] = useState(false);
@@ -86,6 +88,12 @@ export function App({
         </Card>
         <Card title="Yeniden satış kuralı">
           <ResaleRuleEditor api={api} events={events.events} onSaved={events.refresh} />
+        </Card>
+        <Card title="Onay bekleyen devirler">
+          <FlaggedTransfers api={api} events={events.events} pollMs={transferPollMs}
+            explorer={explorer}
+            enabled={!usesToken || Boolean(token)}
+          />
         </Card>
         <Card title="Bilet mint">
           <MintPanel

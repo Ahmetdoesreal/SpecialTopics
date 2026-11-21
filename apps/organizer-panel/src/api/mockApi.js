@@ -145,6 +145,7 @@ export function createMockApi({
   const events = new Map();
   const jobs = new Map();
   const tickets = new Map(); // id -> Ticket, in mint order
+  const transfers = new Map(); // id -> TransferRequest (API-08)
 
   /** Mint outputs become tickets once the mint confirms (vout = ticket number). */
   function issueTickets(event) {
@@ -166,6 +167,15 @@ export function createMockApi({
   function lockHeightFor(event) {
     const seconds = Math.max(0, Date.parse(event.ends_at) / 1000 - now() / 1000);
     return tipHeight + Math.ceil(seconds / BLOCK_INTERVAL_S) + LOCK_MARGIN_BLOCKS;
+  }
+
+  function flaggedTransfer(id) {
+    const transfer = transfers.get(id);
+    if (!transfer) throw problem(404, "not_found", "Not found", `No transfer request with id ${id}`);
+    if (transfer.status !== "flagged") {
+      throw problem(409, "transfer_not_flagged", "Conflict", `transfer request ${id} is ${transfer.status}`);
+    }
+    return transfer;
   }
 
   function uniqueId(name) {
@@ -320,6 +330,46 @@ export function createMockApi({
         lock_height: lockHeightFor(events.get(ticket.event_id)),
       });
       return clone(ticket);
+    },
+
+    async listTransfers({ status } = {}) {
+      await wait(latencyMs);
+      return {
+        items: [...transfers.values()]
+          .filter((t) => status === undefined || t.status === status)
+          .sort((a, b) => a.created_at.localeCompare(b.created_at))
+          .map(clone),
+      };
+    },
+
+    async approveTransfer(id) {
+      await wait(latencyMs);
+      const transfer = flaggedTransfer(id);
+      const ticket = tickets.get(transfer.ticket_id);
+      if (ticket) {
+        Object.assign(ticket, {
+          holder_pubkey: transfer.to_pubkey,
+          outpoint: `${transfer.txid}:0`,
+          transfer_count: (ticket.transfer_count ?? 0) + 1,
+        });
+      }
+      const at = new Date(now()).toISOString().replace(/\.\d{3}Z$/, "Z");
+      Object.assign(transfer, { status: "completed", completed_at: at, decided_at: at });
+      return clone(transfer);
+    },
+
+    async rejectTransfer(id) {
+      await wait(latencyMs);
+      const transfer = flaggedTransfer(id);
+      const at = new Date(now()).toISOString().replace(/\.\d{3}Z$/, "Z");
+      Object.assign(transfer, { status: "rejected", decided_at: at });
+      return clone(transfer);
+    },
+
+    /** Mock-only: put a transfer request in (e.g. a flagged one for the review card). */
+    addTransfer(transfer) {
+      transfers.set(transfer.id, clone(transfer));
+      return clone(transfer);
     },
 
     /** Mock-only inspection helper (not in the contract). */

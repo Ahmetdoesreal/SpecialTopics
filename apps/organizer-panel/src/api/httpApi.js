@@ -102,5 +102,11 @@ export function createHttpApi({
         body: { holder_pubkey: holderPubkey },
         auth: true,
       }),
+    /** GET /transfers?status= (API-08, organizer) -> { items: TransferRequest[] }. */
+    listTransfers: ({ status } = {}) => request("GET", `/transfers${query({ status })}`, { auth: true }),
+    /** POST /transfers/{id}/approve: co-sign and broadcast a flagged transfer. */
+    approveTransfer: (transferId) => request("POST", `/transfers/${id(transferId)}/approve`, { auth: true }),
+    /** POST /transfers/{id}/reject: the ticket stays with its holder. */
+    rejectTransfer: (transferId) => request("POST", `/transfers/${id(transferId)}/reject`, { auth: true }),
   };
 }

@@ -293,3 +293,38 @@
   flex-wrap: wrap;
   gap: var(--ct-space-xs);
 }
+
+/* PANEL-13: flagged transfers waiting for a decision */
+.flagged__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+.flagged__item {
+  border: 1px solid var(--ct-border, #d0d4dc);
+  border-radius: 8px;
+  padding: 0.75rem;
+}
+.flagged__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.flagged__meta,
+.flagged__keys {
+  color: var(--ct-muted, #5b6270);
+  font-size: 0.9rem;
+}
+.flagged__flags {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+}
+.flagged__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
