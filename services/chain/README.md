@@ -270,3 +270,35 @@ boyunca BIP32 ile türetir; anahtar yalnızca cüzdanda saklanır. `from_secret`
 içindir. Her iki yolda da türetilen açık anahtar `CLUB_PUBKEY`'e eşit olmalıdır.
 `ecdsa` paketi imzalamada zamanlama yan kanalına açık olduğu (CVE-2024-23342) için
 sunucu tarafı imza için kullanılmaz.
+
+## BIP174 uyumu ve bitcoinjs imzaları (CHAIN-09)
+
+`Psbt.from_bytes` artık BIP174'ün bildiği alanlara dair kurallarını Bitcoin Core
+gibi uygular: anahtar verisi almayan türler tek baytlık anahtar olmalı; kısmi
+imza ve BIP32 anahtarları 33/65 baytlık açık anahtar olmalı; değerler
+çözülebilmeli (witness UTXO, son witness yığını, 4 baytlık sighash türü,
+parmak izi + 32 bitlik yol); non-witness UTXO harcanan işlemin kendisi olmalı;
+imzasız işlem eski serileştirmede, scriptSig ve witness'sız olmalı; PSBT sürümü
+yalnızca 0 olabilir ve PSBTv2 (BIP370) alanları reddedilir. Bilinmeyen alanlar
+eskisi gibi bayt bayt korunur.
+
+Testler:
+
+| Dosya | Ne |
+| --- | --- |
+| `tests/chain/fixtures/bip174_vectors.json` | BIP174'ün 20 geçersiz ve 10 geçerli vektörü (BSD-2-Clause), kaynaktan otomatik çıkarıldı, her biri BIP'teki hex ile karşılaştırıldı |
+| `tests/chain/test_bip174_unit.py` | Geçersizler reddedilir, geçerliler bayt bayt aynı yazılır; ek bozuk alanlar ve her noktada kesilmiş PSBT |
+| `tests/chain/fixtures/bitcoinjs_transfer.json` | Python'un kurduğu devir PSBT'si ve cüzdanın bitcoinjs koduyla (`apps/wallet/src/transfers/transferPsbt.js`) imzalanmış hâli |
+| `tests/chain/test_bitcoinjs_unit.py` | bitcoinjs çıktısı bayt bayt okunur, yalnızca imza eklenmiştir, imza BIP143 özetine uyar, kulüp imzasıyla tamamlanır; bozulmuş imza ve başka işleme taşınmış imza reddedilir; `node` varsa canlı imza fixture'ı aynen üretir (RFC 6979) |
+| `tests/chain/test_bitcoinjs_regtest.py` | Cüzdan koduyla imzalanan devir regtest'te ortak imzalanıp onaylanır; imza başka alıcıya giden PSBT'ye taşınırsa `bad_holder_signature` |
+| `tests/chain/bitcoinjsCompat.test.js` | bitcoinjs aynı vektörlerde aynı kararı verir; Python PSBT'sini okur, cüzdan denetiminden geçirir ve Python'un hesapladığı özeti imzalar |
+
+Fixture'ı yeniden üretmek için (anahtarlar yalnızca test içindir):
+
+```bash
+uv run python tests/chain/bitcoinjs_fixture.py
+```
+
+Not: bitcoinjs girdisiz işlemleri segwit düzeninde yazdığı için BIP174'ün iki
+"0 girdili" geçerli vektörünü okur ama bayt bayt aynı geri yazmaz; Python kodeki
+yazar. Bilet devirlerinde her zaman girdi olduğundan bu fark bizi etkilemez.
