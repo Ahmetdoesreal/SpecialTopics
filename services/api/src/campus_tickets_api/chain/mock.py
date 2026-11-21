@@ -9,9 +9,19 @@ import json
 import threading
 from dataclasses import dataclass, field
 
+from campus_tickets_chain.psbt import PsbtError, Tx
+from coincurve import PrivateKey
+
 from campus_tickets_api.chain.client import ChainError, MintedOutputs, Reissued, TransferPsbt
 
 _MOCK_PSBT = "mock-transfer-psbt"
+# The mock's club key: a fixed test key, so wallets can build real ticket scripts
+# against the mock (WALLET-14). Never a key that guards real coins.
+MOCK_CLUB_PUBKEY = (
+    PrivateKey(hashlib.sha256(b"campus-tickets mock club key").digest())
+    .public_key.format(compressed=True)
+    .hex()
+)
 
 
 def _txid(*parts: str) -> str:
@@ -27,6 +37,8 @@ class MockChain:
     """
 
     height: int = 200_000
+    club_pubkey: str = MOCK_CLUB_PUBKEY
+    fail_broadcast: bool = False
     fail_mint: bool = False
     fail_assign: bool = False
     unspent: dict[str, dict] = field(default_factory=dict)
@@ -156,6 +168,25 @@ class MockChain:
     def release_transfer(self, psbt: str) -> None:
         with self._lock:
             self.locked_psbts.discard(self._decode(psbt)["txid"])
+
+    def broadcast(self, tx_hex: str) -> str:
+        """Parses the transaction and spends its inputs; the API checks the rest."""
+        if self.fail_broadcast:
+            raise ChainError("mock broadcast failure")
+        try:
+            tx = Tx.parse(bytes.fromhex(tx_hex))
+        except (ValueError, PsbtError) as exc:
+            raise ChainError(f"not a transaction: {exc}", code="tx_refused") from None
+        with self._lock:
+            spends = [f"{txin.prevout.txid}:{txin.prevout.vout}" for txin in tx.inputs]
+            for outpoint in spends:
+                if outpoint in self.spent:
+                    raise ChainError(f"{outpoint} is already spent", code="output_spent")
+            for outpoint in spends:
+                self.unspent.pop(outpoint, None)
+                self.spent.add(outpoint)
+            self.transactions.append(tx.txid)
+            return tx.txid
 
     def reissue(
         self, voided_outpoint: str, holder_pubkey: str | None, lock_height: int | None

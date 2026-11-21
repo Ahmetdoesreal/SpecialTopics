@@ -75,6 +75,9 @@ PSBT_REFUSALS = frozenset(
 
 
 class ChainClient(Protocol):
+    club_pubkey: str
+    """The club's compressed public key (hex): the co-signer of every ticket script."""
+
     def tip_height(self) -> int:
         """Current best block height."""
 
@@ -128,6 +131,13 @@ class ChainClient(Protocol):
 
     def release_transfer(self, psbt: str) -> None:
         """Unlock the fee inputs of a transfer that will not be broadcast."""
+
+    def broadcast(self, tx_hex: str) -> str:
+        """Send a complete, signed transaction (the holder's souvenir spend, WALLET-14).
+
+        Returns its txid. ``code="output_spent"`` if an input is already spent,
+        ``code="tx_refused"`` if the node will not take it.
+        """
 
     def reissue(
         self, voided_outpoint: str, holder_pubkey: str | None, lock_height: int | None

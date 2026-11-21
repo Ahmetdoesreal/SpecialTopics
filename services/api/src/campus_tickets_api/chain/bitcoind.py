@@ -236,6 +236,25 @@ class BitcoindChain:
         except (*_FAILURES, PsbtError) as exc:
             raise ChainError(f"cannot release the transfer's inputs: {exc}") from exc
 
+    def broadcast(self, tx_hex: str) -> str:
+        """``testmempoolaccept`` first, so a refusal names its reason (non-final, ...)."""
+        try:
+            verdict = self.wallet.call("testmempoolaccept", [tx_hex])[0]
+            if not verdict.get("allowed"):
+                reason = verdict.get("reject-reason", "rejected")
+                code = (
+                    "output_spent"
+                    if reason in ("missing-inputs", "bad-txns-inputs-missingorspent")
+                    or "conflict" in reason
+                    else "tx_refused"
+                )
+                raise ChainError(f"the node refuses the transaction: {reason}", code=code)
+            return self.wallet.call("sendrawtransaction", tx_hex)
+        except RpcError as exc:
+            raise ChainError(f"cannot broadcast: {exc}", code="tx_refused") from exc
+        except OSError as exc:
+            raise ChainError(f"node unreachable: {exc}", code="unavailable") from exc
+
     def reissue(
         self, voided_outpoint: str, holder_pubkey: str | None, lock_height: int | None
     ) -> Reissued:
