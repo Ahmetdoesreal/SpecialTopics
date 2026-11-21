@@ -1,0 +1,22 @@
+{
+  "comment": "WALLET-14: a holder-only souvenir spend built by the wallet (apps/wallet/src/souvenir/souvenirTx.js); TEST KEY ONLY",
+  "holder_secret_hex": "1111111111111111111111111111111111111111111111111111111111111111",
+  "club_pubkey": "030f443bf9b5b26b48c93bf0345be0e9fa02a4af71c95485cbf2122049171fe782",
+  "status": {
+    "ticket_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:3",
+    "outpoint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:0",
+    "holder_pubkey": "034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aa",
+    "lock_height": 200288,
+    "tip_height": 200293,
+    "blocks_left": 0,
+    "open": true,
+    "witness_script_hex": "6321034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aaad21030f443bf9b5b26b48c93bf0345be0e9fa02a4af71c95485cbf2122049171fe782ac6703600e03b17521034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aaac68",
+    "value_sat": 1000,
+    "released_txid": null
+  },
+  "fee_rate": 2,
+  "hex": "02000000000101bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0000000000fdffffff01e202000000000000160014fc7250a211deddc70ee5a2738de5f07817351cef03483045022100bb03b2426ac8dcd8a6f7a63c974789482d97260385d224135ea8be1fcecf668402204d154eac6c7e3666907756a7e8c72511833f0559cfbb78d1f6a3358ba39a59590100726321034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aaad21030f443bf9b5b26b48c93bf0345be0e9fa02a4af71c95485cbf2122049171fe782ac6703600e03b17521034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aaac68650e0300",
+  "txid": "ab422254369db2934e82c46cb27c3073729902c90b3bc58da15f7595d9a654a3",
+  "feeSat": 262,
+  "valueSat": 738
+}

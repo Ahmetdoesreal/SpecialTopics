@@ -13,6 +13,7 @@ const MONEY = /^(\d{1,13})(?:[.,](\d{1,2}))?$/;
 export const RULE_TEXT = Object.freeze({
   ticket_used: "Bu bilet kapıda kullanıldı; devredilemez.",
   ticket_void: "Bu bilet geçersiz; devredilemez.",
+  ticket_released: "Bu bilet hatıra olarak cüzdanınıza alındı; devredilemez.",
   ticket_unassigned: "Bu bilet henüz size atanmamış.",
   max_transfers_reached: "Bu bilet en çok 3 kez devredilebilir; hakkı doldu.",
   price_above_resale_cap: "Fiyat, etkinliğin yeniden satış üst sınırını aşıyor.",
@@ -52,6 +53,7 @@ export function transfersLeft(ticket, event) {
 export function ticketBlock(ticket, event) {
   if (ticket.status === "used" || ticket.checked_in_at) return "ticket_used";
   if (ticket.status === "void") return "ticket_void";
+  if (ticket.released_txid) return "ticket_released";
   if (ticket.status !== "assigned") return "ticket_unassigned";
   if (transfersLeft(ticket, event) === 0) return "max_transfers_reached";
   return null;

@@ -69,5 +69,13 @@ export function createWalletApi({ baseUrl = "/api", fetch = globalThis.fetch, ti
      */
     submitTransferPsbt: (transferId, psbt) =>
       request(`/transfers/${encodeURIComponent(transferId)}/psbt`, { method: "POST", body: { psbt } }),
+    /** GET /tickets/{id}/souvenir -> SouvenirStatus: lock height, tip, script (WALLET-14). */
+    getSouvenir: (ticketId) => get(`/tickets/${encodeURIComponent(ticketId)}/souvenir`),
+    /**
+     * POST /tickets/{id}/souvenir with the signed holder-only spend -> Ticket with
+     * released_txid; 409 lock_not_open / already_released / output_spent, 422 invalid_tx.
+     */
+    releaseSouvenir: (ticketId, txHex) =>
+      request(`/tickets/${encodeURIComponent(ticketId)}/souvenir`, { method: "POST", body: { tx_hex: txHex } }),
   };
 }

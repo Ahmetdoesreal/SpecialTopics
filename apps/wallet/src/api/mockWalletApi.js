@@ -1,7 +1,10 @@
 // In-memory stand-in for the wallet's endpoints, shaped by contracts/openapi.yaml.
 // It applies the same resale rules as services/api (API-07) so the transfer
 // form can be built and tested before the wallet talks to a running server.
-import { buildTransferPsbt, holderSignatureValid } from "../transfers/transferPsbt.js";
+import { souvenirSpendProblem } from "../souvenir/souvenirTx.js";
+import { TICKET_VALUE_SAT, buildTransferPsbt, holderSignatureValid, ticketWitnessScript } from "../transfers/transferPsbt.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
+import { Transaction } from "bitcoinjs-lib";
 import { ticketBlock, transfersLeft } from "../transfers/transferRules.js";
 import { ApiError } from "./walletApi.js";
 
@@ -47,6 +50,7 @@ function defaultHistory(ticket) {
  * `tickets`: Ticket[]; `events`: Event[]. `now` gives the request time,
  * `newId` the request id (both injectable for tests). `flagTransfer(request)`
  * returns API-08 flags ([{code, message}]) for a transfer to hold for an organizer.
+ * `tipHeight()` is the chain tip the souvenir endpoints (WALLET-14) see.
  */
 export function createMockWalletApi({
   tickets = [],
@@ -54,11 +58,42 @@ export function createMockWalletApi({
   now = () => new Date(),
   newId = randomUuid,
   flagTransfer = () => [],
+  tipHeight = () => MOCK_LOCK_HEIGHT - 10,
 } = {}) {
   const ticketMap = new Map(tickets.map((t) => [t.id, clone(t)]));
   const eventMap = new Map(events.map((e) => [e.id, clone(e)]));
   const requests = [];
   const stamp = () => now().toISOString().replace(/\.\d{3}Z$/, "Z");
+
+  function conflict(code, detail) {
+    return new ApiError(409, { type: "/problems/conflict", title: "Conflict", status: 409, code, detail });
+  }
+
+  function souvenirTicket(ticketId) {
+    const ticket = ticketMap.get(ticketId);
+    if (!ticket) throw notFound("ticket", ticketId);
+    if (ticket.status === "void") throw conflict("ticket_void", `ticket ${ticketId} is void`);
+    if (!ticket.holder_pubkey) throw conflict("ticket_not_assigned", `ticket ${ticketId} has no holder`);
+    return ticket;
+  }
+
+  function souvenirStatus(ticketId) {
+    const ticket = souvenirTicket(ticketId);
+    const lock = ticket.lock_height ?? MOCK_LOCK_HEIGHT;
+    const tip = tipHeight();
+    return {
+      ticket_id: ticket.id,
+      outpoint: ticket.outpoint,
+      holder_pubkey: ticket.holder_pubkey,
+      lock_height: lock,
+      tip_height: tip,
+      blocks_left: Math.max(0, lock - tip),
+      open: tip >= lock,
+      witness_script_hex: bytesToHex(ticketWitnessScript(ticket.holder_pubkey, MOCK_CLUB_PUBKEY, lock)),
+      value_sat: TICKET_VALUE_SAT,
+      released_txid: ticket.released_txid ?? null,
+    };
+  }
 
   function notFound(what, id) {
     return new ApiError(404, {
@@ -159,6 +194,37 @@ export function createMockWalletApi({
       };
       requests.push(created);
       return clone(created);
+    },
+
+    /** WALLET-14, checks as services/api tickets/souvenir.py does. */
+    async getSouvenir(ticketId) {
+      return souvenirStatus(ticketId);
+    },
+
+    async releaseSouvenir(ticketId, txHex) {
+      const status = souvenirStatus(ticketId);
+      if (status.released_txid) throw conflict("already_released", `ticket ${ticketId} was already released`);
+      if (!status.open) throw conflict("lock_not_open", `${status.blocks_left} blocks from now`);
+      const problem = souvenirSpendProblem(txHex, {
+        outpoint: status.outpoint,
+        witnessScriptHex: status.witness_script_hex,
+        lockHeight: status.lock_height,
+        tipHeight: status.tip_height,
+        holderPubkey: status.holder_pubkey,
+      });
+      if (problem) {
+        throw new ApiError(422, {
+          type: "/problems/validation",
+          title: "The transaction is not this ticket's souvenir spend",
+          status: 422,
+          code: "invalid_tx",
+          errors: [{ field: "/tx_hex", code: problem, message: problem }],
+        });
+      }
+      const txid = Transaction.fromHex(txHex).getId();
+      const ticket = ticketMap.get(ticketId);
+      Object.assign(ticket, { released_txid: txid, released_at: stamp() });
+      return clone(ticket);
     },
 
     async getTransfer(transferId) {
