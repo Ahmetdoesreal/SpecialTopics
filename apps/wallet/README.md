@@ -159,3 +159,26 @@ ve para üstü kulübündür, onları kulüp imzalar.
 düzeltmesini içerir. Cüzdan tam sürümün npm tarball adresini kullanır. Lockfile
 paketin bütünlük değerini kaydeder. npm, diğer paketleri ve alt bağımlılıkları
 5 Haziran 2026 kesimine göre çözmeye devam eder.
+
+## Hatıra bileti tek başına kontrol etme (WALLET-14)
+
+Bilet çıktısının betiği iki yol içerir: kulüp + sahip (devir ve check-in) ve
+`lock_height`'tan sonra yalnızca sahip (CLTV). Etkinlik bittikten sonra geçmiş bilet
+kartında "Hatıra" bölümü görünür:
+
+- Kilit kapalıyken kalan blok sayısı ve yaklaşık süre (blok başına 10 dk) gösterilir.
+- Kilit açılınca "Hatırayı cüzdanıma al…" onay ister; ardından cüzdan
+  `GET /tickets/{id}/souvenir` bilgisinden işlemi kendisi kurar ve imzalar
+  (`souvenir/souvenirTx.js`), `POST /tickets/{id}/souvenir` ile gönderir.
+- İşlem tek girdi (bilet çıktısı) ve tek çıktı (cüzdanın kendi anahtarına P2WPKH)
+  içerir. Witness `<imza> <boş> <witness_script>` (ELSE yolu), `nLockTime` güncel
+  yükseklik, `nSequence` 0xfffffffd. Ücret bilet değerinden (1000 sat) düşülür;
+  boyut en uzun imzayla hesaplandığı için ödenen oran istenenin (varsayılan 2 sat/vB)
+  altına düşmez. Kalan 294 sat'ın (dust) altına düşecekse imzalanmaz.
+- Sunucudan gelen hiçbir şey kontrolsüz imzalanmaz: witness script bu cüzdanın
+  anahtarı ve biletin kilit yüksekliğiyle yeniden kurulup karşılaştırılır, değer
+  1000 sat olmalı, kilit açık olmalı.
+- Hatıraya alınan bilet devredilemez (`ticket_released`) ve kapıda kullanılamaz.
+
+`tests/wallet/fixtures/souvenir_tx.json` cüzdanın ürettiği deterministik bir işlemdir;
+`tests/api/test_souvenir_wallet_fixture.py` aynı işlemi API'nin kontrolleriyle doğrular.
