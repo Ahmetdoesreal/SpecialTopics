@@ -23,6 +23,9 @@ export const ROW_ERRORS = Object.freeze({
   extra_columns: "Satırda fazladan sütun var; yalnızca anahtar ve bilet numarası yazın.",
 });
 
+// The history export (assignLog.logCsv) can be read back: its extra columns are
+// the panel's own (ticket id, txid, mode, time), never personal data.
+export const LOG_HEADER = "holder_pubkey,ticket,ticket_id,txid,mode,at";
 const HEADER_WORDS = /^(holder_?pubkey|pubkey|anahtar|key)$/i;
 
 function splitLine(line) {
@@ -33,14 +36,19 @@ function splitLine(line) {
 /** CSV text -> [{line, key, error, ticketNo}] (empty and # lines skipped). */
 export function parseCsv(text) {
   const rows = [];
+  let header = null;
   const lines = String(text ?? "").replace(/^\uFEFF/, "").split(/\r?\n/);
   lines.forEach((raw, index) => {
     if (!raw.trim() || raw.trim().startsWith("#")) return;
     const cells = splitLine(raw);
-    if (rows.length === 0 && HEADER_WORDS.test(cells[0])) return;
+    if (rows.length === 0 && !header && HEADER_WORDS.test(cells[0])) {
+      header = cells.join(",");
+      return;
+    }
     const row = { line: index + 1, key: null, error: null, ticketNo: null };
     const parsed = parseHolderKey(cells[0]);
-    if (cells.length > 2 && cells.slice(2).some(Boolean)) row.error = "extra_columns";
+    const extra = header !== LOG_HEADER && cells.length > 2 && cells.slice(2).some(Boolean);
+    if (extra) row.error = "extra_columns";
     else if (!parsed.ok) row.error = parsed.error === "uncompressed" ? "uncompressed_key" : "bad_key";
     else row.key = parsed.key;
     if (cells[1]) {

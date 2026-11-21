@@ -4,6 +4,8 @@
 // whether it came from a single or a CSV assignment. The chain and the API stay
 // the source of truth; this is the operator's receipt list.
 
+import { LOG_HEADER } from "./bulkCsv.js";
+
 export const LOG_KEY = "campus-tickets-assign-log";
 export const MAX_ENTRIES = 1000;
 
@@ -46,7 +48,7 @@ export function clearLog(storage) {
 
 /** The log for one event as CSV (same columns the bulk import reads, plus details). */
 export function logCsv(entries) {
-  const lines = ["holder_pubkey,ticket,ticket_id,txid,mode,at"];
+  const lines = [LOG_HEADER];
   for (const e of entries) {
     const number = Number(e.ticket_id.split(":")[1]) + 1;
     lines.push([e.holder_pubkey, number, e.ticket_id, e.txid ?? "", e.mode, e.at].join(","));
