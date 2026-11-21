@@ -250,3 +250,22 @@ girdilerinin kilidi açılır. Karar verilmiş ya da henüz `pending` olan istek
 Gerçek zincirde (`BitcoindChain`) kulüp anahtarı cüzdanın tanımlayıcılarından bir
 kez okunur (`ClubSigner.from_wallet`). Mock zincirde PSBT base64 JSON'dur;
 `MockChain.sign_as_holder(psbt, pubkey)` cüzdanın imzasını taklit eder.
+
+## Hatıra: kilitten sonra sahibin kendi harcaması (WALLET-14)
+
+`GET /tickets/{id}/souvenir` (herkese açık) biletin CLTV yolunu anlatır: `lock_height`,
+`tip_height`, `blocks_left`, `open`, `witness_script_hex` ve `released_txid`.
+`POST /tickets/{id}/souvenir` cüzdanın imzaladığı işlemi (`tx_hex`) alır; kulüp imzası
+gerekmez, yetki sahibin imzasıdır. Yayından önce `tickets/souvenir.py` denetler:
+
+| Kod | Ne zaman |
+| --- | --- |
+| 409 `lock_not_open` | tip < `lock_height` |
+| 409 `already_released` / `output_spent` | bilet zaten alınmış / çıktı başka işlemle harcanmış |
+| 409 `ticket_void` / `ticket_not_assigned` / `no_lock_height` | sahibi ya da kilidi olmayan bilet |
+| 422 `invalid_tx` → `errors[0].code` | `invalid_tx`, `not_this_ticket` (tek girdi, bu çıktı), `not_holder_only` (bu betiğin ELSE yolu), `bad_locktime` (`lock_height ≤ nLockTime ≤ tip`, final olmayan nSequence), `no_output` (çıktılar ≤ 1000 sat), `bad_signature` (BIP143, SIGHASH_ALL) |
+| 502 `chain_error` | düğüm reddetti (`testmempoolaccept` sebebiyle) |
+
+Başarıda bilete `released_txid` ve `released_at` yazılır; bu bilet artık devredilemez
+(`ticket_released`). Zincir istemcileri bunun için `club_pubkey` ve `broadcast(tx_hex)`
+sunar; mock zincirin kulüp anahtarı sabit bir test anahtarıdır (`MOCK_CLUB_PUBKEY`).
