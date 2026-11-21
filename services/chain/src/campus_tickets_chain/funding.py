@@ -13,7 +13,7 @@ Funding the wallet itself:
   address to paste there and ``wait_for_balance`` polls until they confirm.
 
 ``split_fee_coins`` (CHAIN-11) breaks spare coins into pool coins with exactly
-chosen inputs.
+chosen inputs; ``funding_health`` warns before the fee money runs out.
 
 Mainnet is refused everywhere. CLI: ``python -m campus_tickets_chain.funding``.
 """
@@ -375,6 +375,57 @@ def split_fee_coins(
     return SplitResult(txid, plan.outputs, plan.fee_sat, status.missing - plan.outputs)
 
 
+# --- Low balance warning (CHAIN-11) -------------------------------------------------
+
+HEALTH_LEVELS = ("ok", "low", "critical")
+EXIT_CODES = {"ok": 0, "low": 2, "critical": 3}
+
+
+@dataclass(frozen=True)
+class FundingHealth:
+    level: str  # "ok" | "low" | "critical"
+    moves_left: int  # moves the pool and the spare balance can still pay for
+    warn_moves: int
+    problems: tuple[str, ...]
+
+
+def funding_health(status: PoolStatus, *, warn_moves: int | None = None) -> FundingHealth:
+    """Is the club wallet about to run out of fee money?
+
+    One pool coin (or ``utxo_sat`` of spare balance) pays for one move. Below
+    ``warn_moves`` (default: half the pool) the level is "low"; with nothing
+    left to pay a fee it is "critical", and ticket moves will fail.
+    """
+    if warn_moves is None:
+        warn_moves = max(1, status.target_count // 2)
+    if isinstance(warn_moves, bool) or not isinstance(warn_moves, int) or warn_moves < 1:
+        raise ValueError("warn_moves must be a positive integer")
+    pool_coins = status.confirmed + status.unconfirmed
+    moves_left = pool_coins + max(0, status.spendable_sat) // status.utxo_sat
+    problems: list[str] = []
+    level = "ok"
+    if moves_left == 0:
+        level = "critical"
+        problems.append(
+            "Kulüp cüzdanında taşıma ücretini ödeyecek para kalmadı; "
+            "bilet devirleri başarısız olur."
+        )
+    elif moves_left < warn_moves:
+        level = "low"
+        problems.append(f"Yalnızca {moves_left} taşımaya yetecek ücret kaldı (eşik {warn_moves}).")
+    short_sat = status.missing * status.utxo_sat - status.spendable_sat
+    if status.missing and short_sat > 0:
+        level = "critical" if level == "critical" else "low"
+        problems.append(
+            f"Havuzu tamamlamak için en az {short_sat} sat daha gerekiyor "
+            f"({status.missing} coin eksik)."
+        )
+    elif status.missing and pool_coins == 0:
+        level = "critical" if level == "critical" else "low"
+        problems.append("Ücret havuzu boş; `split` ile yedek bakiyeden havuz coin'i oluşturun.")
+    return FundingHealth(level, moves_left, warn_moves, tuple(problems))
+
+
 # --- CLI --------------------------------------------------------------------------
 
 
@@ -392,6 +443,12 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--utxo-sat", type=int, default=DEFAULT_UTXO_SAT)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("status", help="balance and pool state")
+    check = commands.add_parser(
+        "check", help="low balance warning; exit code 0 ok, 2 low, 3 critical (for cron)"
+    )
+    check.add_argument(
+        "--warn-moves", type=int, help="warn below this many moves (default count/2)"
+    )
     commands.add_parser("address", help="an address for the signet faucet")
     mine = commands.add_parser("mine", help="regtest: mine coins to the wallet")
     mine.add_argument("--blocks", type=int, default=COINBASE_MATURITY + 1)
@@ -405,14 +462,23 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _describe(status: PoolStatus) -> str:
+def _describe(status: PoolStatus, health: FundingHealth | None = None) -> str:
     state = "hazır" if status.ready else f"{status.missing} eksik"
-    return (
-        f"ağ: {status.network}\n"
+    health = health or funding_health(status)
+    lines = [
+        f"ağ: {status.network}",
         f"havuz: {status.confirmed}/{status.target_count} onaylı, "
-        f"{status.unconfirmed} onay bekliyor ({state}), {status.pool_sat} sat\n"
-        f"havuz dışı kullanılabilir bakiye: {status.spendable_sat} sat"
-    )
+        f"{status.unconfirmed} onay bekliyor ({state}), {status.pool_sat} sat",
+        f"havuz dışı kullanılabilir bakiye: {status.spendable_sat} sat",
+        f"kalan taşıma: {status_label(health)}",
+    ]
+    lines += [f"UYARI: {problem}" for problem in health.problems]
+    return "\n".join(lines)
+
+
+def status_label(health: FundingHealth) -> str:
+    word = {"ok": "yeterli", "low": "düşük", "critical": "kritik"}[health.level]
+    return f"{health.moves_left} ({word})"
 
 
 def main(argv: list[str] | None = None, *, node_factory=BitcoinRpc, out=None) -> int:
@@ -427,6 +493,11 @@ def main(argv: list[str] | None = None, *, node_factory=BitcoinRpc, out=None) ->
             print(
                 _describe(pool_status(wallet, count=args.count, utxo_sat=args.utxo_sat)), file=out
             )
+        elif args.command == "check":
+            status = pool_status(wallet, count=args.count, utxo_sat=args.utxo_sat)
+            health = funding_health(status, warn_moves=args.warn_moves)
+            print(_describe(status, health), file=out)
+            return EXIT_CODES[health.level]
         elif args.command == "address":
             print(receive_address(wallet), file=out)
         elif args.command == "mine":
