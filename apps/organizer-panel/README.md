@@ -22,6 +22,32 @@ Testler `tests/panel/` altındadır.
 
 Atama `listTickets` ve `assignTicket` çağrılarıyla yapılır (gerçek API ya da mock).
 
+## Toplu atama ve atama geçmişi (PANEL-11)
+
+"Toplu atama" bölümü bir CSV dosyasındaki her satıra bir bilet atar:
+
+```
+holder_pubkey,ticket
+02ab…,12
+03cd…
+```
+
+- Her satır bir cüzdan anahtarı ve isteğe bağlı bilet numarası içerir (#1 = vout 0).
+  Numarası olmayan satırlar en küçük numaralı boş biletleri sırayla alır.
+- Başlık satırı isteğe bağlıdır; ayırıcı virgül ya da noktalı virgül olabilir
+  (Türkçe Excel). Bir dosyada en çok 300 satır olabilir.
+- Dosyaya isim, e-posta ya da telefon yazılmaz: fazladan sütunu olan satır reddedilir.
+- Atamadan önce plan tablosu gösterilir; hatalı satırlar (geçersiz anahtar, alınmış
+  ya da iki kez yazılmış bilet, boş bilet kalmaması) atlanır ve nedeni yazılır.
+- Atamalar sırayla yapılır; ağ hatası ya da yetki hatası (401/403) olursa durur,
+  yapılanlar geçmişte kalır.
+
+"Atama geçmişi" tekli ve toplu atamaları bu tarayıcıda (localStorage) en yeniden
+eskiye listeler: anahtar, bilet, txid ve yöntem. "CSV olarak indir" geçmişi
+`holder_pubkey,ticket,ticket_id,txid,mode,at` sütunlarıyla indirir; bu dosya toplu
+atamaya geri yüklenebilir (fazladan sütunlar panelin kendi sütunları olduğu için
+kabul edilir). Geçmiş onaylanarak temizlenebilir; zincirdeki atamalar etkilenmez.
+
 ## Gerçek API ve organizatör anahtarı (PANEL-02)
 
 Panel varsayılan olarak `services/api`'ye bağlanır. Geliştirmede Vite, `/api`
