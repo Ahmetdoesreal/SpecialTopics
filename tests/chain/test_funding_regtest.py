@@ -46,7 +46,9 @@ def test_open_wallet_creates_then_loads(node):
 
 
 def test_mined_coins_are_spendable(club):
-    assert trusted_balance_sat(club) >= 50 * 100_000_000
+    # One mature coinbase; regtest halves the subsidy every 150 blocks, and other
+    # test modules share this node, so only require a whole coin.
+    assert trusted_balance_sat(club) >= 100_000_000
 
 
 def test_refill_creates_the_pool_without_touching_tickets(club):
