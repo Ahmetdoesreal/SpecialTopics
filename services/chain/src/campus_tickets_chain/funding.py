@@ -12,6 +12,9 @@ Funding the wallet itself:
 - signet: coins come from a public faucet. ``receive_address`` gives the
   address to paste there and ``wait_for_balance`` polls until they confirm.
 
+``split_fee_coins`` (CHAIN-11) breaks spare coins into pool coins with exactly
+chosen inputs.
+
 Mainnet is refused everywhere. CLI: ``python -m campus_tickets_chain.funding``.
 """
 
@@ -230,6 +233,148 @@ def refill_pool(
     return sent["txid"]
 
 
+# --- Splitting spare coins into pool coins (CHAIN-11) -------------------------------
+
+# P2WPKH sizes in vbytes, rounded up so the paid rate is never below the asked one.
+TX_OVERHEAD_VB = 11
+P2WPKH_INPUT_VB = 68
+P2WPKH_OUTPUT_VB = 31
+# Change smaller than this is left to the fee: a coin of ticket size (1,000 sat)
+# would be shielded as a ticket, and a tiny coin costs more to spend than it holds.
+MIN_CHANGE_SAT = 2_000
+MAX_SPLIT_INPUTS = 50
+
+
+@dataclass(frozen=True)
+class SplitPlan:
+    inputs: tuple[dict[str, Any], ...]  # {"txid", "vout", "sat"}
+    outputs: int  # pool coins created
+    utxo_sat: int
+    fee_sat: int
+    change_sat: int  # 0: no change output
+
+    @property
+    def vsize(self) -> int:
+        return split_vsize(len(self.inputs), self.outputs, change=self.change_sat > 0)
+
+
+@dataclass(frozen=True)
+class SplitResult:
+    txid: str
+    created: int
+    fee_sat: int
+    still_missing: int
+
+
+def split_vsize(inputs: int, outputs: int, *, change: bool) -> int:
+    return TX_OVERHEAD_VB + inputs * P2WPKH_INPUT_VB + (outputs + int(change)) * P2WPKH_OUTPUT_VB
+
+
+def _is_spare(entry: dict[str, Any]) -> bool:
+    """A confirmed wallet coin that is neither a pool coin nor ticket-sized."""
+    return (
+        entry.get("label") != FEE_POOL_LABEL
+        and entry.get("spendable", True)
+        and entry.get("solvable", True)
+        and entry.get("safe", True)
+        and entry["confirmations"] >= 1
+        and btc_to_sat(entry["amount"]) > TICKET_OUTPUT_VALUE_SAT
+    )
+
+
+def plan_split(
+    coins: list[dict[str, Any]], *, missing: int, utxo_sat: int, fee_rate_sat_vb: int
+) -> SplitPlan | None:
+    """Which spare coins to break into how many pool coins (pure, no RPC).
+
+    Largest coins first, until they pay for ``missing`` coins plus the fee or
+    ``MAX_SPLIT_INPUTS`` is reached. When the spare money is short, the plan
+    makes as many pool coins as it can; None when it cannot make even one.
+    """
+    if missing < 1:
+        return None
+    spare = sorted(
+        (
+            {"txid": c["txid"], "vout": c["vout"], "sat": btc_to_sat(c["amount"])}
+            for c in coins
+            if _is_spare(c)
+        ),
+        key=lambda c: (-c["sat"], c["txid"], c["vout"]),
+    )
+    chosen: list[dict[str, Any]] = []
+    total = 0
+    for entry in spare[:MAX_SPLIT_INPUTS]:
+        chosen.append(entry)
+        total += entry["sat"]
+        if (
+            total
+            >= missing * utxo_sat + split_vsize(len(chosen), missing, change=True) * fee_rate_sat_vb
+        ):
+            break
+    for outputs in range(missing, 0, -1):
+        with_change = split_vsize(len(chosen), outputs, change=True) * fee_rate_sat_vb
+        change = total - outputs * utxo_sat - with_change
+        if change >= MIN_CHANGE_SAT:
+            return SplitPlan(tuple(chosen), outputs, utxo_sat, with_change, change)
+        no_change = split_vsize(len(chosen), outputs, change=False) * fee_rate_sat_vb
+        leftover = total - outputs * utxo_sat - no_change
+        if leftover >= 0:
+            return SplitPlan(tuple(chosen), outputs, utxo_sat, no_change + leftover, 0)
+    return None
+
+
+def split_fee_coins(
+    wallet: Rpc,
+    *,
+    count: int = DEFAULT_POOL_COUNT,
+    utxo_sat: int = DEFAULT_UTXO_SAT,
+    fee_rate_sat_vb: int = 2,
+) -> SplitResult | None:
+    """Break the wallet's largest spare coins into the missing pool coins.
+
+    Unlike ``refill_pool`` it never lets Core pick the coins: the inputs are
+    exactly the planned spare coins (confirmed, not pool, not ticket-sized), so
+    tickets and pool coins are safe without locking anything, and a wallet that
+    cannot fill the whole pool still gets as many coins as its money allows.
+    None when the pool is already full.
+    """
+    status = pool_status(wallet, count=count, utxo_sat=utxo_sat)
+    if status.missing == 0:
+        return None
+    if not 1 <= fee_rate_sat_vb <= 1000:
+        raise ValueError("fee rate must be between 1 and 1000 sat/vB")
+    plan = plan_split(
+        wallet.call("listunspent", 1),
+        missing=status.missing,
+        utxo_sat=utxo_sat,
+        fee_rate_sat_vb=fee_rate_sat_vb,
+    )
+    if plan is None:
+        raise FundingError(
+            f"no spare coin can pay for a {utxo_sat} sat fee coin at {fee_rate_sat_vb} sat/vB; "
+            "fund the wallet first"
+        )
+    outputs: list[dict[str, Decimal]] = [
+        {wallet.call("getnewaddress", FEE_POOL_LABEL, "bech32"): sat_to_btc(utxo_sat)}
+        for _ in range(plan.outputs)
+    ]
+    if plan.change_sat:
+        outputs.append({wallet.call("getrawchangeaddress", "bech32"): sat_to_btc(plan.change_sat)})
+    inputs = [{"txid": c["txid"], "vout": c["vout"]} for c in plan.inputs]
+    try:
+        raw = wallet.call("createrawtransaction", inputs, outputs)
+        signed = wallet.call("signrawtransactionwithwallet", raw)
+        if not signed.get("complete"):
+            raise FundingError("the wallet could not sign the split transaction")
+        accepted = wallet.call("testmempoolaccept", [signed["hex"]])[0]
+        if not accepted.get("allowed"):
+            raise FundingError(f"the node refuses the split: {accepted.get('reject-reason')}")
+        txid = wallet.call("sendrawtransaction", signed["hex"])
+    except RpcError as exc:
+        raise FundingError(f"could not split the coins: {exc.message}") from exc
+    return SplitResult(txid, plan.outputs, plan.fee_sat, status.missing - plan.outputs)
+
+
 # --- CLI --------------------------------------------------------------------------
 
 
@@ -255,6 +400,8 @@ def _parser() -> argparse.ArgumentParser:
     wait.add_argument("--timeout", type=float, default=3600)
     refill = commands.add_parser("refill", help="top the fee pool up to --count coins")
     refill.add_argument("--fee-rate", type=int, default=2, help="sat/vB")
+    split = commands.add_parser("split", help="break spare coins into the missing pool coins")
+    split.add_argument("--fee-rate", type=int, default=2, help="sat/vB")
     return parser
 
 
@@ -292,6 +439,19 @@ def main(argv: list[str] | None = None, *, node_factory=BitcoinRpc, out=None) ->
                 wallet, count=args.count, utxo_sat=args.utxo_sat, fee_rate_sat_vb=args.fee_rate
             )
             print(txid or "havuz zaten dolu", file=out)
+        elif args.command == "split":
+            result = split_fee_coins(
+                wallet, count=args.count, utxo_sat=args.utxo_sat, fee_rate_sat_vb=args.fee_rate
+            )
+            if result is None:
+                print("havuz zaten dolu", file=out)
+            else:
+                print(result.txid, file=out)
+                print(
+                    f"{result.created} ücret coin'i oluşturuldu, ücret {result.fee_sat} sat"
+                    + (f", {result.still_missing} eksik kaldı" if result.still_missing else ""),
+                    file=out,
+                )
     except (FundingError, ValueError) as exc:
         print(f"hata: {exc}", file=sys.stderr)
         return 1
