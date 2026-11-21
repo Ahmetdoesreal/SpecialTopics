@@ -93,3 +93,24 @@ geçen bir bilet sayfayı yenilemeden "Kullanılan" sayısına eklenir. "Yenile"
   güncel çıktının işlemi (explorer bağlantısıyla). Süzgeçler: tümü, satılan, devredilen,
   kullanılan, atanmamış, geçersiz.
 - Bir istek başarısız olursa son sayılar ekranda kalır ve hata ayrıca yazılır.
+
+## Onay bekleyen devirler (PANEL-13)
+
+"Onay bekleyen devirler" kartı, geçmişi olağandışı göründüğü için kulübün ortak
+imzalamadığı devirleri listeler (`GET /transfers?status=flagged`, API-08; 15 sn'de
+bir yenilenir, organizatör anahtarı girilmeden istek atılmaz). Her satırda
+etkinlik ve bilet numarası, devir sırası, fiyat, bayraklanma zamanı, satıcı ve
+alıcı anahtarı, işlem kimliği ve bayrakların açıklaması görünür:
+
+| Bayrak | Açıklama |
+| --- | --- |
+| `rapid_resale` | Bilet bir saatten kısa süre önce el değiştirdi |
+| `bounce_back` | Alıcı bu bileti daha önce tutmuştu |
+| `bulk_buyer` | Alıcının bu etkinlikte zaten 4 ya da daha çok bileti var |
+
+"Onayla…" ve "Reddet…" önce bir onay adımı açar. Onay
+(`POST /transfers/{id}/approve`) kulübün ortak imzasıyla işlemi yayınlar ve geri
+alınamaz; ret (`POST /transfers/{id}/reject`) bileti sahibinde bırakır. Başka bir
+organizatör önce karar verdiyse (409), bilet bu arada taşındıysa, kurallar artık
+tutmuyorsa (422) ya da zincir işlemi yapılamadıysa (502, istek bayraklı kalır)
+kart nedenini söyler ve listeyi yeniler.
