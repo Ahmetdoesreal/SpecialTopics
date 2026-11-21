@@ -39,6 +39,23 @@ Testler `tests/gate/` altındadır.
 - **Sonuç**: yeşil ekranda bilet ve giriş saati (`first_checkin_at`), kırmızı ekranda
   red sebebi (`REASON_TEXT`) ve bilet daha önce kullanıldıysa ilk giriş saati yazar.
 
+## Giriş sayacı ve son girişler (GATE-11)
+
+"Giriş sayacı" kartı bu kapıdan içeri alınan kişi sayısını büyük yazar; altında red
+sayısı, son 15 dakikadaki giriş sayısı (kapının hızı) ve çevrimdışı doğrulanan
+girişler yer alır. "Son girişler" listesi en yeni 10 kararı saat, kısaltılmış bilet
+kimliği (`txid…:vout`) ve sonuçla (girdi ya da red sebebi) gösterir.
+
+- Yalnızca kararlar sayılır: okunamayan QR'lar, ağ hataları ve anahtar hataları
+  sayaca girmez.
+- Sayaç cihazda, etkinlik ve kapı başına saklanır
+  (`campus-tickets-gate-entries:<etkinlik>/<kapı>`, son 20 karar); sayfa yenilense ya da
+  bağlantı kopsa da kaybolmaz. Cüzdan anahtarı ya da kişisel veri tutulmaz.
+- Etkinliğin tüm kapılardaki toplamı bu cihazın sayısı değildir; organizatör
+  raporlarında (`/reports/*`) görülür.
+- "Sayacı sıfırla…" onay ister ve yalnızca bu cihazdaki sayacı siler; zincirdeki ve
+  sunucudaki girişler etkilenmez.
+
 ## Çevrimdışı imza doğrulama (GATE-08)
 
 Kapı, sunucuya ulaşamadığında cihazdaki bilet listesiyle (GATE-07) çalışmaya devam eder.
