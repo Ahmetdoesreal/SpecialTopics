@@ -56,6 +56,7 @@ def test_broadcast_rpc_failure_is_a_chain_error():
     assert caught.value.code == "tx_refused"
 
 
+@pytest.mark.regtest
 def test_souvenir_spend_on_regtest(regtest, event_input):
     url = f"http://127.0.0.1:{regtest.rpc_port}"
 
