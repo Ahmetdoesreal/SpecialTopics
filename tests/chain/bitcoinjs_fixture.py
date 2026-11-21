@@ -76,15 +76,21 @@ def node() -> str | None:
 
 
 def sign_with_bitcoinjs(
-    psbt_base64: str, *, to_pubkey: str, txid: str
+    psbt_base64: str,
+    *,
+    to_pubkey: str,
+    txid: str,
+    outpoint: str | None = None,
+    lock_height: int = LOCK_HEIGHT,
+    secret: bytes = HOLDER_SECRET,
 ) -> subprocess.CompletedProcess:
     job = {
         "psbt": psbt_base64,
-        "outpoint": str(TICKET_OUTPOINT),
-        "lock_height": LOCK_HEIGHT,
+        "outpoint": outpoint or str(TICKET_OUTPOINT),
+        "lock_height": lock_height,
         "to_pubkey": to_pubkey,
         "txid": txid,
-        "private_key": HOLDER_SECRET.hex(),
+        "private_key": secret.hex(),
     }
     return subprocess.run(
         [node(), str(SIGNER)],
