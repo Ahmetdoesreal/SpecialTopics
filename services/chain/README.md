@@ -94,6 +94,31 @@ $F refill --fee-rate 2     # havuzu 20 coin'e tamamlar
 $F status
 ```
 
+### Bölme ve düşük bakiye uyarısı (CHAIN-11)
+
+`split`, havuzda eksik coin'leri cüzdanın en büyük yedek coin'lerinden üretir.
+Girdileri Core seçmez; plan (`plan_split`) yalnızca onaylı, havuz dışı ve bilet
+büyüklüğünden (1.000 sat) büyük coin'leri kullanır, bu yüzden hiçbir şey
+kilitlenmez. Para yetmezse yetebildiği kadar coin üretir ve kaçının eksik
+kaldığını söyler. Ücret boyut tahmini yukarı yuvarlanır (girdi 68, çıktı 31 vB),
+böylece ödenen oran istenenin altına inmez; 2.000 sat'tan küçük para üstü
+bilet sanılmasın diye ücrete bırakılır. İşlem `testmempoolaccept`'ten geçmeden
+yayınlanmaz.
+
+`status` ve `check` kalan taşıma sayısını gösterir: havuz coin'leri artı yedek
+bakiyenin `utxo_sat`'a bölümü. `check` cron için çıkış kodu döner:
+
+| Kod | Durum | Ne zaman |
+| --- | --- | --- |
+| 0 | yeterli | kalan taşıma eşiğin üstünde (varsayılan `count/2`, `--warn-moves`) |
+| 2 | düşük | eşiğin altında, havuz yedek bakiyeyle doldurulamıyor ya da havuz boş |
+| 3 | kritik | ücret ödeyecek para yok: devirler başarısız olur |
+
+```bash
+$F split --fee-rate 2      # yedek coin'leri havuz coin'lerine böler
+$F check || echo "kulüp cüzdanı fonlanmalı"
+```
+
 Signet düğümü için `docker/chain/` bölümüne bakın.
 
 ## Bilet çıktılarının harcanmasını izleme (CHAIN-12)
