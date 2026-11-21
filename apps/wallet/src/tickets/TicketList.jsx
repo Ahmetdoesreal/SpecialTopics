@@ -1,5 +1,6 @@
 import { Button, Card, Notice } from "@campus-tickets/ui";
 import { NetworkError } from "../api/walletApi.js";
+import { SouvenirControl } from "../souvenir/SouvenirControl.jsx";
 import { ticketBlock } from "../transfers/transferRules.js";
 import { ATTENDANCE, attendance, splitTickets } from "./pastTickets.js";
 import { TicketHistory } from "./TicketHistory.jsx";
@@ -83,7 +84,7 @@ const ENTRY_FORMAT = new Intl.DateTimeFormat("tr-TR", {
 });
 
 /** A ticket for an event that has ended: no actions, only whether the holder came. */
-function PastTicketCard({ ticket, api, publicKey, nowMs }) {
+function PastTicketCard({ ticket, api, publicKey, nowMs, signSouvenir }) {
   const kind = attendance(ticket);
   const state = ticketState(ticket, nowMs);
   const { label, icon } = ATTENDANCE[kind];
@@ -122,6 +123,9 @@ function PastTicketCard({ ticket, api, publicKey, nowMs }) {
       <p className="wallet__ticket-id">
         Bilet <code title={ticket.id}>{shortTicketId(ticket.id)}</code>
       </p>
+      {api?.getSouvenir && state === "souvenir" && (
+        <SouvenirControl api={api} ticketId={ticket.id} signSouvenir={signSouvenir} />
+      )}
       {api?.getTicket && <TicketHistory api={api} ticketId={ticket.id} publicKey={publicKey} />}
     </Card>
   );
@@ -131,7 +135,7 @@ function PastTicketCard({ ticket, api, publicKey, nowMs }) {
  * The holder's tickets from GET /tickets?holder_pubkey=, as cards: upcoming
  * ones with their actions, then tickets of past events with the attended badge.
  */
-export function TicketList({ api, publicKey, onCheckIn, onTransfer, now = Date.now }) {
+export function TicketList({ api, publicKey, onCheckIn, onTransfer, signSouvenir, now = Date.now }) {
   const { status, tickets: all, error, refresh } = useTickets(api, publicKey);
   const busy = status === "loading" || status === "refreshing";
   const nowMs = now();
@@ -187,7 +191,14 @@ export function TicketList({ api, publicKey, onCheckIn, onTransfer, now = Date.n
           </p>
           <ul className="wallet__ticket-list">
             {past.map((ticket) => (
-              <PastTicketCard key={ticket.id} ticket={ticket} api={api} publicKey={publicKey} nowMs={nowMs} />
+              <PastTicketCard
+                key={ticket.id}
+                ticket={ticket}
+                api={api}
+                publicKey={publicKey}
+                nowMs={nowMs}
+                signSouvenir={signSouvenir}
+              />
             ))}
           </ul>
         </section>

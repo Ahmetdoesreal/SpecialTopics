@@ -234,3 +234,10 @@
   margin: 0.5rem 0 0;
   padding-left: 1.25rem;
 }
+
+/* Souvenir control after the CLTV lock (WALLET-14). */
+.wallet__souvenir {
+  display: grid;
+  gap: var(--ct-space-sm);
+  margin-top: var(--ct-space-sm);
+}

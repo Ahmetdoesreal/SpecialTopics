@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { signWithWallet } from "../gate/gateMessage.js";
+import { signSouvenirWithWallet } from "../souvenir/souvenirTx.js";
 import { signTransferWithWallet } from "../transfers/transferPsbt.js";
 import { openWalletStore } from "./storage.js";
 import {
@@ -118,5 +119,12 @@ export function useWallet({ openStore = openWalletStore, storage, now } = {}) {
     return signTransferWithWallet(store, request, ticket);
   }, []);
 
-  return { ...state, create, restore, revealPhrase, markBackedUp, sign, signTransfer };
+  /** Build and sign the holder-only souvenir spend (WALLET-14); throws SouvenirError. */
+  const signSouvenir = useCallback(async (souvenir) => {
+    const store = storeRef.current;
+    if (!store) throw new Error("wallet is not open");
+    return signSouvenirWithWallet(store, souvenir);
+  }, []);
+
+  return { ...state, create, restore, revealPhrase, markBackedUp, sign, signTransfer, signSouvenir };
 }

@@ -142,6 +142,7 @@ export function WalletSetup({
             publicKey={wallet.wallet.publicKey}
             onCheckIn={setCheckingIn}
             onTransfer={setTransferring}
+            signSouvenir={wallet.signSouvenir}
             now={now}
           />
         )}
