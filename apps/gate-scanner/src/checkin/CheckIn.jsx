@@ -1,6 +1,8 @@
 import { Button, Card, Notice, QrCode, TextField } from "@campus-tickets/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CameraGate } from "../camera/CameraGate.jsx";
+import { EntryCounter } from "../entries/EntryCounter.jsx";
+import { clearEntryLog, loadEntryLog, recordEntry, saveEntryLog } from "../entries/entryLog.js";
 import { feedbackKind } from "../feedback/feedback.js";
 import { useFeedback } from "../feedback/useFeedback.js";
 import { OfflineListCard, useOfflineList } from "../offline/OfflineList.jsx";
@@ -155,6 +157,7 @@ function ChallengeStation({
   const feedback = useFeedback({ storage, factory: feedbackFactory });
   const [scan, setScan] = useState(() => loadScanSettings(storage));
   const firstSight = useMemo(() => createRepeatFilter(), []);
+  const [entries, setEntries] = useState(() => loadEntryLog(storage, settings.eventId, settings.gateId));
 
   function toggleContinuous() {
     const next = { continuous: !scan.continuous };
@@ -165,6 +168,11 @@ function ChallengeStation({
   function setResult(next) {
     setResultState(next);
     feedback.play(feedbackKind(next));
+    setEntries((log) => {
+      const updated = recordEntry(log, next, clock());
+      if (updated !== log) saveEntryLog(storage, settings.eventId, settings.gateId, updated);
+      return updated;
+    });
   }
 
   /** Online verdict; offline (GATE-08) for a local challenge or when the API is unreachable. */
@@ -202,6 +210,7 @@ function ChallengeStation({
             }
           : {
               kind: "rejected",
+              ticketId: verdict.ticket_id ?? null,
               reason: verdict.reason,
               firstCheckinAt: verdict.first_checkin_at,
               offline: Boolean(verdict.offline),
@@ -286,6 +295,11 @@ function ChallengeStation({
         onDecode={handleDecode}
         paused={scannerPaused({ continuous: scan.continuous, showingResult: result !== null })}
         {...cameraProps}
+      />
+      <EntryCounter
+        log={entries}
+        nowMs={clock()}
+        onReset={() => setEntries(clearEntryLog(storage, settings.eventId, settings.gateId))}
       />
       <OfflineListCard {...offlineList} />
     </div>

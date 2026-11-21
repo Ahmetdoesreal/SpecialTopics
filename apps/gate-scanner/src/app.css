@@ -139,3 +139,43 @@
   font-weight: 600;
   opacity: 0.9;
 }
+
+/* Entry counter and recent entries (GATE-11). */
+.gate-count__main {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.gate-count__number {
+  font-size: 2.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.gate-entries {
+  list-style: none;
+  margin: var(--ct-space-sm) 0;
+  padding: 0;
+  display: grid;
+  gap: var(--ct-space-xs, 4px);
+}
+
+.gate-entries__item {
+  display: grid;
+  grid-template-columns: 1.5rem auto auto 1fr;
+  gap: var(--ct-space-sm);
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+
+.gate-entries__item--accepted .gate-entries__icon {
+  color: var(--ct-color-success, #1a7f37);
+}
+
+.gate-entries__item--rejected .gate-entries__icon {
+  color: var(--ct-color-danger, #cf222e);
+}
+
+.gate-entries__what {
+  color: var(--ct-color-text-muted);
+}
