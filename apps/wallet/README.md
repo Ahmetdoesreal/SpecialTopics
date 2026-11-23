@@ -3,11 +3,9 @@
 The ticket holder's wallet: a phone-first web app that holds the holder key,
 shows tickets and signs gate challenges.
 
-> **Uyarı / Warning — v3'e kadar anahtar şifresiz, yalnızca signet.**
-> Until v3 (`WALLET-03`) the recovery phrase is stored **unencrypted** in this
-> browser's IndexedDB. Anyone with access to the device or browser profile can
-> read it. Use it **only on signet**: signet coins have no value. Never import
-> a phrase that controls real bitcoin.
+> **Uyarı / Warning — yalnızca signet.** The recovery phrase is sealed with the
+> holder's PIN (`WALLET-03`), but this is still a test wallet: use it **only on
+> signet** and never import a phrase that controls real bitcoin.
 
 ## Keys (WALLET-01)
 
@@ -19,7 +17,7 @@ shows tickets and signs gate challenges.
   P2WSH script and what the gate checks signatures against.
 - Only the phrase and public metadata are stored; private keys are derived
   in memory when needed.
-- PIN encryption is `WALLET-03`.
+- The phrase is stored sealed with the holder's PIN (WALLET-03, below).
 
 ## Backup and restore (WALLET-02)
 
@@ -49,6 +47,36 @@ order, so the message says what to fix:
 
 The same words give the same holder key (`m/84'/1'/0'/0/0`), so restored
 tickets work again. A restored wallet counts as backed up.
+
+## PIN ile şifreleme ve eski cüzdanların taşınması (WALLET-03)
+
+- **Şifreleme** (`src/keys/pin.js`): kurtarma kelimeleri AES-256-GCM ile, PIN'den
+  PBKDF2-SHA256 (600 000 tur, her kayıtta rastgele 16 baytlık tuz) ile türetilen
+  anahtarla şifrelenir; WebCrypto kullanılır, yeni bağımlılık yoktur. GCM'in ek
+  verisi bilet anahtarıdır: şifreli kelimeler başka bir cüzdan kaydına taşınamaz.
+  Tur sayısı kayıtla saklanır; ileride artırılsa da eski cüzdanlar açılır.
+- **PIN**: 6–12 rakam. Aynı rakamlar (000000) ve sıralı rakamlar (123456, 654321)
+  reddedilir. Yeni cüzdan oluşturulurken ve kelimelerle geri yüklenirken iki kez
+  sorulur.
+- **Kayıt**: sürüm 2 kayıtta yalnızca `sealed` vardır, düz `mnemonic` yoktur;
+  `update` ikisini de değiştiremez.
+- **Kilit**: şifreli cüzdan sayfa açılınca kilitlidir ("Cüzdan kilitli"). PIN
+  girilince kelimeler yalnızca bu sayfanın belleğinde tutulur; "Kilitle" ve
+  sayfayı yenilemek onları unutur. İmzalayıcılar (kapı, devir, hatıra) kilitli
+  cüzdanla imza atmaz.
+- **Yanlış PIN**: ilk 5 yanlış denemede bekleme yoktur, sonra 30 sn'den başlayıp
+  her denemede ikiye katlanan (en çok 1 saat) bekleme gelir. Sayaç kayıtta tutulur,
+  sayfayı yenilemek sıfırlamaz. Bekleme sürerken doğru PIN de denenemez.
+- **PIN'i unuttum**: uyarıdan sonra cüzdan bu cihazdan silinir. Biletler kaybolmaz;
+  kelimelerle geri yükleyip yeni PIN belirlenir.
+- **Taşıma**: WALLET-03'ten önce oluşturulan (sürüm 1, düz metin) cüzdan kilitlenmez,
+  kapıda kimse dışarıda kalmasın diye kullanılmaya devam eder. Ama en üstte
+  "Kurtarma kelimeleriniz şifresiz duruyor." kartı PIN ister. PIN girilince
+  kelimeler şifrelenir ve şifreli kopyanın açılıp aynı anahtarı verdiği
+  denetlenir. Sonra kayıt tek yazmada sürüm 2'ye çevrilir; düz kopya kalmaz.
+  Yazma başarısız olursa eski kayıt olduğu gibi durur.
+
+Testler: `tests/wallet/pin.test.jsx`.
 
 ## Run
 
