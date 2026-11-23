@@ -12,6 +12,7 @@ export const PHRASE = "abandon abandon abandon abandon abandon abandon abandon a
 export const HOLDER = Buffer.from(
   HDKey.fromMasterSeed(mnemonicToSeedSync(PHRASE)).derive("m/84'/1'/0'/0/0").publicKey,
 ).toString("hex");
+export const WALLET_PIN = "482915"; // TEST ONLY
 export const organizer = { Authorization: `Bearer ${ORGANIZER_TOKEN}` };
 
 /** An event with minted tickets; the first one assigned to the wallet's key. */
@@ -64,6 +65,9 @@ export async function openWallet(context) {
   await wallet.goto(WALLET);
   await wallet.getByRole("button", { name: "Kelimelerle geri yükle" }).click();
   await wallet.getByLabel("Kurtarma kelimeleri").fill(PHRASE);
+  // WALLET-03: the restored words are sealed with a PIN chosen on the same form.
+  await wallet.getByLabel("PIN", { exact: true }).fill(WALLET_PIN);
+  await wallet.getByLabel("PIN (tekrar)").fill(WALLET_PIN);
   await wallet.getByRole("button", { name: "Geri yükle" }).click();
   await expect(wallet.getByText(HOLDER.slice(0, 10)).first()).toBeVisible();
   return wallet;
