@@ -23,8 +23,14 @@ event into store updates:
 
 Chain state lives in one named graph, ``/chain/state``; provenance graphs are
 never rewritten. Events for outputs that are not ticket outputs are ignored.
-CHAIN-13 will deliver the same events from the chain service instead of
-polling here (``sync_once``).
+
+Two ways to get the events: ``sync_once`` polls a watcher in this process;
+``consume`` reads the chain service's numbered events (CHAIN-13,
+``ChainEventFeed``) after the last one applied. That number, the sync cursor,
+is kept in the chain state graph and moved after every event, so a restarted
+sync continues where it stopped. Applying an event again is harmless, so a
+crash between applying one and moving the cursor repeats at most that event.
+After each batch the feed is told what to watch (``follow``).
 """
 
 from __future__ import annotations
@@ -57,6 +63,13 @@ class SpendEventLike(Protocol):
     spending_txid: str
     block_height: int | None
     block_hash: str | None
+
+
+class FeedLike(Protocol):
+    """``campus_tickets_chain.events.ChainEventFeed`` as seen from here."""
+
+    def read(self, after_seq: int = 0, limit: int | None = None) -> list[Any]: ...
+    def follow(self, outpoints: Iterable[Any]) -> list[Any]: ...
 
 
 class WatcherLike(Protocol):
@@ -271,6 +284,42 @@ class UtxoSync:
                 self.store.delete(str(tx_iri(spender)))
         self._set_state(None, outpoint)
         return SyncResult("reorged", outpoint, spender, ticket, self._current(ticket))
+
+    # --- Chain service events (CHAIN-13) ---------------------------------------------
+
+    def cursor(self) -> int:
+        """The sequence number of the last chain event applied (0: none yet)."""
+        rows = self.store.select(
+            PREFIXES
+            + f"SELECT ?seq WHERE {{ GRAPH <{CHAIN_STATE_GRAPH}> "
+            + f"{{ <{CHAIN_STATE_GRAPH}> ct:syncCursor ?seq }} }}"
+        )
+        return int(rows[0]["seq"]) if rows else 0
+
+    def _set_cursor(self, seq: int) -> None:
+        graph = node = f"<{CHAIN_STATE_GRAPH}>"
+        value = f'"{seq}"^^<{XSD.integer}>'
+        self.store.update(
+            f"DELETE {{ GRAPH {graph} {{ {node} <{CT.syncCursor}> ?seq }} }} "
+            f"WHERE {{ GRAPH {graph} {{ {node} <{CT.syncCursor}> ?seq }} }} ;\n"
+            f"INSERT DATA {{ GRAPH {graph} {{ {node} <{CT.syncCursor}> {value} }} }}"
+        )
+
+    def consume(
+        self, feed: FeedLike, *, tip_height: int | None = None, limit: int = 500
+    ) -> list[SyncResult]:
+        """Apply the feed's events after the cursor (at most ``limit``), then make
+        the feed watch ``watch_list``. Events the follow turns up (spends of new
+        outputs in blocks already scanned) are applied in the same call."""
+        results: list[SyncResult] = []
+        for _ in range(2):  # the second round applies what ``follow`` found
+            for event in feed.read(self.cursor(), limit):
+                results.append(self.apply(event))
+                self._set_cursor(event.seq)
+            found = feed.follow(self.watch_list(tip_height=tip_height))
+            if not found:
+                break
+        return results
 
     # --- Polling (CHAIN-12) -----------------------------------------------------------
 
