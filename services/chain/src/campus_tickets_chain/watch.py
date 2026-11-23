@@ -14,6 +14,11 @@ Blocks are scanned in order from ``start_height`` (default: the tip when the
 watcher was created), so a spend is never missed between two polls. Polling
 needs no extra dependencies; a ZMQ ``hashblock``/``rawtx`` subscriber can call
 ``poll()`` on each notification to cut the delay.
+
+``snapshot()`` returns the watcher's whole state as plain JSON data and
+``SpendWatcher.restore`` rebuilds it, so a restarted watcher continues from the
+last scanned block without reporting a spend twice (CHAIN-13). ``rescan``
+looks for spends of newly watched outputs in blocks already scanned.
 """
 
 from __future__ import annotations
@@ -41,8 +46,14 @@ class SpendEvent:
     block_hash: str | None = None
 
 
-def _outpoint(value: OutPoint | str) -> OutPoint:
-    return value if isinstance(value, OutPoint) else OutPoint.parse(value)
+def _outpoint(value: Any) -> OutPoint:
+    """An ``OutPoint`` from one, from "txid:vout", or from anything with ``txid``
+    and ``vout`` (such as the store's ``campus_tickets_model.iri.Outpoint``)."""
+    if isinstance(value, OutPoint):
+        return value
+    if isinstance(value, str):
+        return OutPoint.parse(value)
+    return OutPoint(str(value.txid).lower(), int(value.vout))
 
 
 class SpendWatcher:
@@ -84,6 +95,78 @@ class SpendWatcher:
     def confirmed_spend(self, outpoint: OutPoint | str) -> SpendEvent | None:
         return self._confirmed.get(_outpoint(outpoint))
 
+    @property
+    def next_height(self) -> int:
+        """The next block height ``poll`` will scan."""
+        return self._next_height
+
+    # --- Saving and restoring (CHAIN-13) -------------------------------------------
+
+    def snapshot(self) -> dict[str, Any]:
+        """The watcher's state as JSON-ready data, for ``restore``."""
+        with self._lock:
+            return {
+                "next_height": self._next_height,
+                "blocks": [[height, block_hash] for height, block_hash in self._blocks],
+                "watched": sorted(str(o) for o in self._watched),
+                "confirmed": [
+                    [str(o), e.spending_txid, e.block_height, e.block_hash]
+                    for o, e in sorted(self._confirmed.items(), key=lambda item: str(item[0]))
+                ],
+                "mempool": {str(o): txid for o, txid in sorted(self._mempool.items(), key=str)},
+            }
+
+    @classmethod
+    def restore(cls, rpc: Rpc, snapshot: dict[str, Any]) -> SpendWatcher:
+        """A watcher that continues where the one that made ``snapshot`` stopped.
+
+        A reorg that happened while it was stopped is reported by the first poll,
+        as long as the fork is within the remembered blocks.
+        """
+        watcher = cls(rpc, snapshot["watched"], start_height=snapshot["next_height"])
+        watcher._blocks = [(int(h), str(b)) for h, b in snapshot["blocks"]]
+        watcher._confirmed = {
+            OutPoint.parse(o): SpendEvent("confirmed", OutPoint.parse(o), txid, height, block)
+            for o, txid, height, block in snapshot["confirmed"]
+        }
+        watcher._mempool = {OutPoint.parse(o): txid for o, txid in snapshot["mempool"].items()}
+        return watcher
+
+    def rescan(self, outpoints: Iterable[OutPoint | str], from_height: int) -> list[SpendEvent]:
+        """Watch ``outpoints`` and report their spends in already scanned blocks from
+        ``from_height`` on (only blocks still remembered for reorgs are searched).
+
+        Use it when an output becomes worth watching after the blocks that may
+        spend it were scanned, as with a move's new output learned late.
+        """
+        ops = {_outpoint(o) for o in outpoints}
+        with self._lock:
+            self._watched |= ops
+            wanted = ops - set(self._confirmed)
+            events = []
+            for height, block_hash in list(self._blocks):
+                if height < from_height or not wanted:
+                    continue
+                for spend in self._spends_in(self.rpc.call("getblock", block_hash, 2), wanted):
+                    spend = SpendEvent("confirmed", spend[0], spend[1], height, block_hash)
+                    self._confirmed[spend.outpoint] = spend
+                    self._mempool.pop(spend.outpoint, None)
+                    wanted.discard(spend.outpoint)
+                    events.append(spend)
+            return events
+
+    @staticmethod
+    def _spends_in(block: dict[str, Any], wanted: set[OutPoint]) -> list[tuple[OutPoint, str]]:
+        found = []
+        for tx in block["tx"]:
+            for vin in tx["vin"]:
+                if "txid" not in vin:  # coinbase
+                    continue
+                outpoint = OutPoint(vin["txid"], vin["vout"])
+                if outpoint in wanted:
+                    found.append((outpoint, tx["txid"]))
+        return found
+
     # --- Polling -----------------------------------------------------------------
 
     def poll(self) -> list[SpendEvent]:
@@ -121,16 +204,12 @@ class SpendWatcher:
             if self._blocks and block["previousblockhash"] != self._blocks[-1][1]:
                 # The chain changed between our calls; the next poll unwinds it.
                 break
-            for tx in block["tx"]:
-                for vin in tx["vin"]:
-                    if "txid" not in vin:  # coinbase
-                        continue
-                    outpoint = OutPoint(vin["txid"], vin["vout"])
-                    if outpoint in self._watched and outpoint not in self._confirmed:
-                        spend = SpendEvent("confirmed", outpoint, tx["txid"], height, block_hash)
-                        self._confirmed[outpoint] = spend
-                        self._mempool.pop(outpoint, None)
-                        events.append(spend)
+            wanted = self._watched - set(self._confirmed)
+            for outpoint, txid in self._spends_in(block, wanted):
+                spend = SpendEvent("confirmed", outpoint, txid, height, block_hash)
+                self._confirmed[outpoint] = spend
+                self._mempool.pop(outpoint, None)
+                events.append(spend)
             self._blocks.append((height, block_hash))
             del self._blocks[:-REORG_MEMORY]
             self._next_height = height + 1
