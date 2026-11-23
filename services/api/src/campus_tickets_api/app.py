@@ -15,7 +15,7 @@ from campus_tickets_api.chain import ChainClient, chain_from_env
 from campus_tickets_api.events.oxigraph_repository import OxigraphEventRepository
 from campus_tickets_api.events.repository import InMemoryEventRepository
 from campus_tickets_api.events.router import router as events_router
-from campus_tickets_api.gate.challenges import ChallengeStore, StoredChallenges
+from campus_tickets_api.gate.challenges import ChallengeStore, StoredChallenges, lifetime_from_env
 from campus_tickets_api.gate.router import router as gate_router
 from campus_tickets_api.linked_data import router as linked_data_router
 from campus_tickets_api.mint.service import MintService
@@ -46,7 +46,8 @@ def create_app(
     Without ``chain`` the chain comes from the environment (API-05): the club
     wallet on ``BITCOIND_RPC_URL`` if set, else a ``MockChain`` (no bitcoind needed). Without
     ``tokens`` the device tokens come from ``CAMPUS_TICKETS_API_TOKENS`` (API-13);
-    with none configured, every organizer/gate operation answers 401.
+    with none configured, every organizer/gate operation answers 401. The gate
+    challenge lifetime comes from ``CAMPUS_TICKETS_GATE_CHALLENGE_S`` (default 60 s).
 
     Without ``events`` the events live in Oxigraph (API-02): in ``store`` if
     given, else in the store ``OXIGRAPH_URL`` / ``OXIGRAPH_PATH`` names, else
@@ -70,7 +71,9 @@ def create_app(
     # Gate nonces and check-ins live in the shared store (API-11): single-use across
     # workers and restarts, one entry per ticket.
     app.state.challenges = (
-        challenges if challenges is not None else StoredChallenges(NonceStore(store))
+        challenges
+        if challenges is not None
+        else StoredChallenges(NonceStore(store), lifetime_s=lifetime_from_env())
     )
     app.state.checkins = CheckInLog(store, app.state.provenance)
     app.state.chain = chain if chain is not None else chain_from_env()

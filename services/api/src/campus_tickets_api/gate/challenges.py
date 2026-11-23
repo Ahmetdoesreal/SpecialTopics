@@ -7,14 +7,30 @@ a nonce survives a restart and is single-use across every API worker.
 
 from __future__ import annotations
 
+import os
 import secrets
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from campus_tickets_api.gate.message import MAX_CHALLENGE_LIFETIME_S, VERSION
 
 DEFAULT_LIFETIME_S = 60
+
+LIFETIME_ENV = "CAMPUS_TICKETS_GATE_CHALLENGE_S"
+
+
+def lifetime_from_env(environ: Mapping[str, str] | None = None) -> int:
+    """Challenge lifetime in seconds from ``CAMPUS_TICKETS_GATE_CHALLENGE_S`` (GATE-13;
+    end-to-end tests shorten it), else ``DEFAULT_LIFETIME_S``."""
+    raw = (os.environ if environ is None else environ).get(LIFETIME_ENV, "").strip()
+    if not raw:
+        return DEFAULT_LIFETIME_S
+    if not raw.isdigit() or not 0 < int(raw) <= MAX_CHALLENGE_LIFETIME_S:
+        raise ValueError(
+            f"{LIFETIME_ENV} must be 1..{MAX_CHALLENGE_LIFETIME_S} seconds, got {raw!r}"
+        )
+    return int(raw)
 
 
 @dataclass
