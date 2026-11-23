@@ -54,7 +54,17 @@ describe("parseGateResponse", () => {
     ["not_response", JSON.stringify(CHALLENGE)],
     ["other_challenge", JSON.stringify({ ...RESPONSE, nonce: "00".repeat(32) })],
   ])("%s", (reason, text) => {
-    expect(parseGateResponse(text, CHALLENGE)).toEqual({ ok: false, reason });
+    expect(parseGateResponse(text, CHALLENGE)).toMatchObject({ ok: false, reason });
+  });
+
+  it("says which nonce and ticket an answer for another challenge carries", () => {
+    const other = { ...RESPONSE, nonce: "00".repeat(32) };
+    expect(parseGateResponse(JSON.stringify(other), CHALLENGE)).toEqual({
+      ok: false,
+      reason: "other_challenge",
+      nonce: other.nonce,
+      ticketId: RESPONSE.ticket_id,
+    });
   });
 
   it("has Turkish text for every server and local reason", () => {

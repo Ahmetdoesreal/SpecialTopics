@@ -3,7 +3,8 @@
 /**
  * {ok: true, response} or {ok: false, reason} with reason one of
  * "not_json", "not_response" or "other_challenge" (signed for another nonce,
- * e.g. an old screen). Full checks are the server's (/gate/verify).
+ * e.g. an old screen; `nonce` says which, see challengeHistory.js). Full checks
+ * are the server's (/gate/verify).
  */
 export function parseGateResponse(text, challenge) {
   let response;
@@ -19,7 +20,7 @@ export function parseGateResponse(text, challenge) {
     return { ok: false, reason: "not_response" };
   }
   if (challenge && response.nonce !== challenge.nonce) {
-    return { ok: false, reason: "other_challenge" };
+    return { ok: false, reason: "other_challenge", nonce: response.nonce, ticketId: response.ticket_id };
   }
   return { ok: true, response };
 }

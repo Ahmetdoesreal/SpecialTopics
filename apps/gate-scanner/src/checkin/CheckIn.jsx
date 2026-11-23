@@ -7,6 +7,7 @@ import { feedbackKind } from "../feedback/feedback.js";
 import { useFeedback } from "../feedback/useFeedback.js";
 import { OfflineListCard, useOfflineList } from "../offline/OfflineList.jsx";
 import { createLocalChallenge, verifyOffline } from "../offline/verifyOffline.js";
+import { challengeExpired, markAnswered, rememberChallenge, staleReason } from "./challengeHistory.js";
 import { parseGateResponse } from "./parseResponse.js";
 import { ResultScreen } from "./ResultScreen.jsx";
 import {
@@ -154,6 +155,9 @@ function ChallengeStation({
     : online;
   const [result, setResultState] = useState(null);
   const busy = useRef(false);
+  // GATE-13: the last challenges shown here, to tell a replay from an expired QR.
+  const history = useRef([]);
+  history.current = rememberChallenge(history.current, challenge.challenge);
   const feedback = useFeedback({ storage, factory: feedbackFactory });
   const [scan, setScan] = useState(() => loadScanSettings(storage));
   const firstSight = useMemo(() => createRepeatFilter(), []);
@@ -194,9 +198,23 @@ function ChallengeStation({
     if (!firstSight(text)) return; // the same screen is still in front of the camera
     const parsed = parseGateResponse(text, challenge.challenge);
     if (!parsed.ok) {
-      setResult({ kind: "local", reason: parsed.reason });
+      const reason =
+        parsed.reason === "other_challenge" ? staleReason(history.current, parsed.nonce, clock()) : parsed.reason;
+      // A copy of an answer that was already checked is a refused entry, not a bad read.
+      setResult(
+        reason === "nonce_reused"
+          ? { kind: "rejected", ticketId: parsed.ticketId, reason }
+          : { kind: "local", reason },
+      );
       return;
     }
+    if (challengeExpired(challenge.challenge, clock())) {
+      // Signed in time but shown too late: the server would refuse it as well.
+      setResult({ kind: "local", reason: "challenge_expired" });
+      challenge.refresh();
+      return;
+    }
+    history.current = markAnswered(history.current, parsed.response.nonce);
     busy.current = true;
     try {
       const verdict = await verdictFor(parsed.response);
