@@ -64,9 +64,11 @@ jobs:
         include:
           - { suite: contracts, path: contracts/tests }
           - { suite: model, path: tests/model }
-          - { suite: data, path: tests/data }
-          - { suite: api, path: tests/api }
-          # The chain suite runs its regtest tests against a real bitcoind.
+          # Suites with regtest tests run them against a real bitcoind (DATA-13):
+          # the chain itself, the API's BitcoindChain (mint, transfer, souvenir) and
+          # the store's UTXO sync and PII-free chain check.
+          - { suite: data, path: tests/data, bitcoind: true }
+          - { suite: api, path: tests/api, bitcoind: true }
           - { suite: chain, path: tests/chain, bitcoind: true }
     env:
       BITCOIN_VERSION: "29.0"
@@ -94,6 +96,7 @@ jobs:
         run: |
           uv run pytest ${{ matrix.path }} -m regtest -q -rs -p no:cacheprovider | tee /tmp/regtest.log
           ! grep -q "SKIPPED" /tmp/regtest.log
+          grep -Eq "[1-9][0-9]* passed" /tmp/regtest.log
 
   js:
     name: JS lint + vitest
