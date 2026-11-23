@@ -332,6 +332,42 @@ export function createMockApi({
       return clone(ticket);
     },
 
+    /** POST /tickets/{id}/reissue: void a lost ticket, mint one replacement (unassigned). */
+    async reissueTicket(id) {
+      await wait(latencyMs);
+      const ticket = OUTPOINT.test(id) ? tickets.get(id) : undefined;
+      if (!ticket) throw problem(404, "not_found", "Not found", `No ticket with id ${id}`);
+      if (ticket.status !== "assigned") {
+        const code = { used: "ticket_used", void: "ticket_void", unassigned: "ticket_not_assigned" }[ticket.status];
+        throw problem(
+          409,
+          code,
+          "Conflict",
+          `ticket ${id} is ${ticket.status}; only an assigned, unused ticket can be reissued`,
+        );
+      }
+      const replacementTxid = randomTxid();
+      const replacementId = `${replacementTxid}:0`;
+      tickets.set(replacementId, {
+        id: replacementId,
+        event_id: ticket.event_id,
+        outpoint: replacementId,
+        status: "unassigned",
+        holder_pubkey: null,
+        transfer_count: 0,
+        checked_in_at: null,
+        replaces: id,
+      });
+      Object.assign(ticket, { status: "void", replaced_by: replacementId });
+      return {
+        voided_outpoint: ticket.outpoint,
+        replacement_txid: replacementTxid,
+        replacement_vout: 0,
+        voided: clone(ticket),
+        replacement: clone(tickets.get(replacementId)),
+      };
+    },
+
     async listTransfers({ status } = {}) {
       await wait(latencyMs);
       return {

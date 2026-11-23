@@ -102,6 +102,12 @@ export function createHttpApi({
         body: { holder_pubkey: holderPubkey },
         auth: true,
       }),
+    /**
+     * POST /tickets/{id}/reissue (API-05, organizer): void a lost ticket and mint a
+     * replacement -> TicketReissue {voided_outpoint, replacement_txid, replacement_vout,
+     * voided, replacement}. 409: ticket_not_assigned, ticket_used, ticket_void, output_spent.
+     */
+    reissueTicket: (ticketId) => request("POST", `/tickets/${id(ticketId)}/reissue`, { auth: true }),
     /** GET /transfers?status= (API-08, organizer) -> { items: TransferRequest[] }. */
     listTransfers: ({ status } = {}) => request("GET", `/transfers${query({ status })}`, { auth: true }),
     /** POST /transfers/{id}/approve: co-sign and broadcast a flagged transfer. */
