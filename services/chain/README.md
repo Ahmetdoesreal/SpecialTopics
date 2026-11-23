@@ -327,3 +327,35 @@ uv run python tests/chain/bitcoinjs_fixture.py
 Not: bitcoinjs girdisiz işlemleri segwit düzeninde yazdığı için BIP174'ün iki
 "0 girdili" geçerli vektörünü okur ama bayt bayt aynı geri yazmaz; Python kodeki
 yazar. Bilet devirlerinde her zaman girdi olduğundan bu fark bizi etkilemez.
+
+## Değişiklikleri depo senkronuna olay olarak iletme (CHAIN-13)
+
+`ChainEventFeed` (`campus_tickets_chain.events`) CHAIN-12 izleyicisini çalıştırır ve
+gördüğü her harcamaya artan bir sıra numarası (`seq`) verir. Depo senkronu
+(`UtxoSync.consume`, DATA-05) uyguladığı son numarayı saklar ve yalnızca sonrasını
+ister; iki taraf da durup kaldığı yerden devam edebilir.
+
+```python
+feed = ChainEventFeed(rpc, EventJournal("var/chain-events.jsonl"))
+threading.Thread(target=feed.run, kwargs={"interval_s": 10}, daemon=True).start()
+while True:
+    feed.wait(sync.cursor(), timeout=30)   # yeni olay gelince uyanır
+    sync.consume(feed, tip_height=rpc.call("getblockcount"))
+```
+
+- **Günlük**: her yoklamanın olayları, izleyicinin anlık durumuyla birlikte JSON-lines
+  dosyasına tek `write` + `fsync` ile eklenir; parti bir `state` satırıyla kapanır.
+  Yazma yarıda kesilirse kapanmamış parti açılışta atılır (hiç dağıtılmamıştır) ve
+  geri yüklenen izleyici aynı harcamaları yeniden bulur. Boş yoklama dosyaya yazmaz.
+- **Devam**: var olan günlükle açılan besleme izleyiciyi son durumdan kurar, sıradaki
+  bloktan tarar, numaralar kaldığı yerden sürer. Kapalıyken olan bir reorg ilk
+  yoklamada `reorged` olarak gelir.
+- **Ne izlenecek**: tüketici izlenecek çıktıları `follow` ile bildirir. Bir önceki
+  `follow`'dan bu yana taranmış bloklar yeni çıktılar için yeniden aranır; böylece
+  senkron yetişmeden harcanan bir hareket çıktısı da kaçmaz (`SpendWatcher.rescan`).
+- **Sıkıştırma**: `journal.compact(seq)` tüm tüketicilerin uyguladığı olayları atar;
+  daha eski bir imleçle okuma `CursorTooOld` verir (depo baştan senkronlanmalı).
+
+Olay satırı `{"seq", "kind", "outpoint", "spending_txid", "block_height", "block_hash"}`;
+`kind` `mempool`, `confirmed` ya da `reorged`. Testler: `tests/chain/test_events_unit.py`,
+`tests/chain/test_events_regtest.py`, `tests/data/test_chain_feed*.py`.
