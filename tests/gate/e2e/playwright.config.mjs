@@ -6,7 +6,7 @@
 // the gate scanner (Vite, :5174) and the wallet (Vite, :5175), both proxying /api to
 // the API, and drives them in the locally installed Google Chrome (no browser download).
 import { defineConfig } from "@playwright/test";
-import { API_PORT, TOKEN_ENTRIES } from "./e2eTokens.mjs";
+import { API_PORT, CHALLENGE_S, TOKEN_ENTRIES } from "./e2eTokens.mjs";
 
 const ROOT = new URL("../../..", import.meta.url).pathname;
 const API = `http://127.0.0.1:${API_PORT}`;
@@ -28,7 +28,7 @@ export default defineConfig({
       command: `uv run --project ${ROOT} uvicorn campus_tickets_api.app:app --host 127.0.0.1 --port ${API_PORT}`,
       url: `${API}/events`,
       cwd: ROOT,
-      env: { CAMPUS_TICKETS_API_TOKENS: TOKEN_ENTRIES },
+      env: { CAMPUS_TICKETS_API_TOKENS: TOKEN_ENTRIES, CAMPUS_TICKETS_GATE_CHALLENGE_S: String(CHALLENGE_S) },
       reuseExistingServer: false,
       timeout: 60_000,
     },

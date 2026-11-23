@@ -3,6 +3,9 @@
 import { createHash } from "node:crypto";
 
 export const API_PORT = 8765;
+// Gate challenge lifetime of the e2e API (CAMPUS_TICKETS_GATE_CHALLENGE_S), short so
+// the expiry scenario (GATE-13) does not wait a whole minute.
+export const CHALLENGE_S = 20;
 export const GATE_ID = "e2e-north";
 export const GATE_TOKEN = "e2e-gate-token-not-a-secret";
 export const ORGANIZER_TOKEN = "e2e-organizer-token-not-a-secret";
