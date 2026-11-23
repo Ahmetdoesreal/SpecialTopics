@@ -33,7 +33,7 @@ Interactive docs: http://localhost:8000/docs
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| `POST` | `/gate/challenge` | `{event_id, gate_id}` → `201` GateChallenge; nonce is 32 random bytes, lives 60 s (max 120) |
+| `POST` | `/gate/challenge` | `{event_id, gate_id}` → `201` GateChallenge; nonce is 32 random bytes, lives 60 s (max 120; `CAMPUS_TICKETS_GATE_CHALLENGE_S` sets it, GATE-13) |
 | `POST` | `/gate/verify` | GateResponse → `200` GateVerifyResult (`accepted` / `rejected` + `reason`) |
 
 Verification follows `contracts/gate-message-v1.md` §6 exactly: version →
