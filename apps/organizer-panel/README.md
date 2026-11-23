@@ -140,3 +140,23 @@ alınamaz; ret (`POST /transfers/{id}/reject`) bileti sahibinde bırakır. Başk
 organizatör önce karar verdiyse (409), bilet bu arada taşındıysa, kurallar artık
 tutmuyorsa (422) ya da zincir işlemi yapılamadıysa (502, istek bayraklı kalır)
 kart nedenini söyler ve listeyi yeniler.
+
+## Kayıp bilet (PANEL-14)
+
+"Kayıp bilet" kartı, cüzdanını (anahtarını) kaybeden bir sahibin biletini geçersiz
+kılar ve yerine yeni bir bilet basar (`POST /tickets/{id}/reissue`, API-09):
+
+1. Etkinlik seçilir; bilet numarasıyla (`#12` ya da `12`) veya eski anahtarla aranır.
+   Yedek biletler numara aramasında çıkmaz, "#12 yedeği" olarak gösterilir.
+2. Yalnızca atanmış ve kullanılmamış bilet yeniden düzenlenebilir. Kullanılmış,
+   zaten geçersiz kılınmış ya da atanmamış biletler için neden yazılır ve istek atılmaz.
+3. Görevli, sahibin kimliğini ve bileti aldığını doğruladığını onay kutusuyla teyit eder.
+   "Eski bileti geçersiz kıl ve yedek bas" geri alınamaz: eski çıktı harcanır, eski
+   anahtarla yapılan bir giriş ya da devir artık reddedilir.
+4. Yedek bilet hemen sahibin yeni cüzdan anahtarına atanır ("Yedek bileti ata") ya da
+   "Sonra ata" ile atanmamış kalır; kaybolan anahtar kabul edilmez. Atama, geçmişe
+   "Yedek" yöntemiyle yazılır.
+
+Zincir hatasında (502) eski bilet geçerli kalır; bilet bu arada başka bir işlemle
+taşındıysa (409 `output_spent`) kart bunu söyler. Etkinlik detayında geçersiz bilet
+"→ #12 yedeği" notuyla yedeğine bağlanır.
