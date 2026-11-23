@@ -134,3 +134,31 @@ uv run python -m campus_tickets_model.synthetic --seed 7 --report   # rapor ekra
 `--report`, rapor ekranının (`apps/reports`, MODEL-08) okuduğu biçimi verir.
 Anahtarlar ve txid'ler yalnızca biçim olarak doğrudur; gerçek secp256k1 noktası
 ya da işlem değildir, zincirde kullanılmamalıdır.
+
+## Yük testi veri seti (MODEL-15)
+
+`campus_tickets_model.loadtest` MODEL-14 üretecinin kurallarıyla üç etkinlik üretir:
+her biri 300 çıktıya kadar mint edilmiş (CHAIN-05 sınırı) ve tamamen satılmış, toplam
+900 bilet. Etkinlikler yük testinin ilgilendiği üç ana yerleştirilir:
+
+| Etkinlik | Zaman | Ne için |
+| --- | --- | --- |
+| `finished` | iki hafta önce bitti, biletlerin çoğu kullanıldı | rapor ve geçmiş sorguları (DATA-09/10, API-14) |
+| `live` | kapılar `--doors-open` (25) dakika önce açıldı | kapı yolu (API-11, GATE-08'in 300 biletlik listesi) |
+| `upcoming` | on gün sonra, devirler sürüyor | devir kuralları ve PSBT (API-07/08) |
+
+Hiçbir kayıt veri setinin `now` anından sonrasına düşmez. `gate_plan.json` canlı
+etkinlikte henüz gelmemiş biletlerin okutmalarını (`expect: accepted`) ve kopya
+okutmaları (`expect: already_used`) zaman sırasıyla (`at_offset_ms`, `now`'dan itibaren)
+ve kapılara dağıtılmış olarak verir; varışlar ilk yarım saatte yoğunlaşır.
+
+```bash
+uv run python -m campus_tickets_model.loadtest --out build/load          # tohum 15
+uv run python -m campus_tickets_model.loadtest --out build/load --seed 3 --now 2027-06-01T18:00:00Z
+```
+
+Çıktı: `events.json`, `tickets.json`, `transfers.json`, `check_ins.json`, `report.json`
+(rapor ekranı verisi), `gate_plan.json` ve sayılarla her dosyanın SHA-256'sını içeren
+`manifest.json`. Aynı tohum aynı baytları üretir; anahtarlar ve txid'ler yalnızca
+biçim olarak doğrudur, zincirde kullanılmamalıdır. `tests/model/fixtures/load_report.json`
+rapor ekranının 900 biletlik testinde (`reportsLoad.test.jsx`) kullanılır.
