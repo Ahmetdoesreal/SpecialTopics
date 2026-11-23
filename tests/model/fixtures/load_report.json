@@ -1,0 +1,49 @@
+{
+  "generated_at": "2027-05-21T17:30:00Z",
+  "events": [
+    {
+      "event_id": "bahar-senligi-2027-load-1",
+      "name": "Bahar Şenliği 2027 (yük testi)",
+      "starts_at": "2027-05-07T16:00:00Z",
+      "capacity": 300,
+      "minted": 300,
+      "transferred": 62,
+      "used": 281
+    },
+    {
+      "event_id": "mezuniyet-konseri-2027-load-2",
+      "name": "Mezuniyet Konseri 2027 (yük testi)",
+      "starts_at": "2027-05-21T17:05:00Z",
+      "capacity": 300,
+      "minted": 300,
+      "transferred": 53,
+      "used": 106
+    },
+    {
+      "event_id": "caz-gecesi-2027-load-3",
+      "name": "Caz Gecesi 2027 (yük testi)",
+      "starts_at": "2027-05-31T16:00:00Z",
+      "capacity": 300,
+      "minted": 300,
+      "transferred": 50,
+      "used": 0
+    }
+  ],
+  "checkins_by_hour": [
+    {
+      "event_id": "bahar-senligi-2027-load-1",
+      "hour": "2027-05-07T16:00:00Z",
+      "count": 246
+    },
+    {
+      "event_id": "bahar-senligi-2027-load-1",
+      "hour": "2027-05-07T17:00:00Z",
+      "count": 35
+    },
+    {
+      "event_id": "mezuniyet-konseri-2027-load-2",
+      "hour": "2027-05-21T17:00:00Z",
+      "count": 106
+    }
+  ]
+}

@@ -145,3 +145,8 @@ def test_cli_writes_the_files(tmp_path):
     assert (tmp_path / "events.json").read_bytes() == dataset_files(
         *generate_load(now=datetime(2027, 5, 21, 17, 30, tzinfo=UTC))
     )["events.json"]
+
+
+def test_the_report_fixture_is_the_generators_output():
+    fixture = Path(__file__).resolve().parent / "fixtures" / "load_report.json"
+    assert fixture.read_bytes() == dataset_files(*generate_load())["report.json"]
