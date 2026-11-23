@@ -180,6 +180,16 @@ while True:
     time.sleep(10)
 ```
 
+### Zincir servisinden olaylar (CHAIN-13)
+
+`UtxoSync.consume(feed)` zincir servisinin numaralı olaylarını imleçten sonra okur
+(`ChainEventFeed`, bkz. `services/chain/README.md`). İmleç (`ct:syncCursor`)
+`/chain/state` grafiğinde tutulur ve her olaydan sonra ilerler; yeniden başlayan
+senkron kaldığı yerden devam eder. Bir olayı iki kez uygulamak depoyu değiştirmez,
+bu yüzden imleç yazılmadan önce çökme en çok o olayı tekrarlatır. Her partiden sonra
+beslemeye `watch_list` bildirilir; `follow`'un eski bloklarda bulduğu harcamalar
+aynı çağrıda uygulanır.
+
 ## Tek kullanımlık kapı nonce'ları (DATA-08)
 
 `NonceStore` kapı challenge'larının nonce'larını depoda tutar; bellek yerine depoda olduğu
