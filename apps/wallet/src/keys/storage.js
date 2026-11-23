@@ -1,11 +1,17 @@
 // IndexedDB persistence for the wallet record.
-// WARNING: until WALLET-03 the recovery phrase is stored unencrypted (signet only).
+//
+// Record version 2 (WALLET-03) keeps the recovery phrase only sealed with the
+// holder's PIN (`sealed`, see pin.js). Version 1 records, written before
+// WALLET-03, hold the phrase in plain text; `protect` turns one into version 2
+// in a single write, so the plain phrase is gone the moment the sealed one is in.
+import { isSealed } from "./pin.js";
 
 export const DB_NAME = "campus-tickets-wallet";
 export const DB_VERSION = 1;
 export const STORE = "wallet";
 export const RECORD_ID = "holder";
-export const RECORD_VERSION = 1;
+export const RECORD_VERSION = 2;
+export const LEGACY_VERSION = 1;
 
 export class WalletStorageError extends Error {
   constructor(message, cause) {
@@ -35,14 +41,15 @@ function openDatabase(indexedDB, name) {
 }
 
 function checkRecord(record) {
-  const ok =
+  const common =
     record &&
     record.id === RECORD_ID &&
-    record.version === RECORD_VERSION &&
-    typeof record.mnemonic === "string" &&
     typeof record.path === "string" &&
     /^0[23][0-9a-f]{64}$/.test(record.publicKey ?? "");
-  if (!ok) throw new WalletStorageError("stored wallet record is malformed");
+  const legacy =
+    record?.version === LEGACY_VERSION && typeof record.mnemonic === "string" && !("sealed" in record);
+  const sealed = record?.version === RECORD_VERSION && isSealed(record.sealed) && !("mnemonic" in record);
+  if (!common || !(legacy || sealed)) throw new WalletStorageError("stored wallet record is malformed");
   return record;
 }
 
@@ -82,9 +89,13 @@ export async function openWalletStore({ indexedDB = globalThis.indexedDB, name =
       const record = await run("readonly", (store) => store.get(RECORD_ID));
       return record === undefined ? null : checkRecord(record);
     },
-    /** Store a new record; refuses to overwrite an existing wallet. */
+    /**
+     * Store a new record; refuses to overwrite an existing wallet. With `sealed`
+     * it is a version 2 record; with a plain `mnemonic`, a version 1 (legacy) one.
+     */
     async create(fields) {
-      const record = checkRecord({ ...fields, id: RECORD_ID, version: RECORD_VERSION });
+      const version = "sealed" in fields ? RECORD_VERSION : LEGACY_VERSION;
+      const record = checkRecord({ ...fields, id: RECORD_ID, version });
       // add() fails with ConstraintError if a wallet is already stored.
       await run("readwrite", (store) => store.add(record));
       return record;
@@ -94,12 +105,26 @@ export async function openWalletStore({ indexedDB = globalThis.indexedDB, name =
      * keys themselves (mnemonic, path, publicKey) never change after create.
      */
     async update(changes) {
-      for (const key of ["id", "version", "mnemonic", "path", "publicKey", "network"]) {
+      for (const key of ["id", "version", "mnemonic", "sealed", "path", "publicKey", "network"]) {
         if (key in changes) throw new WalletStorageError(`${key} cannot be changed`);
       }
       const current = await this.load();
       if (!current) throw new WalletStorageError("no wallet to update");
       const record = checkRecord({ ...current, ...changes });
+      await run("readwrite", (store) => store.put(record));
+      return record;
+    },
+    /**
+     * Replace a version 1 record's plain phrase by `sealed` (WALLET-03). The key
+     * fields stay as they are; the plain phrase is not kept anywhere.
+     */
+    async protect(sealed) {
+      const current = await this.load();
+      if (!current) throw new WalletStorageError("no wallet to protect");
+      if (current.version !== LEGACY_VERSION) throw new WalletStorageError("wallet is already protected");
+      const rest = { ...current };
+      delete rest.mnemonic;
+      const record = checkRecord({ ...rest, version: RECORD_VERSION, sealed, encrypted: true });
       await run("readwrite", (store) => store.put(record));
       return record;
     },
