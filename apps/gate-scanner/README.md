@@ -98,7 +98,34 @@ taraf da QR'ları gerçek tarayıcılarıyla okur.
 | Senaryo | Beklenen |
 | --- | --- |
 | Organizatör etkinlik açar, mint eder, bileti cüzdanın anahtarına atar; cüzdan kapı QR'ını okur, kapı yanıtı okur | "Giriş onaylandı.", bilet API'de `used` |
-| Aynı yanıtın kopyası (ekran görüntüsü) kapıya tekrar gösterilir | Kapı yeni QR'a geçtiği için kopya sunucuya gitmeden reddedilir: "Yanıt eski bir QR için." |
+| Aynı yanıtın kopyası (ekran görüntüsü) kapıya tekrar gösterilir | Kapı bu nonce'un biri içeri aldığını bilir; kopya sunucuya gitmeden "Giriş reddedildi.", "Bu yanıt zaten kullanıldı." (GATE-13) |
 | Aynı cüzdan kapının yeni QR'ını okuyup geçerli yeni bir yanıt üretir | "Giriş reddedildi.", "Bu bilet daha önce kullanıldı. İlk giriş: SS:DD." |
 
-Portlar 8765, 5174 ve 5175 boş olmalıdır.
+Portlar 8765, 5174 ve 5175 boş olmalıdır. E2E API'si challenge ömrünü 20 sn'ye
+kısaltır (`CAMPUS_TICKETS_GATE_CHALLENGE_S`); varsayılan 60 sn.
+
+## Kullanılmış bilet, tekrar nonce, süresi dolmuş challenge (GATE-13)
+
+Kapı her yanıttan sonra ve süresi dolunca yeni QR gösterir; eski bir nonce için
+imzalanmış yanıt hiçbir zaman güncel QR'a uymaz. Kapı son 16 challenge'ını bellekte
+tutar (yalnızca nonce ve bitiş zamanı) ve nedeni sunucuya sormadan söyler:
+
+| Durum | Kapının cevabı |
+| --- | --- |
+| Bu nonce'la bir yanıt zaten denetlendi (ekran görüntüsü, ya da yanıtı ağda kaybolan bir doğrulama) | Kırmızı: "Giriş reddedildi.", "Bu yanıt zaten kullanıldı. Yeni QR'ı okutun." Sayaçta reddedilen giriş |
+| Nonce bu kapının ama süresi dolmuş | Sarı: "Süre doldu. Ekrandaki yeni QR'ı okutun." |
+| Güncel QR'ın yanıtı, ama QR tam o saniyede doldu | Sunucuya gönderilmez, "Süre doldu", QR yenilenir |
+| Nonce bilinmiyor (başka kapı, sayfa yenilenmeden önceki QR) | Sarı: "Yanıt eski bir QR için." |
+
+Sunucu aynı kuralları ayrıca uygular (`challenge_expired`, `nonce_reused`,
+`already_used`); kapının yerel kararı yalnızca bir istek kazandırır ve görevliye
+kesin nedeni verir. Sunucunun bu retleri de kırmızı ekranda gösterilir; kullanılmış
+bilette ilk giriş saati yazılır.
+
+| E2E senaryosu (`tests/gate/e2e/replay.spec.mjs`) | Beklenen |
+| --- | --- |
+| Yanıtın ekran görüntüsü süre dolduktan sonra gösterilir | Kapı "Süre doldu"; aynı yanıt doğrudan API'ye: `challenge_expired`; bilet `assigned` kalır, yeni yanıtla giriş onaylanır |
+| Kabul edilmiş yanıt doğrudan API'ye tekrar gönderilir | `nonce_reused` |
+| Kullanılmış bilet için yeni nonce'la geçerli yanıt API'ye gönderilir | `already_used` + ilk giriş saati; aynı yanıt tekrar: `nonce_reused` |
+
+Birim senaryoları: `tests/gate/replay.test.jsx`.
