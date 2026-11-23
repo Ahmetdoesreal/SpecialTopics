@@ -2,13 +2,16 @@ import { Button, Card, Notice } from "@campus-tickets/ui";
 import { useId, useState } from "react";
 import { checkRestorePhrase, restoreErrorText } from "./backup.js";
 import { normalizeMnemonic } from "./keys.js";
-import { RestoreError } from "./wallet.js";
+import { PIN_TEXT } from "./pin.js";
+import { PinFields, usePinPair } from "./PinForms.jsx";
+import { PinRuleError, RestoreError } from "./wallet.js";
 
-/** Restore a wallet from its recovery words (WALLET-02). */
+/** Restore a wallet from its recovery words (WALLET-02), sealed with a new PIN (WALLET-03). */
 export function RestoreForm({ restore, busy, onCancel }) {
   const id = useId();
   const [text, setText] = useState("");
   const [error, setError] = useState(null);
+  const pair = usePinPair();
   const count = normalizeMnemonic(text) ? normalizeMnemonic(text).split(" ").length : 0;
 
   async function handleSubmit(event) {
@@ -21,10 +24,13 @@ export function RestoreForm({ restore, busy, onCancel }) {
       return;
     }
     setError(null);
+    const pin = pair.check();
+    if (!pin) return;
     try {
-      await restore(result.phrase);
+      await restore(result.phrase, pin);
     } catch (failure) {
-      setError(failure instanceof RestoreError ? restoreErrorText(failure.result) : "Cüzdan geri yüklenemedi.");
+      if (failure instanceof PinRuleError) pair.setErrors({ pin: PIN_TEXT[failure.problem] });
+      else setError(failure instanceof RestoreError ? restoreErrorText(failure.result) : "Cüzdan geri yüklenemedi.");
     }
   }
 
@@ -60,6 +66,7 @@ export function RestoreForm({ restore, busy, onCancel }) {
             </p>
           )}
         </div>
+        <PinFields pair={pair} disabled={busy} />
         <div className="wallet__stack">
           <Button type="submit" size="lg" fullWidth disabled={busy}>
             {busy ? "Geri yükleniyor…" : "Geri yükle"}

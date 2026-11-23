@@ -262,11 +262,15 @@ describe("wallet app", () => {
       openStore: () => openWalletStore({ indexedDB: new IDBFactory() }),
       storage: { persist: vi.fn().mockResolvedValue(true) },
       now: () => new Date("2027-05-01T10:00:00Z"),
+      pinOptions: { iterations: 1000 },
     };
     render(<App walletOptions={walletOptions} api={api} />);
     await screen.findByRole("heading", { name: "Cüzdan oluştur" });
     expect(api.listTickets).not.toHaveBeenCalled();
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Cüzdan oluştur" })));
+    fireEvent.click(screen.getByRole("button", { name: "Cüzdan oluştur" }));
+    fireEvent.change(screen.getByLabelText("PIN"), { target: { value: "482915" } });
+    fireEvent.change(screen.getByLabelText("PIN (tekrar)"), { target: { value: "482915" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Cüzdanı oluştur" })));
     // Key derivation (BIP39 PBKDF2) can take over a second when the suite runs in parallel.
     await screen.findByRole("heading", { name: "Biletlerim" }, { timeout: 10_000 });
     const key = screen.getByText(/^0[23][0-9a-f]{64}$/).textContent;

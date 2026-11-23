@@ -133,6 +133,7 @@ function options(indexedDB = new IDBFactory()) {
     openStore: () => openWalletStore({ indexedDB }),
     storage: { persist: vi.fn().mockResolvedValue(true) },
     now: NOW,
+    pinOptions: { iterations: 1000 },
   };
 }
 
@@ -241,6 +242,15 @@ describe("restore screen", () => {
     expect(screen.queryByText(/Listede olmayan/)).toBeNull();
 
     fireEvent.change(words, { target: { value: VECTOR } });
+    // WALLET-03: the restored words are sealed with a new PIN, asked on the same form.
+    fireEvent.change(screen.getByLabelText("PIN"), { target: { value: "123456" } });
+    await click("Geri yükle");
+    expect(screen.getByText(/tahmin edilmesi kolay/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("PIN"), { target: { value: "482915" } });
+    fireEvent.change(screen.getByLabelText("PIN (tekrar)"), { target: { value: "482916" } });
+    await click("Geri yükle");
+    expect(screen.getByText("İki PIN aynı değil.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("PIN (tekrar)"), { target: { value: "482915" } });
     await click("Geri yükle");
     await screen.findByRole("heading", { name: "Bilet anahtarınız" }, SLOW);
     expect(document.querySelector(".wallet__key").textContent).toBe(VECTOR_KEY);

@@ -4,14 +4,16 @@ import { GateCheckIn } from "../gate/GateCheckIn.jsx";
 import { TicketList } from "../tickets/TicketList.jsx";
 import { TransferForm } from "../transfers/TransferForm.jsx";
 import { BackupFlow } from "./BackupFlow.jsx";
+import { PinSetup, ProtectCard, UnlockScreen } from "./PinForms.jsx";
 import { RestoreForm } from "./RestoreForm.jsx";
 import { useWallet } from "./useWallet.js";
 
+/** Signet-only reminder; the words are PIN-sealed on this device (WALLET-03). */
 export function UnencryptedWarning() {
   return (
     <Notice tone="warning" title="Deneme cüzdanı: yalnızca signet">
-      Kurtarma kelimeleri bu tarayıcıda şifrelenmeden saklanır. Bu cihaza erişen biri onları
-      okuyabilir. Gerçek bitcoin tutan kelimeleri asla buraya girmeyin.
+      Kurtarma kelimeleri bu tarayıcıda PIN&apos;inizle şifrelenerek saklanır. Yine de gerçek bitcoin
+      tutan kelimeleri asla buraya girmeyin.
     </Notice>
   );
 }
@@ -89,9 +91,14 @@ export function WalletSetup({
   const [transferring, setTransferring] = useState(null);
   const [backingUp, setBackingUp] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const [choosingPin, setChoosingPin] = useState(false);
 
   if (wallet.status === "loading") {
     return <p className="wallet__hint" role="status">Cüzdan yükleniyor…</p>;
+  }
+
+  if (wallet.status === "locked") {
+    return <UnlockScreen unlock={wallet.unlock} forget={wallet.forget} />;
   }
 
   if (wallet.status === "ready" && backingUp) {
@@ -133,6 +140,7 @@ export function WalletSetup({
   if (wallet.status === "ready") {
     return (
       <>
+        {!wallet.wallet.encrypted && <ProtectCard protect={wallet.protect} />}
         {!wallet.wallet.backedUpAt && (
           <BackupReminder backedUpAt={null} onBackup={() => setBackingUp(true)} />
         )}
@@ -150,6 +158,11 @@ export function WalletSetup({
         {wallet.wallet.backedUpAt && (
           <BackupReminder backedUpAt={wallet.wallet.backedUpAt} onBackup={() => setBackingUp(true)} />
         )}
+        {wallet.wallet.encrypted && (
+          <Button variant="secondary" fullWidth onClick={wallet.lock}>
+            Kilitle
+          </Button>
+        )}
         <UnencryptedWarning />
       </>
     );
@@ -161,6 +174,16 @@ export function WalletSetup({
         restore={wallet.restore}
         busy={wallet.status === "restoring"}
         onCancel={() => setRestoring(false)}
+      />
+    );
+  }
+
+  if ((choosingPin && wallet.status !== "error") || wallet.status === "creating") {
+    return (
+      <PinSetup
+        onSubmit={wallet.create}
+        busy={wallet.status === "creating"}
+        onCancel={() => setChoosingPin(false)}
       />
     );
   }
@@ -181,16 +204,16 @@ export function WalletSetup({
       <Button
         size="lg"
         fullWidth
-        onClick={wallet.create}
-        disabled={wallet.status === "creating" || wallet.status === "error"}
+        onClick={() => setChoosingPin(true)}
+        disabled={wallet.status === "error"}
       >
-        {wallet.status === "creating" ? "Oluşturuluyor…" : "Cüzdan oluştur"}
+        Cüzdan oluştur
       </Button>
       <Button
         variant="secondary"
         fullWidth
         onClick={() => setRestoring(true)}
-        disabled={wallet.status === "creating" || wallet.status === "error"}
+        disabled={wallet.status === "error"}
       >
         Kelimelerle geri yükle
       </Button>

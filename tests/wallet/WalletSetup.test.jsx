@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../apps/wallet/src/App.jsx";
+import { openPhrase } from "../../apps/wallet/src/keys/pin.js";
 import { openWalletStore } from "../../apps/wallet/src/keys/storage.js";
 
 afterEach(cleanup);
@@ -19,14 +20,38 @@ function options(indexedDB = new IDBFactory(), extra = {}) {
     openStore: () => openWalletStore({ indexedDB }),
     storage: { persist: vi.fn().mockResolvedValue(true) },
     now: () => new Date("2027-05-01T10:00:00Z"),
+    pinOptions: { iterations: 1000 }, // PBKDF2 at full cost is for real devices
     ...extra,
   };
+}
+
+const PIN = "482915";
+
+/** "Cüzdan oluştur", then the PIN step (WALLET-03). */
+async function createViaUi(pin = PIN) {
+  fireEvent.click(screen.getByRole("button", { name: "Cüzdan oluştur" }));
+  fireEvent.change(screen.getByLabelText("PIN"), { target: { value: pin } });
+  fireEvent.change(screen.getByLabelText("PIN (tekrar)"), { target: { value: pin } });
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Cüzdanı oluştur" }));
+  });
+}
+
+/** A sealed wallet starts locked after a reload. */
+async function unlockViaUi(pin = PIN) {
+  await screen.findByRole("heading", { name: "Cüzdan kilitli" });
+  fireEvent.change(screen.getByLabelText("PIN"), { target: { value: pin } });
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Aç" }));
+  });
+  // WebCrypto runs off the JS thread: wait for the result, not just for act().
+  await screen.findByRole("heading", { name: "Bilet anahtarınız" }, SLOW);
 }
 
 async function renderApp(walletOptions, clipboard) {
   // Stable options object: useWallet reopens the store when openStore changes.
   const result = render(<App walletOptions={walletOptions} clipboard={clipboard} api={api} />);
-  await screen.findByRole("heading", { name: /Cüzdan oluştur|Bilet anahtarınız/ });
+  await screen.findByRole("heading", { name: /Cüzdan oluştur|Bilet anahtarınız|Cüzdan kilitli/ });
   return result;
 }
 
@@ -35,7 +60,7 @@ describe("WalletSetup", () => {
     render(<App walletOptions={options()} api={api} />);
     expect(screen.getByRole("status").textContent).toMatch(/yükleniyor/);
     await screen.findByRole("heading", { name: "Cüzdan oluştur" });
-    expect(screen.getByRole("alert").textContent).toMatch(/şifrelenmeden saklanır/);
+    expect(screen.getByRole("alert").textContent).toMatch(/PIN.*şifrelenerek saklanır/);
     expect(screen.getByRole("alert").textContent).toMatch(/signet/);
   });
 
@@ -43,26 +68,29 @@ describe("WalletSetup", () => {
     const indexedDB = new IDBFactory();
     const walletOptions = options(indexedDB);
     await renderApp(walletOptions);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Cüzdan oluştur" }));
-    });
+    await createViaUi();
     await screen.findByRole("heading", { name: "Bilet anahtarınız" }, SLOW);
     const key = document.querySelector(".wallet__key").textContent;
     expect(key).toMatch(/^0[23][0-9a-f]{64}$/);
     expect(screen.getByRole("img", { name: "Bilet anahtarı QR kodu" })).toBeTruthy();
     expect(walletOptions.storage.persist).toHaveBeenCalledOnce();
 
-    // The recovery phrase must never reach the DOM (backup screen is WALLET-02).
+    // The recovery phrase must never reach the DOM (backup screen is WALLET-02), and
+    // is stored only sealed with the PIN (WALLET-03).
     const store = await openWalletStore({ indexedDB });
-    const { mnemonic } = await store.load();
+    const record = await store.load();
     store.close();
+    expect(record.mnemonic).toBeUndefined();
+    const mnemonic = await openPhrase(record.sealed, PIN, record.publicKey);
     for (const word of new Set(mnemonic.split(" "))) {
       expect(document.body.textContent).not.toMatch(new RegExp(`\\b${word}\\b`));
+      expect(JSON.stringify(record)).not.toMatch(new RegExp(`\\b${word}\\b`));
     }
 
     cleanup();
     await renderApp(options(indexedDB));
     expect(screen.queryByRole("button", { name: "Cüzdan oluştur" })).toBeNull();
+    await unlockViaUi();
     expect(document.querySelector(".wallet__key").textContent).toBe(key);
   });
 
@@ -70,11 +98,11 @@ describe("WalletSetup", () => {
     const clipboard = { writeText: vi.fn().mockResolvedValue(undefined) };
     const indexedDB = new IDBFactory();
     await renderApp(options(indexedDB));
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Cüzdan oluştur" }));
-    });
+    await createViaUi();
+    await screen.findByRole("heading", { name: "Bilet anahtarınız" }, SLOW);
     cleanup();
     await renderApp(options(indexedDB), clipboard);
+    await unlockViaUi();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Anahtarı kopyala" }));
     });
@@ -106,9 +134,7 @@ describe("WalletSetup", () => {
   it("hides the copy button without a clipboard", async () => {
     const indexedDB = new IDBFactory();
     await renderApp(options(indexedDB));
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Cüzdan oluştur" }));
-    });
+    await createViaUi();
     await screen.findByRole("heading", { name: "Bilet anahtarınız" }, SLOW);
     expect(screen.queryByRole("button", { name: "Anahtarı kopyala" })).toBeNull();
   });
@@ -131,10 +157,8 @@ describe("WalletSetup", () => {
       close: vi.fn(),
     };
     await renderApp(options(undefined, { openStore: async () => failing }));
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Cüzdan oluştur" }));
-    });
-    expect(screen.getByText("Cüzdan kullanılamıyor.")).toBeTruthy();
+    await createViaUi();
+    expect(await screen.findByText("Cüzdan kullanılamıyor.", {}, SLOW)).toBeTruthy();
   });
 
   it("closes the store on unmount", async () => {
