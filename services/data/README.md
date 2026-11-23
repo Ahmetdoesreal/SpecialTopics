@@ -208,3 +208,37 @@ nonces.purge(now=unix_now)       # süresi 120 sn'den uzun süre önce dolanlar�
 - İki kapı senaryosu (`tests/data/test_nonce_concurrency.py`): aynı bilet iki kapıda aynı
   anda okutulursa iki nonce da geçerlidir; girişi `CheckInLog` (DATA-07) belirler, ikinci
   kapı ilk girişin kapısını ve saatini görür.
+
+## CI'da regtest ve zincirde kişisel veri olmaması (DATA-13)
+
+**Regtest entegrasyonu.** Gerçek düğüm isteyen testler `regtest` fixture'ını kullanır ve
+bitcoind yoksa kendini atlar; CI'da sessizce atlanmasınlar diye:
+
+- `chain`, `api` ve `data` takımları CI'da checksum'ı doğrulanmış Bitcoin Core 29.0 ile
+  koşar (`bitcoind: true`). Ardından `-m regtest` yeniden çalıştırılır: tek bir
+  `SKIPPED` ya da hiç geçen test olmaması işi düşürür.
+- `tests/data/test_ci_regtest.py` `tests/` altındaki her test dosyasını AST ile tarar:
+  `regtest` fixture'ını kullanan her test `regtest` işaretini taşımalı ve takımı CI
+  matrisinde bitcoind almalıdır.
+
+Yerelde aynı kontrol:
+
+```bash
+BITCOIND=/yol/bitcoind uv run pytest tests/api -m regtest -rs
+```
+
+**Zincirde kişisel veri yok.** `tests/data/test_chain_pii_regtest.py` bir biletin tüm
+hayatını gerçek API ve regtest düğümüyle çalıştırır: mint, atama, sahibin ve kulübün
+imzasıyla devir, kayıp bilet yenileme ve CLTV'den sonra sahibin hatıra harcaması.
+Etkinliğe bilerek kişisel metin verilir (isim, adres, telefon). Sonra test boyunca
+kazılan her bloktaki her işlem düğümden okunur ve şunlar istenir:
+
+- çıktılar yalnızca P2WPKH (kulüp, hatıra), P2WSH (bilet betiği) ya da P2TR (kulüp
+  cüzdanının para üstü); OP_RETURN ya da başka veri taşıyıcısı yok;
+- scriptSig'ler boş; witness öğeleri yalnızca imza (ECDSA/Schnorr), sıkıştırılmış
+  anahtar, dal seçici ya da bilet witness betiği;
+- etkinlik metni (UTF-8, UTF-16, Türkçe harfleri sadeleştirilmiş, büyük/küçük harf,
+  rakam dizileri) ham baytların hiçbir yerinde yok.
+
+Kişileri tanımlayan bilgiler (etkinlik alanları) yalnızca depoda kalır; zincirde
+sahipler takma adlı anahtarlarla görünür.
