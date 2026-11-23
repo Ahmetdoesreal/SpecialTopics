@@ -268,7 +268,8 @@ describe("screens", () => {
   it("the hook refuses to sign while a sealed wallet is locked", async () => {
     const indexedDB = new IDBFactory();
     await seedSealed(indexedDB);
-    const { result } = renderHook(() => useWallet(options(indexedDB)));
+    const walletOptions = options(indexedDB); // one openStore: a new one each render reopens the store
+    const { result } = renderHook(() => useWallet(walletOptions));
     await waitFor(() => expect(result.current.status).toBe("locked"));
     await expect(result.current.signTransfer({}, {})).rejects.toThrow(/locked/);
   });
