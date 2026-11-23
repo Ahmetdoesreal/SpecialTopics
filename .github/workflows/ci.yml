@@ -69,7 +69,9 @@ jobs:
           # the store's UTXO sync and PII-free chain check.
           - { suite: data, path: tests/data, bitcoind: true }
           - { suite: api, path: tests/api, bitcoind: true }
-          - { suite: chain, path: tests/chain, bitcoind: true }
+          # The chain suite also signs PSBTs with the wallet's bitcoinjs code (CHAIN-09),
+          # so it needs node and the npm packages.
+          - { suite: chain, path: tests/chain, bitcoind: true, node: true }
     env:
       BITCOIN_VERSION: "29.0"
       BITCOIN_SHA256: a681e4f6ce524c338a105f214613605bac6c33d58c31dc5135bbc02bc458bb6c
@@ -88,6 +90,13 @@ jobs:
           echo "${BITCOIN_SHA256}  /tmp/bitcoin.tar.gz" | sha256sum -c -
           tar -xzf /tmp/bitcoin.tar.gz -C /tmp
           echo "BITCOIND=/tmp/bitcoin-${BITCOIN_VERSION}/bin/bitcoind" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: matrix.node
+        with:
+          node-version: "22.14.0"
+          cache: npm
+      - if: matrix.node
+        run: npm ci --no-audit --no-fund
       - name: pytest ${{ matrix.path }}
         run: |
           uv run pytest ${{ matrix.path }} -p no:cacheprovider
