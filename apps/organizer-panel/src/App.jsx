@@ -5,6 +5,7 @@ import { createMockApi } from "./api/mockApi.js";
 import { AssignPanel } from "./assign/AssignPanel.jsx";
 import { defaultApiUrl, loadToken, saveToken } from "./auth/organizerToken.js";
 import { TokenCard } from "./auth/TokenCard.jsx";
+import { LostTicket } from "./reissue/LostTicket.jsx";
 import { EventDetail } from "./events/EventDetail.jsx";
 import { EventForm } from "./events/EventForm.jsx";
 import { EventList } from "./events/EventList.jsx";
@@ -113,6 +114,9 @@ export function App({
             explorer={explorer}
             storage={storage}
           />
+        </Card>
+        <Card title="Kayıp bilet">
+          <LostTicket api={api} events={events.events} explorer={explorer} storage={storage} />
         </Card>
       </main>
     </div>

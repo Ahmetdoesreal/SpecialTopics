@@ -12,7 +12,7 @@ const TIME = new Intl.DateTimeFormat("tr-TR", {
   timeZone: "Europe/Istanbul",
 });
 
-const MODE_TEXT = { single: "Tek", bulk: "CSV" };
+const MODE_TEXT = { single: "Tek", bulk: "CSV", reissue: "Yedek" };
 const PAGE = 20;
 
 /** This panel's assignments for one event, newest first, with a CSV export. */

@@ -1,8 +1,9 @@
 import { Button, Notice, SelectField } from "@campus-tickets/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { shortKey, ticketNumber } from "../assign/holderKey.js";
+import { shortKey } from "../assign/holderKey.js";
 import { TxLink } from "../chain/TxLink.jsx";
 import { txidOf } from "../chain/explorer.js";
+import { ticketLabel } from "../reissue/lostTicket.js";
 import { failureNotice } from "./serverErrors.js";
 import { TICKET_FILTERS, filterTickets, sortTickets, summarizeTickets } from "./ticketSummary.js";
 
@@ -153,7 +154,13 @@ export function EventDetail({ api, events, pollMs, explorer }) {
                 {shown.map((t) => (
                   <tr key={t.id} data-status={t.status}>
                     <th scope="row">
-                      <span title={t.id}>#{ticketNumber(t)}</span>
+                      <span title={t.id}>{ticketLabel(t, tickets)}</span>
+                      {t.replaced_by && (
+                        <small className="panel__replaced">
+                          {" "}
+                          → {ticketLabel(tickets.find((x) => x.id === t.replaced_by) ?? { id: t.replaced_by, replaces: t.id }, tickets)}
+                        </small>
+                      )}
                     </th>
                     <td>{TICKET_STATUS_TEXT[t.status] ?? t.status}</td>
                     <td>{t.holder_pubkey ? <code title={t.holder_pubkey}>{shortKey(t.holder_pubkey)}</code> : "—"}</td>

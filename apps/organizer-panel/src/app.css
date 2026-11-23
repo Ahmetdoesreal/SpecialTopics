@@ -353,3 +353,26 @@
 .panel__table tr[data-state="failed"] td {
   color: var(--ct-danger, #b42318);
 }
+
+/* Lost ticket: void and reissue (PANEL-14). */
+.panel__lost,
+.panel__lost-confirm,
+.panel__lost-assign,
+.panel__lost-done {
+  display: grid;
+  gap: var(--ct-space-sm);
+}
+
+.panel__lost-matches {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ct-space-sm);
+}
+
+.panel__replaced {
+  color: var(--ct-color-text-muted);
+  font-weight: normal;
+}
