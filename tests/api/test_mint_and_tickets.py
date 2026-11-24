@@ -20,6 +20,7 @@ from campus_tickets_api.chain import (
 from campus_tickets_api.tickets.repository import InMemoryTicketRepository
 from fastapi.testclient import TestClient
 from openapi_schemas import errors
+from paging_client import all_pages
 from test_contract_conformance import app_operations, contract_operations
 
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
@@ -56,9 +57,7 @@ def minted(api, event) -> dict:
 
 
 def ticket_list(api, **params) -> list[dict]:
-    response = api.get("/tickets", params=params)
-    assert response.status_code == 200
-    return response.json()
+    return all_pages(api, "/tickets", **params)
 
 
 # --- Contract ----------------------------------------------------------------

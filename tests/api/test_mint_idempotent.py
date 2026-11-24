@@ -10,6 +10,7 @@ from campus_tickets_api import create_app
 from campus_tickets_api.chain import ChainError, MockChain
 from fastapi.testclient import TestClient
 from openapi_schemas import errors
+from paging_client import all_pages
 
 NOW = datetime(2027, 5, 1, tzinfo=UTC).timestamp()
 BUYER = "02" + "ab" * 32
@@ -39,7 +40,7 @@ def test_same_key_replays_the_job(api, chain, event_id):
     assert again.json()["status"] == "confirmed"
     assert again.json()["txid"] == chain.transactions[0]
     assert len(chain.transactions) == 1
-    assert len(api.get("/tickets", params={"event_id": event_id}).json()) == 300
+    assert len(all_pages(api, "/tickets", event_id=event_id)) == 300
 
 
 def test_another_key_or_no_key_is_still_a_conflict(api, event_id):
@@ -77,7 +78,7 @@ def test_an_unconfirmed_broadcast_is_resumed_not_minted_again(api, chain, event_
     assert job["status"] == "broadcast" and job["txid"] == chain.transactions[0]
     event = api.get(f"/events/{event_id}").json()
     assert (event["status"], event["mint_txid"]) == ("minting", job["txid"])
-    assert api.get("/tickets", params={"event_id": event_id}).json() == []
+    assert all_pages(api, "/tickets", event_id=event_id) == []
 
     resumed = api.post(f"/events/{event_id}/mint")  # no key needed to resume
     assert resumed.status_code == 202
@@ -86,7 +87,7 @@ def test_an_unconfirmed_broadcast_is_resumed_not_minted_again(api, chain, event_
     assert len(chain.transactions) == 1  # never broadcast twice
     assert api.app.state.mint.job(event_id)["status"] == "confirmed"
     assert api.get(f"/events/{event_id}").json()["status"] == "minted"
-    assert len(api.get("/tickets", params={"event_id": event_id}).json()) == 300
+    assert len(all_pages(api, "/tickets", event_id=event_id)) == 300
 
 
 def test_run_on_a_finished_job_does_nothing(api, chain, event_id):
