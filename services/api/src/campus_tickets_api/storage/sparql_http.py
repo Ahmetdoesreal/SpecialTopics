@@ -11,17 +11,23 @@ the same on an embedded store and on the stack's Oxigraph container:
 
 Writing a record drops and re-inserts its named graph in one update request,
 which Oxigraph applies as one transaction, as the embedded store does.
+``transaction()`` and ``write_lock`` behave as on ``TicketStore`` (DATA-03):
+the collected writes go to the server as one update request. The lock only
+orders the writers of this process; the API runs one process per store.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import threading
 import urllib.error
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import Any
 
+from campus_tickets_data import Transaction
 from campus_tickets_model import graph_to_jsonld, jsonld_to_graph, parse, serialize
 from rdflib import Graph, URIRef
 
@@ -51,6 +57,7 @@ class SparqlHttpStore:
         self.url = url.rstrip("/")
         self.timeout = timeout
         self._open = opener
+        self.write_lock = threading.RLock()
 
     def _post(self, path: str, body: str, content_type: str, accept: str | None = None) -> bytes:
         headers = {"Content-Type": f"{content_type}; charset=utf-8"}
@@ -97,7 +104,17 @@ class SparqlHttpStore:
         return parse(raw.decode("utf-8"), "nt", graph=graph)
 
     def update(self, update: str) -> None:
-        self._post("/update", update, "application/sparql-update")
+        with self.write_lock:
+            self._post("/update", update, "application/sparql-update")
+
+    @contextmanager
+    def transaction(self) -> Iterator[Transaction]:
+        """Collect writes; send them as one update when the block ends without error."""
+        with self.write_lock:
+            transaction = Transaction()
+            yield transaction
+            if transaction.operations:
+                self.update(" ;\n".join(transaction.operations))
 
     # --- Records -------------------------------------------------------------
 
