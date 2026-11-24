@@ -269,3 +269,19 @@ gerekmez, yetki sahibin imzasıdır. Yayından önce `tickets/souvenir.py` denet
 Başarıda bilete `released_txid` ve `released_at` yazılır; bu bilet artık devredilemez
 (`ticket_released`). Zincir istemcileri bunun için `club_pubkey` ve `broadcast(tx_hex)`
 sunar; mock zincirin kulüp anahtarı sabit bir test anahtarıdır (`MOCK_CLUB_PUBKEY`).
+
+## Sayfalama, girdi sınırları ve hata kodları (API-03)
+
+- `GET /events`, `/tickets`, `/transfers`: `limit` (1–500, varsayılan 100) ve
+  `cursor`; yanıtta `X-Total-Count` ve devamı varsa `Link: <?...>; rel="next"`.
+  Gövde biçimi değişmedi; panel ve cüzdan istemcileri sonraki bağlantıları izleyip
+  bütün listeyi okur (`paging.py`). İmleç, son öğenin sıralama anahtarıdır; araya
+  eklenen öğe sayfaları kaydırmaz.
+- `limits.py` (ASGI ara katmanı), yol işlenmeden önce: gövde ≤ 64 KiB (`413`),
+  yol + sorgu ≤ 2048 bayt (`414`), gövde JSON olarak bildirilmeli (`415`), JSON en
+  çok 32 düzey (`422` / `too_deep`).
+- `problems.ERROR_CODES`: her üst düzey `code` tek bir HTTP durumuna sahiptir;
+  beklenmeyen hatalar ayrıntısız `500 internal_error` olur, `405` yanıtı yolun bütün
+  yöntemlerini `Allow` başlığında verir. Tam tablo `contracts/README.md`'de;
+  `tests/api/test_error_codes.py` katalogu kaynak koda, sözleşmeye ve gerçek
+  yanıtlara karşı denetler.
