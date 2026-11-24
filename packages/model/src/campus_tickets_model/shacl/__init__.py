@@ -8,6 +8,12 @@ Shapes live next to this module as Turtle files and ship with the package:
 - ``transfer.ttl`` TransferShape: ct:Transfer / ct:Assignment moves
 - ``checkin.ttl``  CheckInShape: gate check-ins
 - ``prefixes.ttl`` prefixes for the SPARQL constraints (sh:declare)
+- ``version.ttl``  the shapes graph's version (owl:versionInfo, MODEL-05)
+
+Shape versioning (MODEL-05): ``SHAPES_VERSION`` is read from ``version.ttl``;
+``shapes.lock.json`` keeps the sha256 of each shape file for that version, so a
+changed shape without a version bump fails the tests. After a bump,
+``python -m campus_tickets_model.shacl lock`` writes the new hashes.
 
 Rules that span several nodes (status vs holder, transfer count, price vs the
 event's resale cap, no transfer after check-in, one check-in per ticket) are
@@ -20,6 +26,8 @@ records, sorted for stable output, so callers (API-02) can map them to fields.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass
 from functools import cache
 from importlib.resources import files
@@ -27,7 +35,7 @@ from typing import Any
 
 from pyshacl import validate as pyshacl_validate
 from rdflib import RDF, Graph, Literal, Node, URIRef
-from rdflib.namespace import SH
+from rdflib.namespace import OWL, SH
 
 from campus_tickets_model.rdf import CT, jsonld_to_graph
 
@@ -38,7 +46,10 @@ SHAPE_FILES = (
     "ticket.ttl",
     "transfer.ttl",
     "checkin.ttl",
+    "version.ttl",
 )
+LOCK_FILE = "shapes.lock.json"
+SHAPES_IRI = URIRef("https://campus-tickets.example/shapes")
 EVENT_SHAPE = CT.EventShape
 RESALE_RULE_SHAPE = CT.ResaleRuleShape
 TICKET_SHAPE = CT.TicketShape
@@ -59,6 +70,44 @@ def _shapes() -> Graph:
     for name in SHAPE_FILES:
         graph.parse(data=shapes_text(name), format="turtle")
     return graph
+
+
+def shapes_version() -> str:
+    """``owl:versionInfo`` of the shapes graph (version.ttl)."""
+    version = _shapes().value(SHAPES_IRI, OWL.versionInfo)
+    if version is None:
+        raise RuntimeError("version.ttl has no owl:versionInfo")
+    return str(version)
+
+
+def shape_hashes() -> dict[str, str]:
+    """sha256 of every shape file except version.ttl, as in shapes.lock.json."""
+    return {
+        name: hashlib.sha256(shapes_text(name).encode()).hexdigest()
+        for name in SHAPE_FILES
+        if name != "version.ttl"
+    }
+
+
+def read_lock() -> dict:
+    return json.loads((files(__name__) / LOCK_FILE).read_text(encoding="utf-8"))
+
+
+def lock_problem() -> str | None:
+    """None when the lock matches the shapes and their version, else why not."""
+    lock = read_lock()
+    changed = sorted(n for n, h in shape_hashes().items() if lock["files"].get(n) != h)
+    if lock["version"] != shapes_version():
+        return (
+            f"version.ttl says {shapes_version()}, the lock {lock['version']}: run the lock command"
+        )
+    if changed:
+        return (
+            f"{', '.join(changed)} changed but the version is still {shapes_version()}: "
+            "bump owl:versionInfo in version.ttl (see its rules), add a CHANGES.md line, "
+            "then run python -m campus_tickets_model.shacl lock"
+        )
+    return None
 
 
 def load_shapes() -> Graph:
@@ -109,6 +158,7 @@ class ValidationResult:
     conforms: bool
     violations: tuple[Violation, ...]
     report: Graph
+    shapes_version: str = ""
 
     def for_path(self, path: URIRef | str) -> tuple[Violation, ...]:
         return tuple(v for v in self.violations if v.path == str(path))
@@ -165,10 +215,19 @@ def validate(data: Graph | dict[str, Any] | list[Any]) -> ValidationResult:
         allow_infos=True,
         allow_warnings=True,
     )
-    return ValidationResult(conforms=bool(conforms), violations=_violations(report), report=report)
+    return ValidationResult(
+        conforms=bool(conforms),
+        violations=_violations(report),
+        report=report,
+        shapes_version=shapes_version(),
+    )
 
 
 __all__ = [
+    "SHAPES_IRI",
+    "lock_problem",
+    "shape_hashes",
+    "shapes_version",
     "EVENT_SHAPE",
     "MAX_TRANSFERS",
     "RESALE_RULE_SHAPE",

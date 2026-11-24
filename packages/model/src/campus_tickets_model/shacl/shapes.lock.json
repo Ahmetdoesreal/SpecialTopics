@@ -1,0 +1,11 @@
+{
+  "version": "1.1.0",
+  "files": {
+    "prefixes.ttl": "d90f3ad0e001cde74ae6ce121d7fd999e205a0b7d003f0020a2a3e2dcd7a1d51",
+    "event.ttl": "86d75c99e44f72790b8fccfa65a7a8dac30a40a7d5cc25ce5e836c3a74c60177",
+    "resale.ttl": "ed19a25e05b75a7b5698ca0c373f68d1b311334951fb5ce478f417b8c0c38ae6",
+    "ticket.ttl": "62c9aacd7b5d0c9ec01b508d7c522cf73612321b25c0dc61d78668832a4f3380",
+    "transfer.ttl": "803c22213db0f2da681c075cb0f9cedfb4d2cfcfba5618704dfcddec9e964be0",
+    "checkin.ttl": "4a90ce7f2f643d62650c7385d0c911b05f3003fcd7d89f0c2e20e45a1265f114"
+  }
+}

@@ -1,0 +1,19 @@
+# Version of the shapes graph (MODEL-05). Semantic versioning:
+#   major  a record that conformed may stop conforming (a new or stricter rule)
+#   minor  a record that did not conform may now conform, or new optional data
+#   patch  messages, names and comments only
+# shapes.lock.json holds the sha256 of every shape file for this version;
+# `python -m campus_tickets_model.shacl lock` updates it after a version bump.
+# History: CHANGES.md next to this file.
+
+@prefix ct:      <https://campus-tickets.example/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+
+<https://campus-tickets.example/shapes>
+    a owl:Ontology ;
+    dcterms:title "Campus concert tickets SHACL shapes"@en , "Kampüs konser biletleri SHACL şekilleri"@tr ;
+    owl:versionInfo "1.1.0" ;
+    owl:versionIRI <https://campus-tickets.example/shapes/1.1.0> ;
+    dcterms:modified "2026-12-06"^^xsd:date .
