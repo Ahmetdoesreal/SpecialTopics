@@ -129,3 +129,43 @@ bilette ilk giriş saati yazılır.
 | Kullanılmış bilet için yeni nonce'la geçerli yanıt API'ye gönderilir | `already_used` + ilk giriş saati; aynı yanıt tekrar: `nonce_reused` |
 
 Birim senaryoları: `tests/gate/replay.test.jsx`.
+
+## Tarama hızı ve cihazlar (GATE-03)
+
+Cüzdanın giriş yanıtı QR'ı yoğundur: ~560 baytlık JSON, 93 modüllük (sessiz bölgeyle 101)
+bir kod. Lens bulanıklığı verilmiş karelerde jsQR bu kodu **modül başına ~4 pikselden**
+itibaren güvenilir okuyor; 2–3,5 pikselde ara sıra. GATE-02 her okumada tüm kareyi 640 px
+genişliğe küçültüyordu: 720p/1080p yatay kamerada kareyi yarısına kadar dolduran kod
+1,6–2,4 piksel/modül kalıyor, neredeyse hiç okunmuyordu.
+
+`camera/scanPlan.js` her okumayı planlar (`planRead`):
+
+| Okuma | Neye bakar | Boyut (seviye 0/1/2) |
+| --- | --- | --- |
+| 4 okumadan 3'ü | karenin ortasındaki kare (kısa kenarın %70'i) | en çok 640 / 600 / 566 px |
+| her 4. okuma | tüm kare, kısa kenar ölçekli | 808 / 720 / 640 px |
+| ≤ 640×480 kareler | her zaman tüm kare, ölçeksiz | — |
+
+- Yarısını dolduran kod ortadaki karede ~4 piksel/modül alır, tam çözünürlüklü karenin
+  piksellerinin yarısından azıyla; ortada olmayan kod en geç 4. okumada tüm karede okunur.
+- Kamera yeni kare üretmediyse (`video.currentTime` aynı) okuma atlanır.
+- `createScanTuning` okuma + çözme süresinin hareketli ortalamasını tutar: 60 ms üstünde
+  bir seviye ucuzlar, 20 ms altında bir seviye ayrıntılanır (en az 4 örnekte bir).
+  Ucuz seviyelerde kodun biraz daha yakın tutulması gerekir.
+- Tarama aralığı 150 ms'den 100 ms'ye indi (`SCAN_INTERVAL_MS`): saniyede 10 okuma.
+- Kameranın çözünürlüğü sınırdır: 480p kamerada bu yoğun kodun kısa kenarın ~%85'ini
+  doldurması gerekir. Kodu küçültmek (daha kısa yanıt) GATE-06'nın konusu.
+
+**Cihaz testleri.**
+
+- `tests/gate/scanSpeed.test.js` altı kamera boyutunda (1080p/720p dikey telefon, 720p yatay,
+  480p ucuz telefon, 1440p tablet, dizüstü kamera) gerçek cüzdan yanıtının QR'ını
+  (lens bulanıklığı, sensör gürültüsü, ekran çerçevesi, düzensiz ışık ile) çizip gate'in kendi
+  okuma ve çözme yoluyla dener. Ortadaki kod 3 okumada, köşeye yakın kod 8 okumada
+  okunmalı; karanlık kapı da okunmalı. Ayrıca piksel/modül hesabı, okuma maliyeti,
+  çerçeve dışına taşmama ve ayarlama adımları denetlenir.
+- `tests/gate/e2e/devices.spec.mjs` uçtan uca girişi Pixel 7, iPhone 13 ve yatay Galaxy Tab S4
+  emülasyonunda (ekran, piksel oranı, dokunma, user agent) koşar. Sahte kamera o cihazın
+  kare boyutunu verir ve QR'ı kısa kenarın %60'ında, gerçekçi mesafede gösterir. Sayfanın
+  ekrana sığdığı ve tüm butonların en az 44 px olduğu da denetlenir. `npm run e2e -w
+  apps/gate-scanner` hepsini koşar.
