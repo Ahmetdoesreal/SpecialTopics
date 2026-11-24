@@ -17,8 +17,17 @@ export class NetworkError extends Error {
   }
 }
 
+/** The query of a `Link: <?...>; rel="next"` header (API-03 paging), or null on the last page. */
+export function nextPageQuery(link) {
+  const found = /<\?([^>]*)>\s*;\s*rel="next"/.exec(link ?? "");
+  return found ? found[1] : null;
+}
+
+/** Stop following next links after this many pages. */
+export const MAX_PAGES = 20;
+
 export function createWalletApi({ baseUrl = "/api", fetch = globalThis.fetch, timeoutMs = 8000 } = {}) {
-  async function request(path, { method = "GET", body } = {}) {
+  async function request(path, { method = "GET", body, onPage } = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const headers = { Accept: "application/json" };
@@ -42,14 +51,32 @@ export function createWalletApi({ baseUrl = "/api", fetch = globalThis.fetch, ti
       payload = null;
     }
     if (!response.ok) throw new ApiError(response.status, payload);
+    onPage?.(response);
     return payload;
   }
 
   const get = (path) => request(path);
 
+  /** Every page of a list (API-03): follows `Link: rel="next"`, same path each time. */
+  async function getAll(path) {
+    const bare = path.split("?")[0];
+    const items = [];
+    let next = path;
+    for (let page = 0; page < MAX_PAGES; page += 1) {
+      let link = null;
+      const body = await request(next, { onPage: (response) => (link = response.headers?.get?.("Link")) });
+      if (!Array.isArray(body)) return body; // not a list: hand it on unchanged
+      items.push(...body);
+      const nextQuery = nextPageQuery(link);
+      if (nextQuery === null) return items;
+      next = `${bare}?${nextQuery}`;
+    }
+    throw new ApiError(0, { code: "too_many_pages", detail: `${bare} has more than ${MAX_PAGES} pages` });
+  }
+
   return {
     /** GET /tickets?holder_pubkey= -> Ticket[] held by this key. */
-    listTickets: (holderPubkey) => get(`/tickets?holder_pubkey=${encodeURIComponent(holderPubkey)}`),
+    listTickets: (holderPubkey) => getAll(`/tickets?holder_pubkey=${encodeURIComponent(holderPubkey)}`),
     /** GET /tickets/{id} -> Ticket with `history` (mint, assignment, transfers; WALLET-05). */
     getTicket: (ticketId) => get(`/tickets/${encodeURIComponent(ticketId)}`),
     /** GET /events/{id} -> Event (name, venue and dates for the ticket card). */
