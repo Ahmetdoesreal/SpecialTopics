@@ -17,6 +17,7 @@ from campus_tickets_api.events.repository import InMemoryEventRepository
 from campus_tickets_api.events.router import router as events_router
 from campus_tickets_api.gate.challenges import ChallengeStore, StoredChallenges, lifetime_from_env
 from campus_tickets_api.gate.router import router as gate_router
+from campus_tickets_api.limits import RequestLimits
 from campus_tickets_api.linked_data import router as linked_data_router
 from campus_tickets_api.mint.service import MintService
 from campus_tickets_api.reports.router import router as reports_router
@@ -87,6 +88,7 @@ def create_app(
         clock=clock,
     )
     problems.install(app)
+    app.add_middleware(RequestLimits)  # API-03: size, media type and depth limits
 
     @app.exception_handler(StoreUnavailableError)
     async def _store_unavailable(_request, exc: StoreUnavailableError):
