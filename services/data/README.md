@@ -133,13 +133,60 @@ outputs.spent_by("txid:vout")          # harcayan işlemin txid'si
 ```
 
 - `TicketRecord.status`: `unassigned` / `assigned` / `used` (`void`, CHAIN-14 ile gelir).
-  Durum, işlem ve check-in graflarından **tek bir sorguyla** türetilir; ayrıca saklanmaz.
+  Durum, işlem ve check-in graflarından türetilir (DATA-03'ten beri dört dar sorgu); ayrıca saklanmaz.
 - Yazma yolu değişmedi: işlemler `ProvenanceLog`, girişler `CheckInLog` ile yazılır.
 - Sorgulara giren her değer önceden doğrulanır (etkinlik slug'ı/IRI'si, outpoint,
   sıkıştırılmış public key); kullanıcı girdisi SPARQL'e kontrolsüz ulaşmaz.
-- Sorgu metinleri (`EVENTS_QUERY`, `TICKETS_QUERY`, `OUTPUTS_QUERY`, `tickets_query()`)
+- Sorgu metinleri (`EVENTS_QUERY`, `TICKET_ROOTS`, `CURRENT_OUTPUTS`, `TRANSFER_COUNTS`,
+  `CHECK_INS`, `HELD_BY`, `OUTPUTS_QUERY`)
   `campus_tickets_data.repositories` içinde dışa açıktır; yığındaki Oxigraph
   sunucusunda da çalışırlar.
+
+## İşlem güvenliği ve sorgu performansı (DATA-03)
+
+**Tek yazar, tek istek.** Her `TicketStore`'un tek bir yeniden girilebilir kilidi
+vardır (`store.write_lock`). Paketteki her yazar ("oku, karar ver, yaz" adımlarında)
+bu kilidi alır: iki ayrı `ProvenanceLog` aynı çıktıyı aynı anda harcayamaz, kapı
+girişi kontrol ettiği sahibi yazar. Oxigraph bir disk deposunu tek sürece açtığı
+için kilit deponun tüm yazarlarını kapsar.
+
+```python
+with store.transaction() as tx:   # kilidi blok boyunca tutar
+    tx.put(event_jsonld)
+    tx.insert_graph(iri, graph)
+    tx.update("DELETE DATA { ... }")
+    tx.drop(old_iri)
+# blok hatasız biterse hepsi tek update isteğiyle (tek Oxigraph işlemi) yazılır;
+# blok hata verirse ya da update reddedilirse hiçbiri yazılmaz
+store.put_many([kayit1, kayit2])  # ya hepsi ya hiçbiri
+```
+
+Blok içindeki okumalar deponun blok öncesi halini görür; aynı işlemdeki sonraki
+update'ler ise öncekilerin etkisini görür. Zincir senkronu bir onayı (harici harcama
+grafı + zincir durumu) ve bir reorg'u (harcamayı geri alma, boş kalan grafı silme,
+durumu temizleme) artık tek işlemde yazar. API'nin Oxigraph HTTP deposu
+(`SparqlHttpStore`) aynı `write_lock`/`transaction()` arayüzünü sunar.
+
+**Sorgular.** Bilet durumu her grafı her grafla birleştiren tek sorgu yerine dört dar
+sorgudan (`VALUES` ile istenen biletlere daraltılmış) Python'da birleştirilir;
+`history` yalnızca biletin çıktılarını ve onları üreten etkinliklerin gereken
+alanlarını okur (300 biletlik mint grafının tamamını değil). 300 + 60 biletlik
+depoda ölçüm:
+
+| İşlem | Önce | Sonra |
+| --- | --- | --- |
+| `for_event` (300 bilet) | 6,2 sn | 29 ms |
+| `held_by` | 8,4 sn | 0,8 ms |
+| `all` (900 bilet) | 7,6 sn | 41 ms |
+| `get` | 17 ms | 0,6 ms |
+| `history` / `current` | 190 / 270 ms | 39 ms |
+| 900 biletlik veri yükleme | 102 sn | 12 sn |
+
+`tests/data/test_repository_performance.py` dolu bir etkinlikte süre bütçelerini
+(`BUDGET_S`) denetler ve yeni sorguların eski tek sorguyla (`ONE_QUERY`, referans
+olarak testte duruyor) aynı cevabı verdiğini rastgele bir geçmişte doğrular.
+`test_store_transactions.py` geri almayı, kilidi, yarışan harcamaları ve tek
+istekte yazılan onay/reorg'u test eder.
 
 ## Zincirden UTXO senkronu (DATA-05)
 
