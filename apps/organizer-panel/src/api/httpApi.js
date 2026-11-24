@@ -27,6 +27,19 @@ async function readProblem(response) {
   }
 }
 
+/**
+ * The query of a `Link: <?...>; rel="next"` header (API-03 paging), or null on the
+ * last page. The API sends a query-only reference, so the next page is the same
+ * path with this query.
+ */
+export function nextPageQuery(link) {
+  const found = /<\?([^>]*)>\s*;\s*rel="next"/.exec(link ?? "");
+  return found ? found[1] : null;
+}
+
+/** Stop following next links after this many pages (a server bug must not loop forever). */
+export const MAX_PAGES = 100;
+
 const query = (params) => {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
@@ -49,7 +62,7 @@ export function createHttpApi({
 } = {}) {
   const root = baseUrl.replace(/\/+$/, "");
 
-  async function request(method, path, { body, auth = false, extraHeaders = {} } = {}) {
+  async function send(method, path, { body, auth = false, extraHeaders = {} } = {}) {
     const headers = { Accept: "application/json, application/problem+json", ...extraHeaders };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (auth) {
@@ -73,15 +86,47 @@ export function createHttpApi({
       if (response.status === 401) onUnauthorized?.(error);
       throw error;
     }
+    return response;
+  }
+
+  async function request(method, path, options) {
+    const response = await send(method, path, options);
     if (response.status === 204) return null;
     return response.json();
+  }
+
+  /**
+   * Every page of a list operation (API-03): follows `Link: rel="next"` and joins
+   * the items. `key` names the list in an object body (`{ items }` for transfers).
+   */
+  async function requestAll(path, { auth = false, key = null } = {}) {
+    const bare = path.split("?")[0];
+    const items = [];
+    let next = path;
+    for (let page = 0; page < MAX_PAGES; page += 1) {
+      const response = await send("GET", next, { auth });
+      const body = await response.json();
+      const list = key ? body?.[key] : body;
+      if (!Array.isArray(list)) return body; // not a list: hand it on unchanged
+      items.push(...list);
+      const nextQuery = nextPageQuery(response.headers?.get?.("Link"));
+      if (nextQuery === null) return key ? { ...body, [key]: items } : items;
+      next = `${bare}?${nextQuery}`;
+    }
+    throw new ApiError({
+      type: "/problems/too-many-pages",
+      title: "Too many pages",
+      status: 0,
+      code: "too_many_pages",
+      detail: `${bare} has more than ${MAX_PAGES} pages`,
+    });
   }
 
   const id = (value) => encodeURIComponent(value);
 
   return {
     createEvent: (input) => request("POST", "/events", { body: input, auth: true }),
-    listEvents: () => request("GET", "/events"),
+    listEvents: () => requestAll("/events"),
     getEvent: (eventId) => request("GET", `/events/${id(eventId)}`),
     replaceEvent: (eventId, input) => request("PUT", `/events/${id(eventId)}`, { body: input, auth: true }),
     deleteEvent: (eventId) => request("DELETE", `/events/${id(eventId)}`, { auth: true }),
@@ -96,7 +141,7 @@ export function createHttpApi({
         extraHeaders: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
       }),
     listTickets: ({ event_id: eventId, status } = {}) =>
-      request("GET", `/tickets${query({ event_id: eventId, status })}`),
+      requestAll(`/tickets${query({ event_id: eventId, status })}`),
     assignTicket: (ticketId, holderPubkey) =>
       request("POST", `/tickets/${id(ticketId)}/assign`, {
         body: { holder_pubkey: holderPubkey },
@@ -108,8 +153,8 @@ export function createHttpApi({
      * voided, replacement}. 409: ticket_not_assigned, ticket_used, ticket_void, output_spent.
      */
     reissueTicket: (ticketId) => request("POST", `/tickets/${id(ticketId)}/reissue`, { auth: true }),
-    /** GET /transfers?status= (API-08, organizer) -> { items: TransferRequest[] }. */
-    listTransfers: ({ status } = {}) => request("GET", `/transfers${query({ status })}`, { auth: true }),
+    /** GET /transfers?status= (API-08, organizer) -> { items: TransferRequest[] }, every page. */
+    listTransfers: ({ status } = {}) => requestAll(`/transfers${query({ status })}`, { auth: true, key: "items" }),
     /** POST /transfers/{id}/approve: co-sign and broadcast a flagged transfer. */
     approveTransfer: (transferId) => request("POST", `/transfers/${id(transferId)}/approve`, { auth: true }),
     /** POST /transfers/{id}/reject: the ticket stays with its holder. */
