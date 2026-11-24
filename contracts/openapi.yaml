@@ -24,6 +24,19 @@ info:
     `503 store_unavailable`.
     Prices are integers in minor currency units (e.g. kuruş). Payment
     collection is outside the system; organizers confirm payment manually.
+
+    Limits and error codes (API-03), for every operation:
+    - path and query at most 2048 bytes, else `414 uri_too_long`;
+    - a body at most 65536 bytes, else `413 payload_too_large`;
+    - a body must be sent as `application/json` (or `application/*+json`),
+      else `415 unsupported_media_type`;
+    - JSON nested at most 32 levels, else `422 validation_failed` with the
+      field error code `too_deep`;
+    - an unexpected failure is `500 internal_error`, without details.
+    Each top-level `code` has one HTTP status everywhere; the full list is in
+    `contracts/README.md`. Field errors (`errors[].code`) explain a 422.
+    Lists (`GET /events`, `/tickets`, `/transfers`) are paged: `limit` and
+    `cursor`, with `X-Total-Count` and `Link: rel="next"`.
 servers:
   - url: http://localhost:8000
     description: Local development
@@ -796,6 +809,53 @@ components:
       schema: { type: string }
 
   responses:
+    PayloadTooLarge:
+      description: The body is larger than 65536 bytes
+      content:
+        application/problem+json:
+          schema: { $ref: "./schemas/error.schema.json" }
+          example:
+            type: /problems/payload-too-large
+            title: Payload too large
+            status: 413
+            code: payload_too_large
+            detail: The body may be at most 65536 bytes; this one is 70000
+    UriTooLong:
+      description: Path and query are longer than 2048 bytes
+      content:
+        application/problem+json:
+          schema: { $ref: "./schemas/error.schema.json" }
+          example:
+            type: /problems/uri-too-long
+            title: URI too long
+            status: 414
+            code: uri_too_long
+            detail: Path and query may be at most 2048 bytes; this one is 5008
+    UnsupportedMediaType:
+      description: The body is not declared as JSON
+      headers:
+        Accept-Post:
+          schema: { type: string }
+          description: "`application/json`"
+      content:
+        application/problem+json:
+          schema: { $ref: "./schemas/error.schema.json" }
+          example:
+            type: /problems/unsupported-media-type
+            title: Unsupported media type
+            status: 415
+            code: unsupported_media_type
+            detail: Send the body as application/json (got text/plain)
+    InternalError:
+      description: An unexpected failure; the body has no details
+      content:
+        application/problem+json:
+          schema: { $ref: "./schemas/error.schema.json" }
+          example:
+            type: /problems/internal-error
+            title: Internal server error
+            status: 500
+            code: internal_error
     ChainError:
       description: The chain refused or failed the operation (node, funding, policy)
       content:
