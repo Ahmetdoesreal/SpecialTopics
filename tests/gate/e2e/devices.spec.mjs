@@ -9,7 +9,8 @@ import { API, openGate, openWallet, seedTicket, walletAnswers } from "./gateFlow
 
 /** A Playwright device descriptor without its browser choice (we run Chrome for all). */
 function emulate(name) {
-  const { defaultBrowserType: _browser, ...descriptor } = devices[name];
+  const descriptor = { ...devices[name] };
+  delete descriptor.defaultBrowserType;
   return descriptor;
 }
 
