@@ -1,9 +1,13 @@
 // A camera for headless Chrome: getUserMedia returns a canvas stream, and the test
 // paints onto it whatever QR the other app shows (a real screenshot of its QR),
 // so both apps decode real frames with their real scanners.
-export function fakeCameraScript() {
-  const W = 640;
-  const H = 480;
+//
+// `width` x `height` is the camera's frame size (a phone's rear camera in portrait
+// is 720x1280 or 1080x1920, GATE-03); with `fraction` the QR fills that share of
+// the shorter side, as at a realistic distance, instead of the whole frame.
+export function fakeCameraScript({ width = 640, height = 480, fraction = null } = {}) {
+  const W = width;
+  const H = height;
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -13,7 +17,9 @@ export function fakeCameraScript() {
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, W, H);
     if (image) {
-      const scale = Math.min((W - 80) / image.width, (H - 80) / image.height);
+      const scale = fraction
+        ? (Math.min(W, H) * fraction) / Math.max(image.width, image.height)
+        : Math.min((W - 80) / image.width, (H - 80) / image.height);
       const w = image.width * scale;
       const h = image.height * scale;
       ctx.drawImage(image, (W - w) / 2, (H - h) / 2, w, h);
