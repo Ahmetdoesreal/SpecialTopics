@@ -1,8 +1,12 @@
 import { Button, Notice, QrScanner } from "@campus-tickets/ui";
 import { useMemo, useState } from "react";
 import { createGateDecoder } from "./lowLight.js";
+import { createGateScan } from "./scanPlan.js";
 import { useCamera } from "./useCamera.js";
 import { useTorch } from "./useTorch.js";
+
+/** Reads per second at the gate: the center-square reads are cheap enough for 10/s (GATE-03). */
+export const SCAN_INTERVAL_MS = 100;
 
 export const CAMERA_MESSAGES = Object.freeze({
   insecure: {
@@ -37,7 +41,11 @@ export const CAMERA_MESSAGES = Object.freeze({
 
 function LiveCamera({ stream, onDecode, onStop, paused, decode, scannerProps }) {
   const [light, setLight] = useState("ok");
-  const gateDecode = useMemo(() => createGateDecoder({ decode, onLight: setLight }), [decode]);
+  // Low-light retry inside, center-square reads and per-device sizing around it.
+  const scan = useMemo(
+    () => createGateScan({ decode: createGateDecoder({ decode, onLight: setLight }) }),
+    [decode],
+  );
   const torch = useTorch(stream);
 
   return (
@@ -48,7 +56,9 @@ function LiveCamera({ stream, onDecode, onStop, paused, decode, scannerProps }) 
           label="Bilet tarayıcı kamera görüntüsü"
           onDecode={onDecode}
           active={!paused}
-          decode={gateDecode}
+          capture={scan.capture}
+          decode={scan.decode}
+          intervalMs={SCAN_INTERVAL_MS}
           {...scannerProps}
         />
         <span className="gate__scan-state" aria-live="polite">
