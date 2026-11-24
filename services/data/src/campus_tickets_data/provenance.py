@@ -13,7 +13,6 @@ no-op; recording different data under the same txid is refused.
 
 from __future__ import annotations
 
-import threading
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
@@ -83,7 +82,9 @@ class ProvenanceLog:
 
     def __init__(self, store: TicketStore) -> None:
         self.store = store
-        self._lock = threading.Lock()
+        # Shared with every other writer of the store (DATA-03): two logs over one
+        # store cannot both see an output unspent and both record a spend of it.
+        self._lock = store.write_lock
 
     # --- Writing -------------------------------------------------------------
 

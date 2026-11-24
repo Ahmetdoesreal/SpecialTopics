@@ -35,7 +35,6 @@ After each batch the feed is told what to watch (``follow``).
 
 from __future__ import annotations
 
-import threading
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -123,6 +122,28 @@ def _external_spend_graph(txid: str, spent: Outpoint, height: int | None, block:
     return graph
 
 
+def _state_update(state: ChainState | None, outpoint: Outpoint) -> str:
+    """The update that sets (or, for None, clears) an output's chain state."""
+    node = f"<{output_iri(outpoint)}>"
+    triples = ""
+    if state is not None:
+        triples = (
+            f'{node} <{CT.chainStatus}> "{state.status}" ; '
+            f'<{CT.spendingTxid}> "{state.spending_txid}"'
+        )
+        if state.block_height is not None:
+            triples += f' ; <{CT.blockHeight}> "{state.block_height}"^^<{XSD.integer}>'
+        if state.block_hash is not None:
+            triples += f' ; <{CT.blockHash}> "{state.block_hash}"'
+        triples += " ."
+    graph = f"<{CHAIN_STATE_GRAPH}>"
+    return (
+        f"DELETE {{ GRAPH {graph} {{ {node} ?p ?o }} }} "
+        f"WHERE {{ GRAPH {graph} {{ {node} ?p ?o }} }}"
+        + (f" ;\nINSERT DATA {{ GRAPH {graph} {{ {triples} }} }}" if triples else "")
+    )
+
+
 class UtxoSync:
     """Applies chain spend events to a TicketStore."""
 
@@ -130,7 +151,7 @@ class UtxoSync:
         self.store = store
         self.outputs = TicketOutputRepository(store)
         self.provenance = ProvenanceLog(store)
-        self._lock = threading.Lock()
+        self._lock = store.write_lock  # one writer at a time per store (DATA-03)
 
     # --- Chain state -----------------------------------------------------------------
 
@@ -153,24 +174,7 @@ class UtxoSync:
         )
 
     def _set_state(self, state: ChainState | None, outpoint: Outpoint) -> None:
-        node = f"<{output_iri(outpoint)}>"
-        triples = ""
-        if state is not None:
-            triples = (
-                f'{node} <{CT.chainStatus}> "{state.status}" ; '
-                f'<{CT.spendingTxid}> "{state.spending_txid}"'
-            )
-            if state.block_height is not None:
-                triples += f' ; <{CT.blockHeight}> "{state.block_height}"^^<{XSD.integer}>'
-            if state.block_hash is not None:
-                triples += f' ; <{CT.blockHash}> "{state.block_hash}"'
-            triples += " ."
-        graph = f"<{CHAIN_STATE_GRAPH}>"
-        self.store.update(
-            f"DELETE {{ GRAPH {graph} {{ {node} ?p ?o }} }} "
-            f"WHERE {{ GRAPH {graph} {{ {node} ?p ?o }} }}"
-            + (f" ;\nINSERT DATA {{ GRAPH {graph} {{ {triples} }} }}" if triples else "")
-        )
+        self.store.update(_state_update(state, outpoint))
 
     def _confirmed_outpoints(self) -> dict[Outpoint, int | None]:
         """Outputs whose spend is confirmed, with the block height of the spend."""
@@ -262,27 +266,38 @@ class UtxoSync:
             self._set_state(state, outpoint)
             return SyncResult("conflict", outpoint, spender, ticket, self._current(ticket))
         action = CONFIRMED
-        if recorded is None:
-            # Adds to the graph if the same transaction spent other ticket outputs.
-            graph = _external_spend_graph(spender, outpoint, event.block_height, event.block_hash)
-            self.store.insert_graph(str(tx_iri(spender)), graph)
-            action = "external_spend"
-        self._set_state(state, outpoint)
+        # The external spend and the chain state land together or not at all (DATA-03).
+        with self.store.transaction() as transaction:
+            if recorded is None:
+                # Adds to the graph if the same transaction spent other ticket outputs.
+                graph = _external_spend_graph(
+                    spender, outpoint, event.block_height, event.block_hash
+                )
+                transaction.insert_graph(str(tx_iri(spender)), graph)
+                action = "external_spend"
+            transaction.update(_state_update(state, outpoint))
         return SyncResult(action, outpoint, spender, ticket, self._current(ticket))
 
     def _reorged(self, outpoint: Outpoint, spender: str, ticket: Outpoint) -> SyncResult:
-        if self._external(spender):
-            node = f"<{output_iri(outpoint)}>"
-            graph = f"<{tx_iri(spender)}>"
-            self.store.update(
-                f"DELETE DATA {{ GRAPH {graph} {{ {node} <{PROV.wasInvalidatedBy}> {graph} }} }}"
-            )
-            still_spends = self.store.ask(
-                PREFIXES + f"ASK {{ GRAPH {graph} {{ ?out prov:wasInvalidatedBy {graph} }} }}"
-            )
-            if not still_spends:
-                self.store.delete(str(tx_iri(spender)))
-        self._set_state(None, outpoint)
+        # One transaction (DATA-03): undo the external spend of this output, drop
+        # the spend's graph when it spends nothing else, clear the chain state.
+        # The write lock is held (apply), so the ASK still holds at the write.
+        with self.store.transaction() as transaction:
+            if self._external(spender):
+                node = f"<{output_iri(outpoint)}>"
+                graph = f"<{tx_iri(spender)}>"
+                spends_more = self.store.ask(
+                    PREFIXES + f"ASK {{ GRAPH {graph} {{ ?out prov:wasInvalidatedBy {graph} "
+                    f"FILTER(?out != {node}) }} }}"
+                )
+                if spends_more:
+                    transaction.update(
+                        f"DELETE DATA {{ GRAPH {graph} "
+                        f"{{ {node} <{PROV.wasInvalidatedBy}> {graph} }} }}"
+                    )
+                else:
+                    transaction.drop(str(tx_iri(spender)))
+            transaction.update(_state_update(None, outpoint))
         return SyncResult("reorged", outpoint, spender, ticket, self._current(ticket))
 
     # --- Chain service events (CHAIN-13) ---------------------------------------------

@@ -101,6 +101,10 @@ class CheckInLog:
             raise ValueError(f"gate_id must be a slug, got {gate_id!r}")
         if not isinstance(at, datetime) or at.tzinfo is None:
             raise ValueError("check-in time must be a timezone-aware datetime")
+        with self.store.write_lock:  # the holder checked here is the one written (DATA-03)
+            return self._record(mint, gate_id, at)
+
+    def _record(self, mint: Outpoint, gate_id: str, at: datetime) -> CheckInResult:
         current = self.provenance.current(mint)
         if current is None:
             raise UnknownTicketError(f"ticket {mint} is not recorded")
