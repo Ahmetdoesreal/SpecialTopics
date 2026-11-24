@@ -71,6 +71,37 @@ SPARQL kuralları aynı graftaki etkinlik, `prov.mint_graph`/`move_graph` geçmi
 giriş kayıtları üzerinden çalışır; bu yüzden tek bir kaydı değil, deponun bir kesitini
 doğrulamak için `validate(graph)` kullanın. `prefixes.ttl` SPARQL önekleri (`sh:declare`) içindir.
 
+## Okunur ihlaller ve şekil sürümleri (MODEL-05)
+
+Her `sh:message` hem `@en` hem `@tr` olarak, her özellik şekli de `sh:name "…"@tr, "…"@en`
+etiketiyle yazılır. `Violation.message` İngilizce kalır; `message_in("tr")` Türkçesini,
+`messages` tüm dilleri, `constraint` SPARQL kuralının düğümünü verir.
+
+```python
+from campus_tickets_model.shacl import validate
+from campus_tickets_model.shacl.explain import explain_all
+
+explain_all(validate(record).violations, "tr")
+# ["Kapasite en çok 300 olabilir; 301 verildi.", "Ad eksik.", ...]
+```
+
+`explain` kısıt bileşenine göre (minCount, maxInclusive, pattern, in…) alan adını ve
+kısıtın kendi değerini kullanan bir cümle kurar; SPARQL kuralları kendi mesajını kullanır.
+
+Şekil grafiği `shacl/version.ttl` içinde `owl:versionInfo` ile sürümlenir
+(`validate(...).shapes_version`), değişiklikler `shacl/CHANGES.md`'de tutulur.
+`shapes.lock.json` sürümü ve her şekil dosyasının sha256'sını saklar:
+
+```bash
+uv run python -m campus_tickets_model.shacl check   # kilit güncel mi?
+uv run python -m campus_tickets_model.shacl lock    # sürüm artırıldıktan sonra kilidi yaz
+```
+
+Bir şekil sürüm artırılmadan değişirse `check` (ve testler) başarısız olur.
+`tests/model/test_shacl_cases.py` her özellik kısıtı için şekillerden üretilen geçersiz
+kayıtları, 17 SPARQL kuralı için elle yazılmış geçmişleri ve sınırdaki geçerli kayıtları
+dener; yeni bir kısıt testi olmadan eklenemez.
+
 ## IRI belgeleri ve içerik müzakeresi (MODEL-07)
 
 `campus_tickets_model.documents` bir proje IRI'sinin "belgesini" depodaki graftan keser ve
