@@ -14,6 +14,38 @@ import { MintPanel } from "./mint/MintPanel.jsx";
 import { FlaggedTransfers } from "./resale/FlaggedTransfers.jsx";
 import { ResaleRuleEditor } from "./resale/ResaleRuleEditor.jsx";
 
+/** The page's cards, in order: id (link target) and the short name in the section bar. */
+export const SECTIONS = [
+  ["yeni-etkinlik", "Yeni etkinlik"],
+  ["etkinlikler", "Etkinlikler"],
+  ["etkinlik-detayi", "Detay"],
+  ["yeniden-satis", "Yeniden satış"],
+  ["onay-bekleyen", "Onay bekleyen"],
+  ["mint", "Mint"],
+  ["atama", "Atama"],
+  ["kayip-bilet", "Kayıp bilet"],
+];
+
+/** Skip link and a sticky bar of links to each card (PANEL-03: one long page on a phone). */
+function SectionNav() {
+  return (
+    <>
+      <a className="panel__skip" href="#panel-main">
+        İçeriğe geç
+      </a>
+      <nav className="panel__nav" aria-label="Bölümler">
+        <ul>
+          {SECTIONS.map(([id, label]) => (
+            <li key={id}>
+              <a href={`#${id}`}>{label}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </>
+  );
+}
+
 /**
  * The panel talks to services/api at `apiUrl` (PANEL-02) with the organizer
  * token from the token card; `apiUrl="mock"` uses the in-memory API instead.
@@ -64,10 +96,11 @@ export function App({
   const events = useEvents(api, { pollMs });
   return (
     <div className="panel">
+      <SectionNav />
       <header className="panel__header">
         <h1>Organizatör Paneli</h1>
       </header>
-      <main className="panel__main">
+      <main className="panel__main" id="panel-main" tabIndex={-1}>
         {usesToken && (
           <Card title="Organizatör anahtarı">
             <TokenCard
@@ -78,25 +111,25 @@ export function App({
             />
           </Card>
         )}
-        <Card title="Yeni etkinlik">
+        <Card title="Yeni etkinlik" id="yeni-etkinlik">
           <EventForm api={api} onCreated={events.refresh} />
         </Card>
-        <Card title="Etkinlikler">
+        <Card title="Etkinlikler" id="etkinlikler">
           <EventList {...events} />
         </Card>
-        <Card title="Etkinlik detayı">
+        <Card title="Etkinlik detayı" id="etkinlik-detayi">
           <EventDetail api={api} events={events.events} pollMs={detailPollMs} explorer={explorer} />
         </Card>
-        <Card title="Yeniden satış kuralı">
+        <Card title="Yeniden satış kuralı" id="yeniden-satis">
           <ResaleRuleEditor api={api} events={events.events} onSaved={events.refresh} />
         </Card>
-        <Card title="Onay bekleyen devirler">
+        <Card title="Onay bekleyen devirler" id="onay-bekleyen">
           <FlaggedTransfers api={api} events={events.events} pollMs={transferPollMs}
             explorer={explorer}
             enabled={!usesToken || Boolean(token)}
           />
         </Card>
-        <Card title="Bilet mint">
+        <Card title="Bilet mint" id="mint">
           <MintPanel
             api={api}
             events={events.events}
@@ -106,7 +139,7 @@ export function App({
             onMinted={events.refresh}
           />
         </Card>
-        <Card title="Bilet atama">
+        <Card title="Bilet atama" id="atama">
           <AssignPanel
             api={api}
             events={events.events}
@@ -115,7 +148,7 @@ export function App({
             storage={storage}
           />
         </Card>
-        <Card title="Kayıp bilet">
+        <Card title="Kayıp bilet" id="kayip-bilet">
           <LostTicket api={api} events={events.events} explorer={explorer} storage={storage} />
         </Card>
       </main>

@@ -99,7 +99,7 @@ export function EventForm({ api, onCreated }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate aria-label="Yeni etkinlik">
+    <form onSubmit={handleSubmit} noValidate aria-label="Yeni etkinlik" aria-busy={submitting || undefined}>
       {notice && (
         <Notice tone={notice.tone} title={notice.title} onDismiss={() => setNotice(null)} dismissLabel="Kapat">
           {notice.message}

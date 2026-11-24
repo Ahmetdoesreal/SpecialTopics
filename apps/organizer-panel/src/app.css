@@ -7,6 +7,63 @@
   overflow-wrap: anywhere; /* long keys, txids and outpoints never widen the page */
 }
 
+/* PANEL-03: skip link and section navigation for the long single page. */
+.panel__skip {
+  position: absolute;
+  left: var(--ct-space-md);
+  top: -100px;
+  z-index: 10;
+  padding: var(--ct-space-sm) var(--ct-space-md);
+  border-radius: var(--ct-radius-sm);
+  background: var(--ct-color-primary);
+  color: var(--ct-color-on-primary, #fff);
+}
+
+.panel__skip:focus {
+  top: var(--ct-space-sm);
+}
+
+.panel__nav {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: 0 calc(-1 * var(--ct-space-md)) var(--ct-space-lg);
+  padding: var(--ct-space-xs) var(--ct-space-md);
+  background: var(--ct-color-bg);
+  border-bottom: 1px solid var(--ct-color-border);
+}
+
+.panel__nav ul {
+  display: flex;
+  gap: var(--ct-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.panel__nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--ct-space-sm);
+  border-radius: var(--ct-radius-sm);
+  color: var(--ct-color-text);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.panel__nav a:hover,
+.panel__nav a:focus-visible {
+  background: var(--ct-color-surface-raised);
+  text-decoration: underline;
+}
+
+.panel__main > .ct-card {
+  scroll-margin-top: 4rem; /* below the sticky section bar */
+}
+
 /* Checkbox and file rows: the whole label is a 44px touch target. */
 .panel__confirm,
 .panel__file {
