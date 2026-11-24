@@ -185,23 +185,23 @@ class ProvenanceLog:
     # --- Reading -------------------------------------------------------------
 
     def _ticket_graph(self, ticket: URIRef) -> Graph:
-        """Union of every transaction graph that mentions one of the ticket's outputs."""
+        """What ``history`` reads about the ticket's outputs, from every graph.
+
+        Only the outputs' own triples, the facts about the activities that made
+        them and the spends of them: not the whole mint graph, which holds up to
+        300 tickets (DATA-03).
+        """
         query = (
             _PREFIXES
-            + "CONSTRUCT { ?s ?p ?o } WHERE {\n"
-            + f"  GRAPH ?g {{ ?out prov:specializationOf <{ticket}> }}\n"
-            + "  GRAPH ?g { ?s ?p ?o }\n}"
+            + "CONSTRUCT { ?out ?p ?o . ?act ?ap ?ao . ?out prov:wasInvalidatedBy ?tx }\nWHERE {\n"
+            + f"  GRAPH ?g {{ ?out prov:specializationOf <{ticket}> ; prov:wasGeneratedBy ?act }}\n"
+            + "  { GRAPH ?g { ?out ?p ?o } }\n"
+            + "  UNION { GRAPH ?g { ?act ?ap ?ao\n"
+            + f"    VALUES ?ap {{ <{RDF.type}> prov:endedAtTime ct:blockHeight <{SCHEMA.price}> }}"
+            + " } }\n"
+            + "  UNION { GRAPH ?h { ?out prov:wasInvalidatedBy ?tx } }\n}"
         )
-        graph = self.store.construct(query)
-        # Spending txs also mention the spent output (wasInvalidatedBy) without
-        # specializationOf: pull those graphs in too.
-        spends = (
-            _PREFIXES
-            + "CONSTRUCT { ?s ?p ?o } WHERE {\n"
-            + f"  GRAPH ?a {{ ?out prov:specializationOf <{ticket}> }}\n"
-            + "  GRAPH ?g { ?out prov:wasInvalidatedBy ?tx . ?s ?p ?o }\n}"
-        )
-        return self.store.construct(spends, graph=graph)
+        return self.store.construct(query)
 
     def history(self, mint_outpoint: Outpoint | str) -> list[HistoryEntry]:
         """The ticket's outputs from mint to current (empty if the ticket is unknown)."""

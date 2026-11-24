@@ -200,51 +200,76 @@ class TicketRecord:
         return "assigned" if self.holder_pubkey is not None else "unassigned"
 
 
-TICKETS_QUERY = (
+# A ticket's state comes from four small queries joined here, not one query
+# that joins every graph with every other (DATA-03): that one took seconds for
+# a 300-ticket event, these take milliseconds. Each one is restricted to the
+# tickets asked about with VALUES.
+TICKET_ROOTS = (
     PREFIXES
     + """\
-SELECT ?ticket ?mint ?event ?outpoint ?holder ?checkin
-       (COUNT(DISTINCT ?moved) AS ?transfers)
-WHERE {
-  GRAPH ?mintGraph { ?ticket a schema:Ticket ; ct:mintOutpoint ?mint ; ct:forEvent ?event . }
-  %(filter)s
-  GRAPH ?outGraph {
-    ?out prov:specializationOf ?ticket ; ct:outpoint ?outpoint .
-    OPTIONAL { ?out ct:holderPubkey ?holder }
-  }
-  FILTER NOT EXISTS { GRAPH ?spendGraph { ?out prov:wasInvalidatedBy ?spender } }
-  OPTIONAL {
-    GRAPH ?moveGraph {
-      ?moved prov:specializationOf ?ticket ; prov:wasGeneratedBy ?move .
-      ?move a ct:Transfer .
-    }
-  }
-  OPTIONAL { GRAPH ?gate { ?use a ct:CheckIn ; ct:ticket ?ticket ; prov:endedAtTime ?checkin } }
+SELECT ?ticket ?mint ?event WHERE {
+  %(values)s
+  GRAPH ?g { ?ticket a schema:Ticket ; ct:mintOutpoint ?mint ; ct:forEvent ?event . }
 }
-GROUP BY ?ticket ?mint ?event ?outpoint ?holder ?checkin
+"""
+)
+CURRENT_OUTPUTS = (
+    PREFIXES
+    + """\
+SELECT ?ticket ?outpoint ?holder WHERE {
+  %(values)s
+  GRAPH ?g { ?out prov:specializationOf ?ticket ; ct:outpoint ?outpoint . }
+  FILTER NOT EXISTS { GRAPH ?s { ?out prov:wasInvalidatedBy ?spender } }
+  # After the filter, not inside the first GRAPH: there Oxigraph evaluates the
+  # OPTIONAL for every output in the store before VALUES narrows it.
+  OPTIONAL { GRAPH ?g { ?out ct:holderPubkey ?holder } }
+}
+"""
+)
+TRANSFER_COUNTS = (
+    PREFIXES
+    + """\
+SELECT ?ticket (COUNT(DISTINCT ?moved) AS ?transfers) WHERE {
+  %(values)s
+  GRAPH ?g {
+    ?moved prov:specializationOf ?ticket ; prov:wasGeneratedBy ?move .
+    ?move a ct:Transfer .
+  }
+}
+GROUP BY ?ticket
+"""
+)
+CHECK_INS = (
+    PREFIXES
+    + """\
+SELECT ?ticket ?checkin WHERE {
+  %(values)s
+  GRAPH ?g { ?use a ct:CheckIn ; ct:ticket ?ticket ; prov:endedAtTime ?checkin }
+}
+"""
+)
+HELD_BY = (
+    PREFIXES
+    + """\
+SELECT DISTINCT ?ticket WHERE {
+  GRAPH ?g { ?out ct:holderPubkey "%(holder)s" ; prov:specializationOf ?ticket . }
+  FILTER NOT EXISTS { GRAPH ?s { ?out prov:wasInvalidatedBy ?spender } }
+}
 """
 )
 
 
-def tickets_query(
-    *, event: str | None = None, ticket: str | None = None, holder: str | None = None
-) -> str:
-    """TICKETS_QUERY narrowed to checked values (IRIs and a pubkey)."""
-    filters = []
-    if event is not None:
-        filters.append(f"FILTER(?event = <{_event_node(event)}>)")
-    if ticket is not None:
-        filters.append(f"FILTER(?ticket = <{ticket_iri(ticket)}>)")
-    if holder is not None:
-        if not isinstance(holder, str) or not _PUBKEY.fullmatch(holder):
-            raise ValueError(f"holder must be a compressed public key, got {holder!r}")
-        # Applied to the current output only: a past holder no longer holds the ticket.
-        filters.append(
-            "FILTER EXISTS { GRAPH ?h { ?current prov:specializationOf ?ticket ;"
-            f' ct:holderPubkey "{holder}" }}'
-            " FILTER NOT EXISTS { GRAPH ?hs { ?current prov:wasInvalidatedBy ?x } } }"
-        )
-    return TICKETS_QUERY % {"filter": "\n  ".join(filters)}
+def _values(variable: str, iris) -> str:
+    """A VALUES block over already checked IRIs ("" for no restriction)."""
+    if iris is None:
+        return ""
+    return f"VALUES ?{variable} {{ {' '.join(f'<{iri}>' for iri in iris)} }}"
+
+
+def _holder(holder: str) -> str:
+    if not isinstance(holder, str) or not _PUBKEY.fullmatch(holder):
+        raise ValueError(f"holder must be a compressed public key, got {holder!r}")
+    return holder
 
 
 class TicketRepository:
@@ -253,35 +278,61 @@ class TicketRepository:
     def __init__(self, store: TicketStore) -> None:
         self.store = store
 
-    def _run(self, query: str) -> list[TicketRecord]:
+    def _select(self, template: str, tickets: list[str] | None) -> list[dict]:
+        return self.store.select(template % {"values": _values("ticket", tickets)})
+
+    def _run(
+        self, *, tickets: list[str] | None = None, event: str | None = None
+    ) -> list[TicketRecord]:
+        """Tickets (all, the given ticket IRIs, or an event's), with their state."""
+        if tickets == []:
+            return []
+        roots = self.store.select(
+            TICKET_ROOTS
+            % {
+                "values": _values("ticket", tickets)
+                if event is None
+                else _values("event", [_event_node(event)])
+            }
+        )
+        if not roots:
+            return []
+        wanted = tickets if event is None else sorted({row["ticket"] for row in roots})
+        current = {row["ticket"]: row for row in self._select(CURRENT_OUTPUTS, wanted)}
+        transfers = {
+            row["ticket"]: int(row["transfers"]) for row in self._select(TRANSFER_COUNTS, wanted)
+        }
+        check_ins = {row["ticket"]: row["checkin"] for row in self._select(CHECK_INS, wanted)}
         records = [
             TicketRecord(
                 iri=row["ticket"],
                 mint_outpoint=Outpoint.parse(row["mint"]),
                 event=row["event"],
-                outpoint=Outpoint.parse(row["outpoint"]),
-                holder_pubkey=row["holder"],
-                transfer_count=int(row["transfers"]),
-                checked_in_at=_datetime(row["checkin"]),
+                outpoint=Outpoint.parse(current[row["ticket"]]["outpoint"]),
+                holder_pubkey=current[row["ticket"]]["holder"],
+                transfer_count=transfers.get(row["ticket"], 0),
+                checked_in_at=_datetime(check_ins.get(row["ticket"])),
             )
-            for row in self.store.select(query)
+            for row in roots
+            if row["ticket"] in current  # a ticket that left the system has no current output
         ]
         return sorted(records, key=lambda r: (r.event, r.mint_outpoint))
 
     def get(self, mint_outpoint: Outpoint | str) -> TicketRecord | None:
-        found = self._run(tickets_query(ticket=_outpoint(mint_outpoint)))
+        found = self._run(tickets=[str(ticket_iri(_outpoint(mint_outpoint)))])
         return found[0] if found else None
 
     def for_event(self, event: str) -> list[TicketRecord]:
         """The event's tickets (slug or IRI), in mint outpoint order."""
-        return self._run(tickets_query(event=event))
+        return self._run(event=event)
 
     def held_by(self, holder_pubkey: str) -> list[TicketRecord]:
         """Tickets whose current output belongs to ``holder_pubkey``."""
-        return self._run(tickets_query(holder=holder_pubkey))
+        rows = self.store.select(HELD_BY % {"holder": _holder(holder_pubkey)})
+        return self._run(tickets=sorted(row["ticket"] for row in rows))
 
     def all(self) -> list[TicketRecord]:
-        return self._run(tickets_query())
+        return self._run()
 
     def count(self, event: str | None = None) -> int:
         node = f"<{_event_node(event)}>" if event is not None else "?event"

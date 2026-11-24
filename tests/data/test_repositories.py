@@ -17,7 +17,6 @@ from campus_tickets_data import (
     TicketRepository,
     TicketStore,
 )
-from campus_tickets_data.repositories import tickets_query
 from campus_tickets_model import load_example
 from campus_tickets_model.iri import Outpoint, event_iri
 from rdflib import URIRef
@@ -203,11 +202,14 @@ def test_one_row_per_ticket_even_with_transfers_and_check_in(store):
     assert len({row.mint_outpoint for row in rows}) == len(rows)
 
 
-def test_ticket_queries_only_take_checked_values():
+def test_ticket_queries_only_take_checked_values(store):
+    tickets = TicketRepository(store)
     with pytest.raises(ValueError):
-        tickets_query(ticket="nope")
+        tickets.get("nope")
     with pytest.raises(ValueError):
-        tickets_query(event="https://campus-tickets.example/event/a> } DROP ALL {")
+        tickets.for_event("https://campus-tickets.example/event/a> } DROP ALL {")
+    with pytest.raises(ValueError):
+        tickets.held_by('02" } DROP ALL {')
 
 
 # --- Outputs -------------------------------------------------------------------
