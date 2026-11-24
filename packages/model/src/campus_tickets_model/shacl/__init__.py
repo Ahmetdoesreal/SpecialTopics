@@ -93,6 +93,15 @@ class Violation:
     value: str | None
     source_shape: str | None
     severity: str | None  # "Violation", "Warning" or "Info"
+    # Every sh:message of the shape by language ("en", "tr"; "" if untagged),
+    # MODEL-05. ``message`` is the English one, as before.
+    messages: tuple[tuple[str, str], ...] = ()
+    constraint: str | None = None  # sh:sourceConstraint: the SPARQL rule's node
+
+    def message_in(self, lang: str) -> str:
+        """The shape's message in ``lang``, else the English one."""
+        found = dict(self.messages)
+        return found.get(lang) or self.message
 
 
 @dataclass(frozen=True)
@@ -105,17 +114,38 @@ class ValidationResult:
         return tuple(v for v in self.violations if v.path == str(path))
 
 
+def _messages_of(report: Graph, result: Node) -> dict[str, str]:
+    """Every language's message for a result. pyshacl copies only one sh:message
+    of a SPARQL constraint into the report, so the messages are read from the
+    constraint (sh:sourceConstraint) or the shape itself when they are there."""
+    texts: dict[str, str] = {}
+    for owner in (report.value(result, SH.sourceConstraint), report.value(result, SH.sourceShape)):
+        if owner is None:
+            continue
+        for message in _shapes().objects(owner, SH.message):
+            if isinstance(message, Literal):
+                texts.setdefault(message.language or "", str(message))
+        if texts:
+            return texts
+    for message in report.objects(result, SH.resultMessage):
+        if isinstance(message, Literal):
+            texts.setdefault(message.language or "", str(message))
+    return texts
+
+
 def _violations(report: Graph) -> tuple[Violation, ...]:
     found = []
     for result in report.subjects(RDF.type, SH.ValidationResult):
-        message = report.value(result, SH.resultMessage)
+        texts = _messages_of(report, result)
         value = report.value(result, SH.value)
         found.append(
             Violation(
                 focus_node=str(report.value(result, SH.focusNode)),
                 path=_text(report.value(result, SH.resultPath)),
                 component=_local(report.value(result, SH.sourceConstraintComponent)),
-                message=str(message) if isinstance(message, Literal) else "",
+                message=texts.get("en") or texts.get("") or next(iter(texts.values()), ""),
+                messages=tuple(sorted(texts.items())),
+                constraint=_text(report.value(result, SH.sourceConstraint)),
                 value=_text(value),
                 source_shape=_text(report.value(result, SH.sourceShape)),
                 severity=_local(report.value(result, SH.resultSeverity)),
