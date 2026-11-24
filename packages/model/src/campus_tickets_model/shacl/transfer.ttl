@@ -27,41 +27,46 @@ ct:TransferShape
 
 ct:TransferShape-txid
     sh:path ct:txid ;
+    sh:name "işlem kimliği"@tr , "txid"@en ;
     sh:minCount 1 ;
     sh:maxCount 1 ;
     sh:pattern "^[0-9a-f]{64}$" ;
-    sh:message "A move needs exactly one txid (64 lower-case hex)." .
+    sh:message "A move needs exactly one txid (64 lower-case hex)."@en , "Bir taşımanın tam olarak bir txid'si olmalı (64 küçük harf onaltılık)."@tr .
 
 ct:TransferShape-used
     sh:path prov:used ;
+    sh:name "harcanan çıktı"@tr , "spent output"@en ;
     sh:minCount 1 ;
     sh:maxCount 1 ;
     sh:nodeKind sh:IRI ;
-    sh:message "A move spends exactly one ticket output (prov:used)." .
+    sh:message "A move spends exactly one ticket output (prov:used)."@en , "Bir taşıma tam olarak bir bilet çıktısını harcar."@tr .
 
 ct:TransferShape-generated
     sh:path prov:generated ;
+    sh:name "yeni çıktı"@tr , "new output"@en ;
     sh:minCount 1 ;
     sh:maxCount 1 ;
     sh:class ct:TicketOutput ;
-    sh:message "A move creates exactly one ticket output (prov:generated)." .
+    sh:message "A move creates exactly one ticket output (prov:generated)."@en , "Bir taşıma tam olarak bir yeni bilet çıktısı oluşturur."@tr .
 
 ct:TransferShape-price
     sh:path schema:price ;
+    sh:name "fiyat"@tr , "price"@en ;
     sh:maxCount 1 ;
     sh:datatype xsd:decimal ;
     sh:minInclusive 0 ;
-    sh:message "A move's price must be one non-negative decimal." .
+    sh:message "A move's price must be one non-negative decimal."@en , "Taşımanın fiyatı negatif olmayan tek bir ondalık sayı olmalı."@tr .
 
 ct:TransferShape-endedAtTime
     sh:path prov:endedAtTime ;
+    sh:name "zaman"@tr , "time"@en ;
     sh:maxCount 1 ;
     sh:datatype xsd:dateTime ;
-    sh:message "A move has at most one time (xsd:dateTime)." .
+    sh:message "A move has at most one time (xsd:dateTime)."@en , "Bir taşımanın en çok bir zamanı (tarih-saat) olur."@tr .
 
 ct:TransferShape-sameTicket
     a sh:SPARQLConstraint ;
-    sh:message "The spent and the new output must carry the same ticket." ;
+    sh:message "The spent and the new output must carry the same ticket."@en , "Harcanan çıktı ile yeni çıktı aynı bileti taşımalı."@tr ;
     sh:prefixes ct:ShapePrefixes ;
     sh:select """
         SELECT $this ?value WHERE {
@@ -73,7 +78,7 @@ ct:TransferShape-sameTicket
 
 ct:TransferShape-spentOnce
     a sh:SPARQLConstraint ;
-    sh:message "The spent output was also spent by another transaction (double spend)." ;
+    sh:message "The spent output was also spent by another transaction (double spend)."@en , "Harcanan çıktı başka bir işlemle de harcanmış (çift harcama)."@tr ;
     sh:prefixes ct:ShapePrefixes ;
     sh:select """
         SELECT $this ?value WHERE {
@@ -85,7 +90,7 @@ ct:TransferShape-spentOnce
 # transfer only
 ct:TransferShape-transferSpendsAssigned
     a sh:SPARQLConstraint ;
-    sh:message "A transfer must spend a holder's output; an unassigned ticket is assigned first." ;
+    sh:message "A transfer must spend a holder's output; an unassigned ticket is assigned first."@en , "Devir bir sahibin çıktısını harcamalı; atanmamış bilet önce atanır."@tr ;
     sh:prefixes ct:ShapePrefixes ;
     sh:select """
         SELECT $this ?value WHERE {
@@ -96,7 +101,7 @@ ct:TransferShape-transferSpendsAssigned
 
 ct:TransferShape-assignmentSpendsMint
     a sh:SPARQLConstraint ;
-    sh:message "An assignment must spend the ticket's mint output." ;
+    sh:message "An assignment must spend the ticket's mint output."@en , "Atama, biletin mint çıktısını harcamalı."@tr ;
     sh:prefixes ct:ShapePrefixes ;
     sh:select """
         SELECT $this ?value WHERE {
@@ -108,7 +113,7 @@ ct:TransferShape-assignmentSpendsMint
 # transfer only: never above the event's resale cap
 ct:TransferShape-priceWithinResaleCap
     a sh:SPARQLConstraint ;
-    sh:message "The transfer price exceeds the event's resaleCap." ;
+    sh:message "The transfer price exceeds the event's resaleCap."@en , "Devir fiyatı etkinliğin yeniden satış üst sınırını aşıyor."@tr ;
     sh:prefixes ct:ShapePrefixes ;
     sh:select """
         SELECT $this ?value WHERE {
@@ -123,7 +128,7 @@ ct:TransferShape-priceWithinResaleCap
 # transfer only: a used ticket cannot be transferred
 ct:TransferShape-notAfterCheckIn
     a sh:SPARQLConstraint ;
-    sh:message "A ticket cannot be transferred after it was used at the gate." ;
+    sh:message "A ticket cannot be transferred after it was used at the gate."@en , "Kapıda kullanılmış bir bilet devredilemez."@tr ;
     sh:prefixes ct:ShapePrefixes ;
     sh:select """
         SELECT $this ?value WHERE {

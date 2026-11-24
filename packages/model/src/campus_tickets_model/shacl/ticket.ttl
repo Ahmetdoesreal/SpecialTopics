@@ -33,79 +33,89 @@ ct:TicketShape
 
 ct:TicketShape-forEvent
     sh:path ct:forEvent ;
+    sh:name "etkinlik"@tr , "event"@en ;
     sh:minCount 1 ;
     sh:maxCount 1 ;
     sh:nodeKind sh:IRI ;
-    sh:message "A ticket belongs to exactly one event (an IRI)." .
+    sh:message "A ticket belongs to exactly one event (an IRI)."@en , "Bir bilet tam olarak bir etkinliğe (IRI) aittir."@tr .
 
 ct:TicketShape-mintOutpoint
     sh:path ct:mintOutpoint ;
+    sh:name "mint çıktısı"@tr , "mint outpoint"@en ;
     sh:minCount 1 ;
     sh:maxCount 1 ;
     sh:datatype xsd:string ;
     sh:pattern "^[0-9a-f]{64}:(0|[1-9][0-9]{0,9})$" ;
-    sh:message "A ticket needs exactly one mintOutpoint (txid:vout, lower-case hex)." .
+    sh:message "A ticket needs exactly one mintOutpoint (txid:vout, lower-case hex)."@en , "Bir biletin tam olarak bir mint çıktısı olmalı (txid:vout, küçük harf onaltılık)."@tr .
 
 ct:TicketShape-outpoint
     sh:path ct:outpoint ;
+    sh:name "güncel çıktı"@tr , "current outpoint"@en ;
     sh:maxCount 1 ;
     sh:datatype xsd:string ;
     sh:pattern "^[0-9a-f]{64}:(0|[1-9][0-9]{0,9})$" ;
-    sh:message "A ticket's current outpoint must be txid:vout (lower-case hex)." .
+    sh:message "A ticket's current outpoint must be txid:vout (lower-case hex)."@en , "Biletin güncel çıktısı txid:vout biçiminde olmalı (küçük harf onaltılık)."@tr .
 
 ct:TicketShape-ticketStatus
     sh:path ct:ticketStatus ;
+    sh:name "bilet durumu"@tr , "ticket status"@en ;
     sh:maxCount 1 ;
     sh:in ( "unassigned"^^xsd:string "assigned"^^xsd:string "used"^^xsd:string "void"^^xsd:string ) ;
-    sh:message "ticketStatus must be unassigned, assigned, used or void." .
+    sh:message "ticketStatus must be unassigned, assigned, used or void."@en , "Bilet durumu unassigned, assigned, used ya da void olmalı."@tr .
 
 ct:TicketShape-holderPubkey
     sh:path ct:holderPubkey ;
+    sh:name "sahip anahtarı"@tr , "holder key"@en ;
     sh:maxCount 1 ;
     sh:datatype xsd:string ;
     sh:pattern "^0[23][0-9a-f]{64}$" ;
-    sh:message "holderPubkey must be one compressed secp256k1 key (66 lower-case hex)." .
+    sh:message "holderPubkey must be one compressed secp256k1 key (66 lower-case hex)."@en , "Sahip anahtarı tek bir sıkıştırılmış secp256k1 anahtarı olmalı (66 küçük harf onaltılık)."@tr .
 
 ct:TicketShape-transferCount
     sh:path ct:transferCount ;
+    sh:name "devir sayısı"@tr , "transfer count"@en ;
     sh:maxCount 1 ;
     sh:datatype xsd:integer ;
     sh:minInclusive 0 ;
     sh:maxInclusive 3 ;
-    sh:message "transferCount must be an integer between 0 and 3." .
+    sh:message "transferCount must be an integer between 0 and 3."@en , "Devir sayısı 0 ile 3 arasında bir tam sayı olmalı."@tr .
 
 ct:TicketShape-lockHeight
     sh:path ct:lockHeight ;
+    sh:name "kilit yüksekliği"@tr , "lock height"@en ;
     sh:maxCount 1 ;
     sh:datatype xsd:integer ;
     sh:minInclusive 1 ;
     sh:maxInclusive 499999999 ;
-    sh:message "lockHeight must be a block height (1..499999999)." .
+    sh:message "lockHeight must be a block height (1..499999999)."@en , "Kilit yüksekliği bir blok yüksekliği olmalı (1..499999999)."@tr .
 
 ct:TicketShape-ticketNumber
     sh:path schema:ticketNumber ;
+    sh:name "bilet numarası"@tr , "ticket number"@en ;
     sh:maxCount 1 ;
     sh:datatype xsd:string ;
     sh:pattern "^(0|[1-9][0-9]{0,2})$" ;
-    sh:message "ticketNumber must be the mint vout as a decimal string (0-299)." .
+    sh:message "ticketNumber must be the mint vout as a decimal string (0-299)."@en , "Bilet numarası, mint çıktısının sırası olarak 0–299 arası bir sayı metni olmalı."@tr .
 
 ct:TicketShape-totalPrice
     sh:path schema:totalPrice ;
+    sh:name "toplam fiyat"@tr , "total price"@en ;
     sh:maxCount 1 ;
     sh:datatype xsd:decimal ;
     sh:minInclusive 0 ;
-    sh:message "totalPrice must be one non-negative decimal." .
+    sh:message "totalPrice must be one non-negative decimal."@en , "Toplam fiyat negatif olmayan tek bir ondalık sayı olmalı."@tr .
 
 ct:TicketShape-priceCurrency
     sh:path schema:priceCurrency ;
+    sh:name "para birimi"@tr , "currency"@en ;
     sh:maxCount 1 ;
     sh:datatype xsd:string ;
     sh:pattern "^[A-Z]{3}$" ;
-    sh:message "priceCurrency must be one ISO 4217 code such as TRY." .
+    sh:message "priceCurrency must be one ISO 4217 code such as TRY."@en , "Para birimi TRY gibi tek bir ISO 4217 kodu olmalı."@tr .
 
 ct:TicketShape-iri
     a sh:SPARQLConstraint ;
-    sh:message "A ticket's IRI must be /ticket/{mintOutpoint}." ;
+    sh:message "A ticket's IRI must be /ticket/{mintOutpoint}."@en , "Biletin IRI'si /ticket/{mintOutpoint} olmalı."@tr ;
     sh:prefixes ct:ShapePrefixes ;
     sh:select """
         SELECT $this ?value WHERE {
@@ -115,7 +125,7 @@ ct:TicketShape-iri
 
 ct:TicketShape-holderWhenAssigned
     a sh:SPARQLConstraint ;
-    sh:message "An assigned or used ticket needs a holderPubkey and a lockHeight." ;
+    sh:message "An assigned or used ticket needs a holderPubkey and a lockHeight."@en , "Atanmış ya da kullanılmış bir biletin sahip anahtarı ve kilit yüksekliği olmalı."@tr ;
     sh:prefixes ct:ShapePrefixes ;
     sh:select """
         SELECT $this ?value WHERE {
@@ -127,7 +137,7 @@ ct:TicketShape-holderWhenAssigned
 
 ct:TicketShape-unassignedIsFresh
     a sh:SPARQLConstraint ;
-    sh:message "An unassigned ticket has no holder, sits at its mint outpoint and has no transfers." ;
+    sh:message "An unassigned ticket has no holder, sits at its mint outpoint and has no transfers."@en , "Atanmamış bir biletin sahibi olmaz, mint çıktısında durur ve hiç devredilmemiştir."@tr ;
     sh:prefixes ct:ShapePrefixes ;
     sh:select """
         SELECT $this ?value WHERE {
@@ -140,7 +150,7 @@ ct:TicketShape-unassignedIsFresh
 
 ct:TicketShape-transferCountWithinOffer
     a sh:SPARQLConstraint ;
-    sh:message "transferCount exceeds the event offer's maxTransfers." ;
+    sh:message "transferCount exceeds the event offer's maxTransfers."@en , "Devir sayısı etkinlik teklifinin devir sınırını aşıyor."@tr ;
     sh:prefixes ct:ShapePrefixes ;
     sh:select """
         SELECT $this ?value WHERE {
@@ -154,7 +164,7 @@ ct:TicketShape-transferCountWithinOffer
 # one ticket (the first assignment is not a transfer). Four distinct ones fail.
 ct:TicketShape-atMostThreeTransfers
     a sh:SPARQLConstraint ;
-    sh:message "A ticket was transferred more than 3 times." ;
+    sh:message "A ticket was transferred more than 3 times."@en , "Bilet 3'ten fazla kez devredilmiş."@tr ;
     sh:prefixes ct:ShapePrefixes ;
     sh:select """
         SELECT DISTINCT $this ?value WHERE {

@@ -20,34 +20,38 @@ ct:ResaleRuleShape
 
 ct:ResaleRuleShape-price
     sh:path schema:price ;
+    sh:name "fiyat"@tr , "price"@en ;
     sh:minCount 1 ;
     sh:maxCount 1 ;
     sh:datatype xsd:decimal ;
     sh:minInclusive 0 ;
-    sh:message "An offer needs exactly one non-negative price (xsd:decimal)." .
+    sh:message "An offer needs exactly one non-negative price (xsd:decimal)."@en , "Bir teklifin negatif olmayan tam olarak bir fiyatı olmalı."@tr .
 
 ct:ResaleRuleShape-priceCurrency
     sh:path schema:priceCurrency ;
+    sh:name "para birimi"@tr , "currency"@en ;
     sh:minCount 1 ;
     sh:maxCount 1 ;
     sh:datatype xsd:string ;
     sh:pattern "^[A-Z]{3}$" ;
-    sh:message "priceCurrency must be one ISO 4217 code such as TRY." .
+    sh:message "priceCurrency must be one ISO 4217 code such as TRY."@en , "Para birimi TRY gibi tek bir ISO 4217 kodu olmalı."@tr .
 
 ct:ResaleRuleShape-resaleCap
     sh:path ct:resaleCap ;
+    sh:name "yeniden satış üst sınırı"@tr , "resale cap"@en ;
     sh:minCount 1 ;
     sh:maxCount 1 ;
     sh:datatype xsd:decimal ;
     sh:minInclusive 0 ;
     sh:lessThanOrEquals schema:price ;
-    sh:message "resaleCap must be one non-negative decimal that does not exceed price." .
+    sh:message "resaleCap must be one non-negative decimal that does not exceed price."@en , "Yeniden satış üst sınırı fiyatı aşmayan, negatif olmayan tek bir ondalık sayı olmalı."@tr .
 
 ct:ResaleRuleShape-maxTransfers
     sh:path ct:maxTransfers ;
+    sh:name "devir sınırı"@tr , "transfer limit"@en ;
     sh:minCount 1 ;
     sh:maxCount 1 ;
     sh:datatype xsd:integer ;
     sh:minInclusive 0 ;
     sh:maxInclusive 3 ;
-    sh:message "maxTransfers must be one integer between 0 and 3." .
+    sh:message "maxTransfers must be one integer between 0 and 3."@en , "Devir sınırı 0 ile 3 arasında tek bir tam sayı olmalı."@tr .

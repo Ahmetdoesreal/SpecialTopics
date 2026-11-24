@@ -26,57 +26,64 @@ ct:CheckInShape
 
 ct:CheckInShape-ticket
     sh:path ct:ticket ;
+    sh:name "bilet"@tr , "ticket"@en ;
     sh:minCount 1 ;
     sh:maxCount 1 ;
     sh:nodeKind sh:IRI ;
-    sh:message "A check-in is for exactly one ticket." .
+    sh:message "A check-in is for exactly one ticket."@en , "Bir giriş tam olarak bir bilet içindir."@tr .
 
 ct:CheckInShape-used
     sh:path prov:used ;
+    sh:name "harcanan çıktı"@tr , "spent output"@en ;
     sh:minCount 1 ;
     sh:maxCount 1 ;
     sh:nodeKind sh:IRI ;
-    sh:message "A check-in uses exactly one ticket output (the current one)." .
+    sh:message "A check-in uses exactly one ticket output (the current one)."@en , "Bir giriş tam olarak bir bilet çıktısını (güncel olanı) kullanır."@tr .
 
 ct:CheckInShape-gateId
     sh:path ct:gateId ;
+    sh:name "kapı adı"@tr , "gate"@en ;
     sh:minCount 1 ;
     sh:maxCount 1 ;
     sh:datatype xsd:string ;
     sh:pattern "^[A-Za-z0-9_-]{1,64}$" ;
-    sh:message "gateId must be one slug of 1-64 letters, digits, '-' or '_'." .
+    sh:message "gateId must be one slug of 1-64 letters, digits, '-' or '_'."@en , "Kapı adı harf, rakam, '-' ya da '_' içeren 1–64 karakterlik tek bir değer olmalı."@tr .
 
 ct:CheckInShape-time
     sh:path prov:endedAtTime ;
+    sh:name "zaman"@tr , "time"@en ;
     sh:minCount 1 ;
     sh:maxCount 1 ;
     sh:datatype xsd:dateTime ;
-    sh:message "A check-in needs exactly one time (xsd:dateTime)." .
+    sh:message "A check-in needs exactly one time (xsd:dateTime)."@en , "Bir girişin tam olarak bir zamanı (tarih-saat) olmalı."@tr .
 
 ct:CheckInShape-holderPubkey
     sh:path ct:holderPubkey ;
+    sh:name "sahip anahtarı"@tr , "holder key"@en ;
     sh:minCount 1 ;
     sh:maxCount 1 ;
     sh:datatype xsd:string ;
     sh:pattern "^0[23][0-9a-f]{64}$" ;
-    sh:message "A check-in records exactly one holder key (66 lower-case hex)." .
+    sh:message "A check-in records exactly one holder key (66 lower-case hex)."@en , "Bir giriş tam olarak bir sahip anahtarı kaydeder (66 küçük harf onaltılık)."@tr .
 
 ct:CheckInShape-holder
     sh:path prov:wasAssociatedWith ;
+    sh:name "bilet sahibi"@tr , "holder"@en ;
     sh:minCount 1 ;
     sh:maxCount 1 ;
     sh:nodeKind sh:IRI ;
-    sh:message "A check-in is associated with exactly one holder (prov:Agent)." .
+    sh:message "A check-in is associated with exactly one holder (prov:Agent)."@en , "Bir giriş tam olarak bir bilet sahibine (prov:Agent) bağlıdır."@tr .
 
 ct:CheckInShape-forEvent
     sh:path ct:forEvent ;
+    sh:name "etkinlik"@tr , "event"@en ;
     sh:maxCount 1 ;
     sh:nodeKind sh:IRI ;
-    sh:message "A check-in is for at most one event." .
+    sh:message "A check-in is for at most one event."@en , "Bir giriş en çok bir etkinlik içindir."@tr .
 
 ct:CheckInShape-oncePerTicket
     a sh:SPARQLConstraint ;
-    sh:message "A ticket can be checked in only once." ;
+    sh:message "A ticket can be checked in only once."@en , "Bir biletle yalnızca bir kez giriş yapılabilir."@tr ;
     sh:prefixes ct:ShapePrefixes ;
     sh:select """
         SELECT $this ?value WHERE {
@@ -87,7 +94,7 @@ ct:CheckInShape-oncePerTicket
 
 ct:CheckInShape-outputOfTicket
     a sh:SPARQLConstraint ;
-    sh:message "The used output carries another ticket." ;
+    sh:message "The used output carries another ticket."@en , "Kullanılan çıktı başka bir bileti taşıyor."@tr ;
     sh:prefixes ct:ShapePrefixes ;
     sh:select """
         SELECT $this ?value WHERE {
@@ -98,7 +105,7 @@ ct:CheckInShape-outputOfTicket
 
 ct:CheckInShape-assignedOutput
     a sh:SPARQLConstraint ;
-    sh:message "An unassigned ticket (still at its mint output) cannot be checked in." ;
+    sh:message "An unassigned ticket (still at its mint output) cannot be checked in."@en , "Atanmamış bir bilet (hâlâ mint çıktısında) girişte kullanılamaz."@tr ;
     sh:prefixes ct:ShapePrefixes ;
     sh:select """
         SELECT $this ?value WHERE {
@@ -109,7 +116,7 @@ ct:CheckInShape-assignedOutput
 
 ct:CheckInShape-sameHolder
     a sh:SPARQLConstraint ;
-    sh:message "The check-in's holder key is not the used output's holder key." ;
+    sh:message "The check-in's holder key is not the used output's holder key."@en , "Girişteki sahip anahtarı, kullanılan çıktının sahibinin anahtarı değil."@tr ;
     sh:prefixes ct:ShapePrefixes ;
     sh:select """
         SELECT $this ?value WHERE {
@@ -120,7 +127,7 @@ ct:CheckInShape-sameHolder
 
 ct:CheckInShape-outputNotSpentBefore
     a sh:SPARQLConstraint ;
-    sh:message "The used output had already been spent when the ticket was checked in." ;
+    sh:message "The used output had already been spent when the ticket was checked in."@en , "Kullanılan çıktı, girişten önce zaten harcanmıştı."@tr ;
     sh:prefixes ct:ShapePrefixes ;
     sh:select """
         SELECT $this ?value WHERE {
@@ -132,7 +139,7 @@ ct:CheckInShape-outputNotSpentBefore
 
 ct:CheckInShape-beforeEventEnd
     a sh:SPARQLConstraint ;
-    sh:message "A check-in after the event's end is not allowed." ;
+    sh:message "A check-in after the event's end is not allowed."@en , "Etkinlik bittikten sonra giriş yapılamaz."@tr ;
     sh:prefixes ct:ShapePrefixes ;
     sh:select """
         SELECT $this ?value WHERE {
