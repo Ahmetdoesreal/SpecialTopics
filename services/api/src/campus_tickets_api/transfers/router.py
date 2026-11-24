@@ -28,6 +28,7 @@ from fastapi import APIRouter, Body, Path, Query, Request, Response
 from campus_tickets_api.auth import auth_responses, protected
 from campus_tickets_api.chain import PSBT_REFUSALS, ChainError, lock_height_for
 from campus_tickets_api.events.validation import parse_date_time
+from campus_tickets_api.paging import PAGE_HEADERS, describe, page_request, paginate
 from campus_tickets_api.problems import ProblemError, conflict, not_found, validation_failed
 from campus_tickets_api.rules import check_transfer, next_transfer_number
 from campus_tickets_api.tickets.repository import TicketNotFoundError
@@ -376,11 +377,15 @@ def submit_psbt(
     "",
     operation_id="listTransferRequests",
     summary="Transfer requests, e.g. the flagged ones waiting for a decision",
-    responses=auth_responses(),
+    responses={200: {"headers": PAGE_HEADERS}, **auth_responses()},
     **protected("organizer"),
 )
 def list_transfers(
-    request: Request, status: Annotated[str | None, Query()] = None
+    request: Request,
+    response: Response,
+    status: Annotated[str | None, Query()] = None,
+    limit: Annotated[str | None, Query()] = None,
+    cursor: Annotated[str | None, Query()] = None,
 ) -> dict[str, Any]:
     if status is not None and status not in TRANSFER_STATUSES:
         raise validation_failed(
@@ -392,7 +397,11 @@ def list_transfers(
                 }
             ]
         )
-    return {"items": [_public(t) for t in request.app.state.transfers.list(status=status)]}
+    wanted = page_request(limit, cursor)
+    found = request.app.state.transfers.list(status=status)
+    page = paginate(found, lambda t: (t["created_at"], t["id"]), wanted)
+    describe(request, response, page, wanted.limit)
+    return {"items": [_public(t) for t in page.items]}
 
 
 def _flagged(request: Request, transfer_id: str) -> dict[str, Any]:

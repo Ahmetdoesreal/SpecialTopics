@@ -10,12 +10,13 @@ from typing import Annotated, Any
 
 from campus_tickets_data.provenance import ProvenanceError
 from campus_tickets_model.iri import ticket_iri
-from fastapi import APIRouter, Body, Path, Query, Request
+from fastapi import APIRouter, Body, Path, Query, Request, Response
 
 from campus_tickets_api import documents
 from campus_tickets_api.auth import auth_responses, protected
 from campus_tickets_api.chain import ChainError, lock_height_for
 from campus_tickets_api.events.validation import parse_date_time
+from campus_tickets_api.paging import PAGE_HEADERS, describe, page_request, paginate
 from campus_tickets_api.problems import ProblemError, conflict, not_found, validation_failed
 from campus_tickets_api.tickets import reissue as reissue_record
 from campus_tickets_api.tickets import souvenir
@@ -61,20 +62,26 @@ def _query_error(name: str, message: str) -> ProblemError:
     summary="List tickets, optionally filtered by event or holder key",
     response_model=list[Ticket],
     response_model_exclude_unset=True,
-    responses={422: PROBLEM},
+    responses={200: {"headers": PAGE_HEADERS}, 422: PROBLEM},
 )
 def list_tickets(
     request: Request,
+    response: Response,
     event_id: Annotated[str | None, Query()] = None,
     holder_pubkey: Annotated[str | None, Query()] = None,
+    limit: Annotated[str | None, Query()] = None,
+    cursor: Annotated[str | None, Query()] = None,
 ):
     # Field names (not JSON pointers): these are query parameters, not body fields.
     if event_id is not None and not SLUG.fullmatch(event_id):
         raise _query_error("event_id", "event_id must be a slug")
     if holder_pubkey is not None and not PUBKEY.fullmatch(holder_pubkey):
         raise _query_error("holder_pubkey", "holder_pubkey must be a compressed public key")
+    wanted = page_request(limit, cursor)
     tickets = request.app.state.tickets.list(event_id=event_id, holder_pubkey=holder_pubkey)
-    return [_public(t) for t in tickets]
+    page = paginate(tickets, lambda t: (t["event_id"], t["id"]), wanted)
+    describe(request, response, page, wanted.limit)
+    return [_public(t) for t in page.items]
 
 
 def _ticket(request: Request, ticket_id: str) -> dict[str, Any]:

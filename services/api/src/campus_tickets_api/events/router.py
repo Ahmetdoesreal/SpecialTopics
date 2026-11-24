@@ -3,9 +3,20 @@
 from __future__ import annotations
 
 import re
+from datetime import UTC
 from typing import Annotated, Any
 
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, Header, Path, Request, Response
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Body,
+    Depends,
+    Header,
+    Path,
+    Query,
+    Request,
+    Response,
+)
 
 from campus_tickets_api.auth import auth_responses, protected
 from campus_tickets_api.events.models import Event
@@ -14,9 +25,10 @@ from campus_tickets_api.events.repository import (
     EventNotFoundError,
     InMemoryEventRepository,
 )
-from campus_tickets_api.events.validation import validate_event_input
+from campus_tickets_api.events.validation import parse_date_time, validate_event_input
 from campus_tickets_api.mint.models import MintJob
 from campus_tickets_api.mint.service import EventNotMintableError
+from campus_tickets_api.paging import PAGE_HEADERS, describe, page_request, paginate
 from campus_tickets_api.problems import conflict, not_found, validation_failed
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -73,9 +85,26 @@ def _missing(event_id: str):
     summary="List events",
     response_model=list[Event],
     response_model_exclude_unset=True,  # an event without a venue has no "venue" key
+    responses={200: {"headers": PAGE_HEADERS}, 422: PROBLEM},
 )
-def list_events(repo: Repository) -> list[dict[str, Any]]:
-    return repo.list()
+def list_events(
+    repo: Repository,
+    request: Request,
+    response: Response,
+    limit: Annotated[str | None, Query()] = None,
+    cursor: Annotated[str | None, Query()] = None,
+) -> list[dict[str, Any]]:
+    wanted = page_request(limit, cursor)
+    page = paginate(repo.list(), _event_order, wanted)
+    describe(request, response, page, wanted.limit)
+    return page.items
+
+
+def _event_order(event: dict[str, Any]) -> tuple[str, str]:
+    """Start time (UTC, fixed width so text order is time order), then id."""
+    starts = parse_date_time(event["starts_at"])
+    utc = starts.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ") if starts else ""
+    return (utc, event["id"])
 
 
 @router.post(

@@ -39,14 +39,22 @@ paths:
       tags: [events]
       operationId: listEvents
       summary: List events
+      description: Events by start time, then id; paged (`limit`, `cursor`).
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
         "200":
           description: Events
+          headers:
+            X-Total-Count: { $ref: "#/components/headers/TotalCount" }
+            Link: { $ref: "#/components/headers/NextPage" }
           content:
             application/json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Event" }
+        "422": { $ref: "#/components/responses/ValidationError" }
         "503": { $ref: "#/components/responses/StoreUnavailable" }
     post:
       tags: [events]
@@ -225,9 +233,14 @@ paths:
         - name: holder_pubkey
           in: query
           schema: { $ref: "#/components/schemas/PubKey" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
         "200":
-          description: Tickets
+          description: Tickets by event, then id
+          headers:
+            X-Total-Count: { $ref: "#/components/headers/TotalCount" }
+            Link: { $ref: "#/components/headers/NextPage" }
           content:
             application/json:
               schema:
@@ -487,9 +500,14 @@ paths:
           schema:
             type: string
             enum: [pending, flagged, completed, rejected, cancelled]
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
         "200":
           description: Requests, oldest first
+          headers:
+            X-Total-Count: { $ref: "#/components/headers/TotalCount" }
+            Link: { $ref: "#/components/headers/NextPage" }
           content:
             application/json:
               schema:
@@ -751,6 +769,31 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    Limit:
+      name: limit
+      in: query
+      description: Items per page (API-03). Out of range is a 422 with field `limit`, code `out_of_range`.
+      schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+    Cursor:
+      name: cursor
+      in: query
+      description: |
+        Opaque keyset cursor from the previous page's `Link: rel="next"`. Items
+        created or deleted between two pages never make a page repeat or skip an
+        older item. Any other value is a 422 with field `cursor`, code `invalid_cursor`.
+      schema: { type: string, maxLength: 512, pattern: "^[A-Za-z0-9_-]+$" }
+
+  headers:
+    TotalCount:
+      description: Items matching the filters, on all pages
+      schema: { type: integer, minimum: 0 }
+    NextPage:
+      description: |
+        Only when more items follow: `<?...&limit=..&cursor=..>; rel="next"`, a
+        query-only relative reference (RFC 3986 section 4.2) that resolves against
+        the URL just called, so it stays right behind a proxy that mounts the API
+        under a prefix.
+      schema: { type: string }
 
   responses:
     ChainError:
