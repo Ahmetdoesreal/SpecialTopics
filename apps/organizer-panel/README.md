@@ -9,6 +9,28 @@ npm run build --workspace @campus-tickets/organizer-panel
 
 Testler `tests/panel/` altındadır.
 
+## Mobil uyum ve erişilebilirlik (PANEL-03)
+
+- **Telefonda tablolar** (`max-width: 600px`): her satır bir karta dönüşür, başlık satırı
+  yalnızca görsel olarak gizlenir. `layout/LabelledTable.jsx` her hücreye sütun adını
+  `data-label` olarak yazar; CSS bunu değerin önünde gösterir. Satır blok düzene geçince
+  bazı tarayıcılar tablo anlamını düşürdüğü için açık ARIA rolleri (`table`, `row`,
+  `columnheader`, `rowheader`, `cell`) de verilir. Panelin dört tablosu bunu kullanır.
+- **320 px'e sığma**: kart ızgaraları `minmax(0, 1fr)` ile daralabilir (uzun etkinlik adlı
+  seçim kutusu sayfayı genişletmez), anahtar/txid'ler `overflow-wrap: anywhere` ile kırılır,
+  araç ve buton satırları sarılır, özet listeleri tek sütuna iner, çentikli ekranlarda
+  `safe-area-inset` boşluğu korunur. Dokunma hedefleri en az 44 px.
+- **Gezinme**: ilk odaklanan öğe "İçeriğe geç" bağlantısıdır (`#panel-main`); üstte yapışkan
+  "Bölümler" çubuğu her karta bağlanır (`SECTIONS`), kart başlıkları çubuğun altında kalmaz.
+- **Formlar**: her alanın görünür etiketi var; ipucu ve hata `aria-describedby` ile alana
+  bağlı, hatalı alan `aria-invalid`; gönderimde ilk hatalı alana odak gider; istek sürerken
+  form `aria-busy`. Sayı ve tutar alanları telefonda rakam klavyesini açar (`inputMode`).
+- **Testler**: `a11y.test.jsx` paneli boş, anahtar kartlı, form hatalı ve tüm kartları dolu
+  hallerde axe-core ile (WCAG 2.2 AA + best practice; renk kontrastı jsdom'da ölçülemez)
+  tarar; `mobileLayout.test.jsx` hücre etiketlerini ve telefon kurallarını, `formUi.test.jsx`
+  form davranışını denetler. Elle denemek için: `VITE_CAMPUS_TICKETS_API=mock npm run dev …`
+  ve tarayıcıda 320–375 px genişlik.
+
 ## Bilet atama (PANEL-10)
 
 "Bilet atama" kartı mint edilmiş bir etkinliğin atanmamış biletini alıcıya verir:
