@@ -21,7 +21,9 @@ store (dumps, the stack tests).
 from __future__ import annotations
 
 import re
+import threading
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -66,12 +68,50 @@ def _restore_string_datatypes(graph: Graph) -> Graph:
     return graph
 
 
+def _record_update(document: dict[str, Any]) -> tuple[str, str]:
+    """The checked IRI of a JSON-LD record and the update that replaces its graph."""
+    iri = _check_iri(document.get("id") if isinstance(document, dict) else None)
+    graph = jsonld_to_graph(document)
+    if (URIRef(iri), None, None) not in graph:
+        raise ValueError(f"record {iri} produced no triples about itself")
+    triples = serialize(graph, "nt")
+    return iri, f"DROP SILENT GRAPH <{iri}> ;\nINSERT DATA {{ GRAPH <{iri}> {{\n{triples}}} }}"
+
+
+class Transaction:
+    """Writes collected by ``TicketStore.transaction()``, sent as one update.
+
+    Reads during the block see the store as it was before it: the writes are
+    applied only when the block ends without an exception.
+    """
+
+    def __init__(self) -> None:
+        self.operations: list[str] = []
+
+    def update(self, update: str) -> None:
+        if update.strip():
+            self.operations.append(update)
+
+    def put(self, document: dict[str, Any]) -> str:
+        iri, update = _record_update(document)
+        self.operations.append(update)
+        return iri
+
+    def drop(self, iri: str) -> None:
+        self.operations.append(f"DROP SILENT GRAPH <{_check_iri(iri)}>")
+
+    def insert_graph(self, iri: str, graph: Graph) -> None:
+        triples = serialize(graph, "nt")
+        self.operations.append(f"INSERT DATA {{ GRAPH <{_check_iri(iri)}> {{\n{triples}}} }}")
+
+
 class TicketStore:
     """RDF store for JSON-LD ticket records; in memory unless ``path`` is given."""
 
     def __init__(self, path: str | Path | None = None) -> None:
         self.path = Path(path) if path is not None else None
         self._store = Store(str(self.path)) if self.path is not None else Store()
+        self.write_lock = threading.RLock()
 
     @property
     def oxigraph(self) -> Store:
@@ -85,25 +125,40 @@ class TicketStore:
 
     # --- Writing -------------------------------------------------------------
 
+    @contextmanager
+    def transaction(self) -> Iterator[Transaction]:
+        """Collect writes and apply them in one update when the block ends.
+
+        Holds ``write_lock`` for the whole block, so checks made in it against
+        the store still hold when the writes land. Nothing is written if the
+        block raises or the combined update fails.
+        """
+        with self.write_lock:
+            transaction = Transaction()
+            yield transaction
+            if transaction.operations:
+                self._store.update(" ;\n".join(transaction.operations))
+
     def put(self, document: dict[str, Any]) -> str:
         """Store a JSON-LD record under its root ``id``, replacing any previous version."""
-        iri = _check_iri(document.get("id") if isinstance(document, dict) else None)
-        graph = jsonld_to_graph(document)
-        if (URIRef(iri), None, None) not in graph:
-            raise ValueError(f"record {iri} produced no triples about itself")
-        triples = serialize(graph, "nt")
+        iri, update = _record_update(document)
         # One update request: the old graph is dropped and the new one inserted atomically.
-        self._store.update(
-            f"DROP SILENT GRAPH <{iri}> ;\nINSERT DATA {{ GRAPH <{iri}> {{\n{triples}}} }}"
-        )
+        with self.write_lock:
+            self._store.update(update)
         return iri
+
+    def put_many(self, documents: list[dict[str, Any]]) -> list[str]:
+        """Store several records in one transaction: all of them or none."""
+        with self.transaction() as transaction:
+            return [transaction.put(document) for document in documents]
 
     def delete(self, iri: str) -> bool:
         """Remove a record; returns False if it was not stored."""
         node = NamedNode(_check_iri(iri))
-        if not self._store.contains_named_graph(node):
-            return False
-        self._store.remove_graph(node)
+        with self.write_lock:
+            if not self._store.contains_named_graph(node):
+                return False
+            self._store.remove_graph(node)
         return True
 
     # --- Reading -------------------------------------------------------------
@@ -177,12 +232,14 @@ class TicketStore:
 
     def update(self, update: str) -> None:
         """Run a SPARQL update; one call is one transaction."""
-        self._store.update(update)
+        with self.write_lock:
+            self._store.update(update)
 
     def has_graph(self, iri: str) -> bool:
         return self._store.contains_named_graph(NamedNode(_check_iri(iri)))
 
     def insert_graph(self, iri: str, graph: Graph) -> None:
         """Add ``graph``'s triples to the named graph ``iri`` in one transaction."""
-        triples = serialize(graph, "nt")
-        self._store.update(f"INSERT DATA {{ GRAPH <{_check_iri(iri)}> {{\n{triples}}} }}")
+        transaction = Transaction()
+        transaction.insert_graph(iri, graph)
+        self.update(transaction.operations[0])

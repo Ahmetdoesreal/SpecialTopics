@@ -30,7 +30,7 @@ from campus_tickets_data.repositories import (
     TicketRecord,
     TicketRepository,
 )
-from campus_tickets_data.store import TicketStore
+from campus_tickets_data.store import TicketStore, Transaction
 from campus_tickets_data.utxo_sync import ChainState, SyncResult, UtxoSync
 
 __all__ = [
@@ -57,6 +57,7 @@ __all__ = [
     "TicketReport",
     "TicketRepository",
     "TicketStore",
+    "Transaction",
     "TicketTransfers",
     "UtxoSync",
     "UnknownTicketError",
