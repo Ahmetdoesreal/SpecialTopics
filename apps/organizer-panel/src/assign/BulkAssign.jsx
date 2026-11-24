@@ -3,6 +3,7 @@ import { useState } from "react";
 import { txidOf } from "../chain/explorer.js";
 import { MAX_ROWS, ROW_ERRORS, parseCsv, planAssignments } from "./bulkCsv.js";
 import { shortKey, ticketNumber } from "./holderKey.js";
+import { LabelledTable } from "../layout/LabelledTable.jsx";
 
 const STOP_STATUSES = new Set([0, 401, 403]); // network or access: every next row would fail too
 
@@ -93,7 +94,7 @@ export function BulkAssign({ api, tickets, problemText, onAssigned, onFinished }
         </Notice>
       )}
       {rows.length > 0 && (
-        <table className="panel__table" aria-label="Toplu atama planı">
+        <LabelledTable aria-label="Toplu atama planı">
           <thead>
             <tr>
               <th scope="col">Satır</th>
@@ -124,7 +125,7 @@ export function BulkAssign({ api, tickets, problemText, onAssigned, onFinished }
               );
             })}
           </tbody>
-        </table>
+        </LabelledTable>
       )}
       {rows.length > 0 && (
         <p className="panel__hint" role="status">

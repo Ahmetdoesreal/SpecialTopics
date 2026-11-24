@@ -3,6 +3,7 @@ import { useState } from "react";
 import { EVENT_STATUSES, STATUS_HINTS, countByStatus, formatEventRange, statusLabel } from "./eventStatus.js";
 import { formatMoney } from "./money.js";
 import { StatusBadge } from "./StatusBadge.jsx";
+import { LabelledTable } from "../layout/LabelledTable.jsx";
 
 /** All events with their status badge; filter by status. */
 export function EventList({ status, events, error, refresh }) {
@@ -43,7 +44,8 @@ export function EventList({ status, events, error, refresh }) {
         </p>
       )}
       {shown.length > 0 && (
-        <table className="panel__table">
+        <LabelledTable>
+          <caption className="panel__sr-only">Etkinlikler</caption>
           <thead>
             <tr>
               <th scope="col">Etkinlik</th>
@@ -72,7 +74,7 @@ export function EventList({ status, events, error, refresh }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </LabelledTable>
       )}
     </div>
   );

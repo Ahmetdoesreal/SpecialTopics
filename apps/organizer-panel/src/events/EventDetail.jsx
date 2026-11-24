@@ -6,6 +6,7 @@ import { txidOf } from "../chain/explorer.js";
 import { ticketLabel } from "../reissue/lostTicket.js";
 import { failureNotice } from "./serverErrors.js";
 import { TICKET_FILTERS, filterTickets, sortTickets, summarizeTickets } from "./ticketSummary.js";
+import { LabelledTable } from "../layout/LabelledTable.jsx";
 
 export const TICKET_STATUS_TEXT = Object.freeze({
   unassigned: "Atanmamış",
@@ -139,7 +140,7 @@ export function EventDetail({ api, events, pollMs, explorer }) {
           {shown.length === 0 ? (
             <p className="panel__hint">Bu süzgece uyan bilet yok.</p>
           ) : (
-            <table className="panel__table" aria-label={`${event.name} biletleri`}>
+            <LabelledTable aria-label={`${event.name} biletleri`}>
               <thead>
                 <tr>
                   <th scope="col">Bilet</th>
@@ -176,7 +177,7 @@ export function EventDetail({ api, events, pollMs, explorer }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </LabelledTable>
           )}
         </>
       )}
