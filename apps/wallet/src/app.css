@@ -129,6 +129,8 @@
 
 .wallet__response {
   display: grid;
+  /* minmax(0, ...): the QR must not widen the column it is measured in (WALLET-06). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--ct-space-sm);
 }
 
@@ -244,15 +246,18 @@
    as wide as the screen allows: the gate camera reads a bright, large code
    fastest, and the rest of the screen stays dark so it does not dazzle. */
 .wallet__qr--gate {
+  min-width: 0;
+  overflow: hidden; /* until measured, the QR never pushes the page wider */
   margin: var(--ct-space-sm) calc(-1 * var(--ct-space-sm));
   padding: var(--ct-space-sm);
   background: #ffffff;
   border-radius: var(--ct-radius-md);
 }
 
+/* The SVG keeps the size qrFit.js computed (whole device pixels per module);
+   scaling it with CSS would make the modules uneven again. */
 .wallet__qr--gate .ct-qr {
-  width: min(100%, 404px);
-  height: auto;
+  max-width: none;
   border-radius: 0;
 }
 

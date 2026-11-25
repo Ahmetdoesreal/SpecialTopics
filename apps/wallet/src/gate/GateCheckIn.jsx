@@ -1,12 +1,16 @@
-import { Button, Card, Notice, QrCode, QrScanner } from "@campus-tickets/ui";
-import { useEffect, useRef, useState } from "react";
+import { Button, Card, Notice, QrCode, QrScanner, qrMatrix } from "@campus-tickets/ui";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { readChallenge } from "./gateMessage.js";
 import { CAMERA_TEXT, useCameraStream } from "./useCameraStream.js";
+import { useFittedQrSize } from "./qrFit.js";
 import { useWakeLock } from "./useWakeLock.js";
 
 // WALLET-06: the response code is 93 modules plus a 4-module quiet zone on each
-// side (101). 404 px is exactly 4 px per module; CSS shrinks it on narrow screens.
+// side (101). It is drawn as large as the panel allows, at most RESPONSE_QR_SIZE,
+// with a whole number of device pixels per module (gate/qrFit.js); 404 px is
+// exactly 4 px per module, the size used before the panel is measured.
 export const RESPONSE_QR_SIZE = 404;
+const QR_MARGIN = 4;
 export const COUNTDOWN_SOON_S = 10;
 
 const SCAN_NOTICES = {
@@ -44,13 +48,16 @@ export function ResponseQr({ response, now, onDone, onRescan, wakeLock }) {
   // `wakeLock` (tests): a stand-in for navigator.wakeLock.
   const screenLock = useWakeLock(secondsLeft > 0, wakeLock === undefined ? undefined : { wakeLock });
   const payload = JSON.stringify(response);
+  const extent = useMemo(() => qrMatrix(payload).length + 2 * QR_MARGIN, [payload]);
+  const panel = useRef(null);
+  const size = useFittedQrSize(panel, extent, { fallback: RESPONSE_QR_SIZE, max: RESPONSE_QR_SIZE });
   return (
     <div className="wallet__response" data-payload={payload}>
       {secondsLeft > 0 ? (
         <>
           <p className="wallet__hint">Bu QR&apos;ı kapıdaki görevliye gösterin.</p>
-          <div className="wallet__qr wallet__qr--gate">
-            <QrCode value={payload} label="Giriş yanıtı QR kodu" size={RESPONSE_QR_SIZE} />
+          <div className="wallet__qr wallet__qr--gate" ref={panel}>
+            <QrCode value={payload} label="Giriş yanıtı QR kodu" size={size} margin={QR_MARGIN} />
           </div>
           <p
             className={`wallet__countdown${secondsLeft <= COUNTDOWN_SOON_S ? " wallet__countdown--soon" : ""}`}
