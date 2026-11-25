@@ -68,9 +68,11 @@
   list-style: none;
 }
 
+/* WALLET-06: no opacity on cards: dimmed text is unreadable in a dark hall.
+   A used or void ticket is marked by its badge and a dashed border instead. */
 .wallet__ticket--used,
 .wallet__ticket--void {
-  opacity: 0.7;
+  border-style: dashed;
 }
 
 .wallet__badge {
@@ -78,7 +80,7 @@
   margin: 0 0 var(--ct-space-sm);
   padding: var(--ct-space-xs) var(--ct-space-sm);
   border-radius: var(--ct-radius-sm);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   background: var(--ct-color-surface-raised);
   border: 1px solid var(--ct-color-border);
@@ -109,7 +111,7 @@
 
 .wallet__ticket-id {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   color: var(--ct-color-text-muted);
 }
 
@@ -148,13 +150,9 @@
   font-size: 1.125rem;
 }
 
-.wallet__ticket--past.wallet__ticket--attended {
-  opacity: 1;
-}
-
 .wallet__ticket--missed,
 .wallet__ticket--past.wallet__ticket--void {
-  opacity: 0.7;
+  border-style: dashed;
 }
 
 .wallet__badge--attended {
@@ -222,7 +220,7 @@
   gap: var(--ct-space-xs);
   margin: 0;
   padding-left: var(--ct-space-md);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
 }
 
 .wallet__history-current strong {
@@ -240,4 +238,45 @@
   display: grid;
   gap: var(--ct-space-sm);
   margin-top: var(--ct-space-sm);
+}
+
+/* At the gate in a dark hall (WALLET-06). The response QR sits on a white panel
+   as wide as the screen allows: the gate camera reads a bright, large code
+   fastest, and the rest of the screen stays dark so it does not dazzle. */
+.wallet__qr--gate {
+  margin: var(--ct-space-sm) calc(-1 * var(--ct-space-sm));
+  padding: var(--ct-space-sm);
+  background: #ffffff;
+  border-radius: var(--ct-radius-md);
+}
+
+.wallet__qr--gate .ct-qr {
+  width: min(100%, 404px);
+  height: auto;
+  border-radius: 0;
+}
+
+.wallet__countdown {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.wallet__countdown--soon {
+  color: var(--ct-color-warning);
+}
+
+.wallet__ticket .ct-card__title,
+.wallet__facts {
+  font-size: 1.0625rem;
+}
+
+/* Users who ask for more contrast get full-strength text and borders. */
+@media (prefers-contrast: more) {
+  .wallet {
+    --ct-color-text-muted: var(--ct-color-text);
+    --ct-color-border: var(--ct-color-border-strong);
+  }
 }
