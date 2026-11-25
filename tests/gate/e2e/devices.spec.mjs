@@ -44,8 +44,21 @@ for (const [name, descriptor, camera] of DEVICES) {
       expect(layout.overflow).toBeLessThanOrEqual(0);
       expect(layout.smallButtons).toEqual([]);
 
+      const answer = await walletAnswers(gate, wallet);
+      // WALLET-06: the wallet's answer fits the phone and has whole device pixels per module.
+      const qr = await wallet.evaluate(() => {
+        const svg = document.querySelector('[aria-label="Giriş yanıtı QR kodu"]');
+        const modules = Number(svg.getAttribute("viewBox").split(" ")[2]);
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          devicePerModule: (svg.getBoundingClientRect().width * window.devicePixelRatio) / modules,
+        };
+      });
+      expect(qr.overflow).toBeLessThanOrEqual(0);
+      expect(Math.abs(qr.devicePerModule - Math.round(qr.devicePerModule))).toBeLessThan(0.01);
+
       const started = Date.now();
-      await showQr(await walletAnswers(gate, wallet), gate);
+      await showQr(answer, gate);
       await expect(gate.getByText("Giriş onaylandı.")).toBeVisible();
       const seconds = (Date.now() - started) / 1000;
       test.info().annotations.push({ type: "scan-to-verdict", description: `${seconds.toFixed(2)} s on ${name}` });
