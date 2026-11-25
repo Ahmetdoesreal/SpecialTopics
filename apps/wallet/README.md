@@ -210,3 +210,29 @@ kartında "Hatıra" bölümü görünür:
 
 `tests/wallet/fixtures/souvenir_tx.json` cüzdanın ürettiği deterministik bir işlemdir;
 `tests/api/test_souvenir_wallet_fixture.py` aynı işlemi API'nin kontrolleriyle doğrular.
+
+## Karanlık salonda okunabilirlik ve çevrimdışı kullanım (WALLET-06)
+
+**Okunabilirlik.** Kartlar artık saydamlıkla soluklaştırılmıyor: eski 0.7 opaklık
+"Geçersiz" rozetini 3.7:1 kontrasta düşürüyordu. Kullanılmış/geçersiz bilet rozeti ve
+kesikli çerçeveyle ayrılır; bütün mürekkepler kartlarda en az 4.5:1, gövde metni 7:1.
+En küçük yazı 15 px; `prefers-contrast: more` isteyen kullanıcıya soluk metin tam
+renkte gösterilir. Kapıda yanıt QR'ı beyaz bir panelde, modül başına tam 4 px
+(404 px, dar ekranda ekran genişliği kadar) çizilir; geri sayım büyük yazılır ve son
+10 saniyede uyarı rengine döner. QR gösterilirken Screen Wake Lock ile ekran açık
+tutulur (`gate/useWakeLock.js`; sekme gizlenince tarayıcının bıraktığı kilit sayfa
+dönünce yeniden alınır; desteklemeyen tarayıcıda sessizce devre dışı).
+
+**Çevrimdışı.** `offline/ticketCache.js` her anahtar için okunan son bilet listesini
+(etkinlik bilgileriyle) `localStorage`'da tutar: liste açılışta hemen gösterilir ve
+yerinde yenilenir. Ağ yoksa kayıtlı liste "Çevrimdışı" uyarısı ve son güncelleme
+zamanıyla kalır; kapıda giriş (imza telefonda atılır) çalışır, devir düğmesi bağlantı
+gelene kadar kapalıdır. Tarayıcı `online` olayını verince liste kendiliğinden yenilenir.
+60 günden eski, bozuk ya da başka sürümdeki kayıtlar atılır; cüzdan "unutulunca" bütün
+kayıtlı listeler silinir. Sunucu hatası (5xx) çevrimdışı sayılmaz, hata olarak gösterilir.
+
+`public/sw.js` derlenmiş cüzdanın bağlantısız açılmasını sağlar: sayfa yüklemeleri önce
+ağdan (yeni sürüm hemen gelir), olmazsa son yüklenen sayfadan; içerik özetli `/assets/`
+dosyaları önbellekten; `/api/` hiçbir zaman çalışan tarafından önbelleğe alınmaz (bilet
+verisini uygulama, yaşını göstererek kendisi saklar). Geliştirme sunucusunda kayıt yapılmaz.
+Testler: `tests/wallet/offline.test.jsx`, `tests/wallet/darkHall.test.jsx`.
