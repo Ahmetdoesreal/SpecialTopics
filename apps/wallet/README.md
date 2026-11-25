@@ -217,8 +217,11 @@ kartında "Hatıra" bölümü görünür:
 "Geçersiz" rozetini 3.7:1 kontrasta düşürüyordu. Kullanılmış/geçersiz bilet rozeti ve
 kesikli çerçeveyle ayrılır; bütün mürekkepler kartlarda en az 4.5:1, gövde metni 7:1.
 En küçük yazı 15 px; `prefers-contrast: more` isteyen kullanıcıya soluk metin tam
-renkte gösterilir. Kapıda yanıt QR'ı beyaz bir panelde, modül başına tam 4 px
-(404 px, dar ekranda ekran genişliği kadar) çizilir; geri sayım büyük yazılır ve son
+renkte gösterilir. Kapıda yanıt QR'ı beyaz bir panelde, panelin izin verdiği en büyük
+boyutta (en çok 404 px = modül başına 4 px) ve modül başına **tam sayı cihaz pikseliyle**
+çizilir (`gate/qrFit.js`): 398 px'e sıkıştırılmış 101 modüllük bir kod 3 ve 4 piksellik
+modüllerle çizilir ve kapı kamerası onu okuyamaz (e2e'de görüldü). iPhone 13'te (390 px,
+DPR 3) kod 303 px, modül başına 9 cihaz pikselidir ve sayfayı taşırmaz; geri sayım büyük yazılır ve son
 10 saniyede uyarı rengine döner. QR gösterilirken Screen Wake Lock ile ekran açık
 tutulur (`gate/useWakeLock.js`; sekme gizlenince tarayıcının bıraktığı kilit sayfa
 dönünce yeniden alınır; desteklemeyen tarayıcıda sessizce devre dışı).
