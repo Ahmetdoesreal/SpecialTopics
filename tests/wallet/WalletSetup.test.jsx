@@ -82,9 +82,14 @@ describe("WalletSetup", () => {
     store.close();
     expect(record.mnemonic).toBeUndefined();
     const mnemonic = await openPhrase(record.sealed, PIN, record.publicKey);
-    for (const word of new Set(mnemonic.split(" "))) {
-      expect(document.body.textContent).not.toMatch(new RegExp(`\\b${word}\\b`));
-      expect(JSON.stringify(record)).not.toMatch(new RegExp(`\\b${word}\\b`));
+    // Look for consecutive word pairs: a single common word ("true", "son") can occur
+    // in the record or the page by chance, two in the phrase's order cannot.
+    const words = mnemonic.split(" ");
+    const stored = JSON.stringify(record);
+    for (let i = 0; i + 1 < words.length; i += 1) {
+      const pair = new RegExp(`\\b${words[i]}\\W+${words[i + 1]}\\b`);
+      expect(document.body.textContent).not.toMatch(pair);
+      expect(stored).not.toMatch(pair);
     }
 
     cleanup();
