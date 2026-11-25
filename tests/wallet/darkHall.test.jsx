@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { COUNTDOWN_SOON_S, RESPONSE_QR_SIZE, ResponseQr } from "../../apps/wallet/src/gate/GateCheckIn.jsx";
+import { fitQrSize, useFittedQrSize } from "../../apps/wallet/src/gate/qrFit.js";
 import { useWakeLock } from "../../apps/wallet/src/gate/useWakeLock.js";
 import { qrMatrix } from "../../packages/ui/src/index.js";
 import { colors } from "../../packages/ui/src/tokens.js";
@@ -84,7 +85,12 @@ describe("the response QR at the gate", () => {
     expect(qr.closest(".wallet__qr--gate")).toBeTruthy();
     const panel = CSS.slice(CSS.indexOf(".wallet__qr--gate {"));
     expect(panel.slice(0, panel.indexOf("}"))).toContain("background: #ffffff");
-    expect(CSS).toMatch(/\.wallet__qr--gate \.ct-qr \{\s*width: min\(100%, 404px\);/);
+    // The column it is measured in cannot grow with the QR (it overflowed a 390 px phone).
+    expect(CSS).toMatch(/\.wallet__response \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+    expect(panel.slice(0, panel.indexOf("}"))).toContain("overflow: hidden");
+    // No CSS scaling of the SVG: it would make the modules uneven again.
+    const svgRule = CSS.slice(CSS.indexOf(".wallet__qr--gate .ct-qr {"));
+    expect(svgRule.slice(0, svgRule.indexOf("}"))).not.toMatch(/[\s;{]width:/);
   });
 
   it("shows a large countdown that turns to the warning color near the end", () => {
@@ -101,6 +107,54 @@ describe("the response QR at the gate", () => {
       vi.useRealTimers();
     }
     expect(CSS).toMatch(/\.wallet__countdown \{[^}]*font-size: 1\.5rem/);
+  });
+});
+
+describe("fitting the QR to whole device pixels", () => {
+  const EXTENT = 101;
+
+  it.each([
+    // available CSS px, devicePixelRatio, expected CSS size
+    [398, 1, 303], // the e2e wallet card: 3 px per module, not 3.94 uneven ones
+    [404, 1, 404],
+    [500, 1, 404], // never above the cap
+    [398, 2, 353.5], // 7 device px per module
+    [398, 2.625, 384.76190476190476], // Pixel 7: 10 device px per module
+    [398, 3, 370.3333333333333],
+    [150, 1, 202], // never below 2 px per module (CSS lets it shrink on tiny screens)
+  ])("%s px at ratio %s -> %s px", (available, ratio, expected) => {
+    const size = fitQrSize(available, EXTENT, { devicePixelRatio: ratio, max: 404 });
+    expect(size).toBeCloseTo(expected, 9);
+    const devicePerModule = (size * ratio) / EXTENT;
+    expect(Math.abs(devicePerModule - Math.round(devicePerModule))).toBeLessThan(1e-9);
+  });
+
+  it("measures the panel without its padding and follows resizes", () => {
+    let resize;
+    const win = {
+      devicePixelRatio: 1,
+      getComputedStyle: () => ({ paddingLeft: "8px", paddingRight: "8px" }),
+      ResizeObserver: class {
+        constructor(callback) {
+          resize = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    };
+    const element = { clientWidth: 414 };
+    const ref = { current: element };
+    const { result } = renderHook(() => useFittedQrSize(ref, EXTENT, { fallback: 404, max: 404, win }));
+    expect(result.current).toBe(303); // 414 - 16 = 398 -> 3 px per module
+    element.clientWidth = 420;
+    act(() => resize());
+    expect(result.current).toBe(404); // 404 -> 4 px per module
+  });
+
+  it("keeps the fallback where there is no layout", () => {
+    const ref = { current: { clientWidth: 0 } };
+    const { result } = renderHook(() => useFittedQrSize(ref, EXTENT, { fallback: 404, win: {} }));
+    expect(result.current).toBe(404);
   });
 });
 
