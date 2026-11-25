@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { createWalletApi } from "./api/walletApi.js";
 import { WalletSetup } from "./keys/WalletSetup.jsx";
 
-export function App({ walletOptions, clipboard, api, cameraProps, now, backupRandom }) {
+export function App({ walletOptions, clipboard, api, cameraProps, now, backupRandom, ticketCache }) {
   const ticketApi = useMemo(() => api ?? createWalletApi(), [api]);
   return (
     <div className="wallet">
@@ -17,6 +17,7 @@ export function App({ walletOptions, clipboard, api, cameraProps, now, backupRan
           cameraProps={cameraProps}
           now={now}
           backupRandom={backupRandom}
+          ticketCache={ticketCache}
         />
       </main>
     </div>

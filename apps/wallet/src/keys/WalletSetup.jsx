@@ -85,6 +85,7 @@ export function WalletSetup({
   cameraProps,
   now,
   backupRandom,
+  ticketCache = null,
 }) {
   const wallet = useWallet(walletOptions);
   const [checkingIn, setCheckingIn] = useState(null);
@@ -98,7 +99,12 @@ export function WalletSetup({
   }
 
   if (wallet.status === "locked") {
-    return <UnlockScreen unlock={wallet.unlock} forget={wallet.forget} />;
+    // Forgetting the wallet also forgets its saved ticket lists (WALLET-06).
+    const forget = async () => {
+      await wallet.forget();
+      ticketCache?.clearAll();
+    };
+    return <UnlockScreen unlock={wallet.unlock} forget={forget} />;
   }
 
   if (wallet.status === "ready" && backingUp) {
@@ -152,6 +158,7 @@ export function WalletSetup({
             onTransfer={setTransferring}
             signSouvenir={wallet.signSouvenir}
             now={now}
+            cache={ticketCache}
           />
         )}
         <PublicKey publicKey={wallet.wallet.publicKey} clipboard={clipboard} />

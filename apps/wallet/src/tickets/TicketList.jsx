@@ -31,7 +31,7 @@ export function shortTicketId(id) {
   return `${txid.slice(0, 8)}…:${vout}`;
 }
 
-function TicketCard({ ticket, onCheckIn, onTransfer, api, publicKey, nowMs }) {
+function TicketCard({ ticket, onCheckIn, onTransfer, api, publicKey, nowMs, offline }) {
   const { event } = ticket;
   const title = event?.name ?? ticket.event_id;
   const state = ticketState(ticket, nowMs);
@@ -66,8 +66,8 @@ function TicketCard({ ticket, onCheckIn, onTransfer, api, publicKey, nowMs }) {
         </Button>
       )}
       {onTransfer && ticketBlock(ticket, event) === null && (
-        <Button variant="secondary" fullWidth onClick={() => onTransfer(ticket)}>
-          Devret
+        <Button variant="secondary" fullWidth onClick={() => onTransfer(ticket)} disabled={offline}>
+          {offline ? "Devret (bağlantı gerekli)" : "Devret"}
         </Button>
       )}
       {api?.getTicket && <TicketHistory api={api} ticketId={ticket.id} publicKey={publicKey} />}
@@ -135,8 +135,21 @@ function PastTicketCard({ ticket, api, publicKey, nowMs, signSouvenir }) {
  * The holder's tickets from GET /tickets?holder_pubkey=, as cards: upcoming
  * ones with their actions, then tickets of past events with the attended badge.
  */
-export function TicketList({ api, publicKey, onCheckIn, onTransfer, signSouvenir, now = Date.now }) {
-  const { status, tickets: all, error, refresh } = useTickets(api, publicKey);
+const SAVED_FORMAT = new Intl.DateTimeFormat("tr-TR", {
+  day: "numeric",
+  month: "long",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Istanbul",
+});
+
+/** "son güncelleme" text for a saved list (WALLET-06). */
+export function savedAtText(savedAt) {
+  return Number.isFinite(savedAt) ? SAVED_FORMAT.format(new Date(savedAt)) : "bilinmiyor";
+}
+
+export function TicketList({ api, publicKey, onCheckIn, onTransfer, signSouvenir, now = Date.now, cache = null }) {
+  const { status, tickets: all, error, refresh, offline, savedAt } = useTickets(api, publicKey, { cache, now });
   const busy = status === "loading" || status === "refreshing";
   const nowMs = now();
   const { current: tickets, past } = splitTickets(all, nowMs);
@@ -149,7 +162,14 @@ export function TicketList({ api, publicKey, onCheckIn, onTransfer, signSouvenir
           {busy ? "Yükleniyor…" : "Yenile"}
         </Button>
       </div>
-      {status === "error" && (
+      {offline && (
+        <Notice tone="warning" title="Çevrimdışı.">
+          Son kaydedilen biletler gösteriliyor (son güncelleme:{" "}
+          <time dateTime={new Date(savedAt).toISOString()}>{savedAtText(savedAt)}</time>). Kapıda giriş
+          bağlantısız da çalışır; devir için bağlantı gerekir. Bağlantı gelince liste kendiliğinden yenilenir.
+        </Notice>
+      )}
+      {status === "error" && !offline && (
         <Notice tone="danger" title="Biletler alınamadı.">
           {error instanceof NetworkError
             ? "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip yenileyin."
@@ -179,6 +199,7 @@ export function TicketList({ api, publicKey, onCheckIn, onTransfer, signSouvenir
               api={api}
               publicKey={publicKey}
               nowMs={nowMs}
+              offline={offline}
             />
           ))}
         </ul>
