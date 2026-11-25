@@ -2,6 +2,12 @@ import { Button, Card, Notice, QrCode, QrScanner } from "@campus-tickets/ui";
 import { useEffect, useRef, useState } from "react";
 import { readChallenge } from "./gateMessage.js";
 import { CAMERA_TEXT, useCameraStream } from "./useCameraStream.js";
+import { useWakeLock } from "./useWakeLock.js";
+
+// WALLET-06: the response code is 93 modules plus a 4-module quiet zone on each
+// side (101). 404 px is exactly 4 px per module; CSS shrinks it on narrow screens.
+export const RESPONSE_QR_SIZE = 404;
+export const COUNTDOWN_SOON_S = 10;
 
 const SCAN_NOTICES = {
   not_challenge: "Bu bir kapı QR'ı değil. Kapı ekranındaki QR'ı okutun.",
@@ -33,19 +39,28 @@ function useSecondsLeft(expiresAt, now) {
   return left;
 }
 
-function ResponseQr({ response, now, onDone, onRescan }) {
+export function ResponseQr({ response, now, onDone, onRescan, wakeLock }) {
   const secondsLeft = useSecondsLeft(response.expires_at, now);
+  // `wakeLock` (tests): a stand-in for navigator.wakeLock.
+  const screenLock = useWakeLock(secondsLeft > 0, wakeLock === undefined ? undefined : { wakeLock });
   const payload = JSON.stringify(response);
   return (
     <div className="wallet__response" data-payload={payload}>
       {secondsLeft > 0 ? (
         <>
           <p className="wallet__hint">Bu QR&apos;ı kapıdaki görevliye gösterin.</p>
-          <div className="wallet__qr">
-            <QrCode value={payload} label="Giriş yanıtı QR kodu" size={288} />
+          <div className="wallet__qr wallet__qr--gate">
+            <QrCode value={payload} label="Giriş yanıtı QR kodu" size={RESPONSE_QR_SIZE} />
           </div>
-          <p className="wallet__hint" aria-live="off">
+          <p
+            className={`wallet__countdown${secondsLeft <= COUNTDOWN_SOON_S ? " wallet__countdown--soon" : ""}`}
+            aria-live="off"
+          >
             Kalan süre: {secondsLeft} sn
+          </p>
+          <p className="wallet__hint">
+            Karanlıkta ekran parlaklığını artırın; kapı kamerası parlak QR&apos;ı daha hızlı okur.
+            {screenLock === "on" ? " Ekran bu sırada kapanmaz." : ""}
           </p>
         </>
       ) : (
@@ -68,7 +83,7 @@ function ResponseQr({ response, now, onDone, onRescan }) {
  * with the holder key (`sign(challenge, ticket)`), show the signed response QR.
  */
 export function GateCheckIn({ ticket, sign, onClose, cameraProps = {}, now = Date.now }) {
-  const { mediaDevices, secureContext, scannerProps } = cameraProps;
+  const { mediaDevices, secureContext, scannerProps, wakeLock } = cameraProps;
   const camera = useCameraStream({ mediaDevices, secureContext });
   const [response, setResponse] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -109,6 +124,7 @@ export function GateCheckIn({ ticket, sign, onClose, cameraProps = {}, now = Dat
         <ResponseQr
           response={response}
           now={now}
+          wakeLock={wakeLock}
           onDone={onClose}
           onRescan={() => {
             setResponse(null);
