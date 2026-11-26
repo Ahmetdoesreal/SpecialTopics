@@ -299,3 +299,32 @@ kazılan her bloktaki her işlem düğümden okunur ve şunlar istenir:
 
 Kişileri tanımlayan bilgiler (etkinlik alanları) yalnızca depoda kalır; zincirde
 sahipler takma adlı anahtarlarla görünür.
+
+## Onaysız işlemler ve reorg'lar (DATA-06)
+
+Zincir izleyicisi (`campus_tickets_chain.watch`) artık dördüncü bir olay da verir:
+**`dropped`** — `mempool` olarak bildirilen bir harcama onaylanmadan mempool'dan
+çıktı (tahliye, süre aşımı). Önceden bu sessizce unutuluyordu ve depodaki durum
+sonsuza dek `pending` kalıyordu. `UtxoSync` bu olaylara şöyle davranır:
+
+| Olay | Önceki durum | Sonuç |
+| --- | --- | --- |
+| `mempool` | yok / `pending` / `dropped` | `pending`; aynı harcama tekrar görülürse ilk görülme zamanı (`ct:seenAt`) korunur, başka harcama `replaced` |
+| `dropped` | aynı harcamayla `pending` | `dropped` (izlenmeye devam eder; yeniden yayın `pending` yapar) |
+| `dropped` | başka her durum | `ignored` |
+| `confirmed` | başka bir harcamayla `confirmed` (kaçırılmış reorg) | eski dış harcama kaydı geri alınır, yenisi yazılır — tek işlemde |
+| `reorged` | aynı harcama **ve aynı blokla** `confirmed` | onay geri alınır |
+| `reorged` | başka harcama, başka blok, tekrar | `ignored` (geç ya da sırası bozuk olay yeni onayı silmez) |
+
+`attention()` bir kişinin bakması gerekenleri listeler: `STUCK_AFTER_S` (6 saat)
+süredir onaylanmayan (`stuck`), mempool'dan düşen (`dropped`) ve kayıtlı taşımanın
+çıktısını başka bir işlemin harcadığı (`conflict`, kayıtlı txid ile) harcamalar.
+`move_status(bilet)` biletin son taşımasının zincirdeki durumunu verir: `confirmed`,
+`pending`, `dropped`, `unseen`, `replaced` ya da `conflict`.
+
+`tests/data/test_unconfirmed_and_reorg.py` rastgele olay sıralarını basit bir
+modele karşı dener (her adımda zincir durumu ve dış harcama kayıtları modelle aynı)
+ve her olayı iki kez uygulamanın tek uygulamayla aynı sonucu verdiğini doğrular
+(imleç taşınmadan çöken bir tüketici). Bu testler, kaçırılmış bir reorg'dan sonra
+başka bir işlemle gelen onayın eski dış harcama kaydını bıraktığını ortaya çıkardı;
+düzeltildi.
