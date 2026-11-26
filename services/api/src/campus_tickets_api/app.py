@@ -31,6 +31,10 @@ from campus_tickets_api.transfers.router import transfers_router as transfer_req
 API_VERSION = "0.1.0"
 
 
+# Seconds a client should wait before repeating a request the store could not serve.
+RETRY_AFTER_S = 2
+
+
 def create_app(
     events: InMemoryEventRepository | OxigraphEventRepository | None = None,
     *,
@@ -93,7 +97,14 @@ def create_app(
     @app.exception_handler(StoreUnavailableError)
     async def _store_unavailable(_request, exc: StoreUnavailableError):
         return problems.problem_response(
-            problems.ProblemError(503, "store_unavailable", "Service unavailable", detail=str(exc))
+            problems.ProblemError(
+                503,
+                "store_unavailable",
+                "Service unavailable",
+                detail=str(exc),
+                # API-06: a passing failure is worth retrying soon; others need an operator.
+                headers={"Retry-After": str(RETRY_AFTER_S)} if exc.transient else None,
+            )
         )
 
     app.include_router(events_router)

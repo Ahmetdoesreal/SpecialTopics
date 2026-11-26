@@ -347,6 +347,7 @@ def test_api_answers_503_when_oxigraph_is_down(monkeypatch, event_input):
         assert response.status_code == 503
         body = response.json()
         assert body["code"] == "store_unavailable" and errors(PROBLEM, body) == []
+        assert response.headers["retry-after"] == "2"  # API-06: a passing outage
 
 
 def test_store_from_env_picks_the_backend(tmp_path):

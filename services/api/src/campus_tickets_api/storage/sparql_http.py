@@ -14,6 +14,12 @@ which Oxigraph applies as one transaction, as the embedded store does.
 ``transaction()`` and ``write_lock`` behave as on ``TicketStore`` (DATA-03):
 the collected writes go to the server as one update request. The lock only
 orders the writers of this process; the API runs one process per store.
+
+Retries (API-06): every request has ``timeout`` seconds. A query that fails
+in a passing way (unreachable, timed out, 502/503/504) is repeated under the
+``retry`` policy: queries do not change anything. An update is repeated only
+when the connection was refused, so the server never saw it; an update that
+timed out may have been applied and is reported, not repeated.
 """
 
 from __future__ import annotations
@@ -31,11 +37,39 @@ from campus_tickets_data import Transaction
 from campus_tickets_model import graph_to_jsonld, jsonld_to_graph, parse, serialize
 from rdflib import Graph, URIRef
 
+from campus_tickets_api.retry import RetryPolicy
+
 _IRI = re.compile(r"https?://[^\s<>\"{}|\\^`]+", re.ASCII)
 
 
+TRANSIENT_STATUS = frozenset({502, 503, 504})
+
+
 class StoreUnavailableError(RuntimeError):
-    """The Oxigraph server could not be reached or refused the request."""
+    """The Oxigraph server could not be reached or refused the request.
+
+    ``transient``: trying again later may work (unreachable, timeout, 502/503/504).
+    ``sent``: the server may have received the request; False only when the
+    connection was refused, so an update that failed this way was not applied.
+    """
+
+    def __init__(self, message: str, *, transient: bool = True, sent: bool = True) -> None:
+        super().__init__(message)
+        self.transient = transient
+        self.sent = sent
+
+
+def _refused(exc: BaseException) -> bool:
+    reason = getattr(exc, "reason", exc)
+    return isinstance(reason, ConnectionRefusedError)
+
+
+def _retry_read(exc: Exception) -> bool:
+    return isinstance(exc, StoreUnavailableError) and exc.transient
+
+
+def _retry_write(exc: Exception) -> bool:
+    return isinstance(exc, StoreUnavailableError) and exc.transient and not exc.sent
 
 
 def _check_iri(iri: Any) -> str:
@@ -51,15 +85,25 @@ class SparqlHttpStore:
         *,
         timeout: float = 10,
         opener: Callable[..., Any] = urllib.request.urlopen,
+        retry: RetryPolicy | None = None,
     ) -> None:
         if not url.startswith(("http://", "https://")):
             raise ValueError(f"OXIGRAPH_URL must be an http(s) URL, got {url!r}")
         self.url = url.rstrip("/")
         self.timeout = timeout
         self._open = opener
+        self.retry = retry if retry is not None else RetryPolicy()
         self.write_lock = threading.RLock()
 
     def _post(self, path: str, body: str, content_type: str, accept: str | None = None) -> bytes:
+        retry_on = _retry_write if path == "/update" else _retry_read
+        return self.retry.call(
+            lambda: self._post_once(path, body, content_type, accept), retry_on=retry_on
+        )
+
+    def _post_once(
+        self, path: str, body: str, content_type: str, accept: str | None = None
+    ) -> bytes:
         headers = {"Content-Type": f"{content_type}; charset=utf-8"}
         if accept:
             headers["Accept"] = accept
@@ -71,9 +115,13 @@ class SparqlHttpStore:
                 return response.read()
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", "replace")[:200]
-            raise StoreUnavailableError(f"Oxigraph answered {exc.code}: {detail}") from None
+            raise StoreUnavailableError(
+                f"Oxigraph answered {exc.code}: {detail}", transient=exc.code in TRANSIENT_STATUS
+            ) from None
         except (urllib.error.URLError, OSError) as exc:
-            raise StoreUnavailableError(f"Oxigraph is unreachable at {self.url}: {exc}") from None
+            raise StoreUnavailableError(
+                f"Oxigraph is unreachable at {self.url}: {exc}", sent=not _refused(exc)
+            ) from None
 
     # --- SPARQL --------------------------------------------------------------
 

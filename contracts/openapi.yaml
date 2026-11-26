@@ -797,6 +797,9 @@ components:
       schema: { type: string, maxLength: 512, pattern: "^[A-Za-z0-9_-]+$" }
 
   headers:
+    RetryAfter:
+      description: Seconds to wait before repeating the request (API-06)
+      schema: { type: integer, minimum: 0 }
     TotalCount:
       description: Items matching the filters, on all pages
       schema: { type: integer, minimum: 0 }
@@ -917,7 +920,12 @@ components:
             code: role_not_allowed
             detail: This operation needs the organizer role
     StoreUnavailable:
-      description: The RDF store (Oxigraph) cannot be reached; retry later.
+      description: |
+        The RDF store (Oxigraph) cannot be reached; retry later. The API has
+        already repeated the queries it may repeat (API-06). With `Retry-After`
+        the outage looks passing: repeat the request after that many seconds.
+      headers:
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
       content:
         application/problem+json:
           schema: { $ref: "./schemas/error.schema.json" }
