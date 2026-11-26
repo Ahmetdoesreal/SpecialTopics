@@ -31,9 +31,10 @@ from campus_tickets_data.repositories import (
     TicketRepository,
 )
 from campus_tickets_data.store import TicketStore, Transaction
-from campus_tickets_data.utxo_sync import ChainState, SyncResult, UtxoSync
+from campus_tickets_data.utxo_sync import Attention, ChainState, SyncResult, UtxoSync
 
 __all__ = [
+    "Attention",
     "ChainState",
     "CheckIn",
     "CheckInError",
