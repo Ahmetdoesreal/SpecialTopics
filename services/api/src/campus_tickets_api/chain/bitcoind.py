@@ -16,6 +16,15 @@ wallet on a regtest or signet node:
 Every failure (RPC error, policy rejection, timeout) is a ``ChainError`` so the
 routes answer 502 without knowing which layer failed.
 
+Timeouts and retries (API-06): read-only calls (tip height, confirmations) are
+repeated under ``retry`` when the node cannot be reached. Sending a signed
+transaction is repeated too: the same transaction sent twice is one
+transaction, and "already in the chain" counts as sent. A move whose send never
+got an answer is ``ChainError(code="broadcast_unknown")`` carrying the signed
+transaction; its inputs stay locked so no other move takes them, and
+``resume_move`` sends it again later. The gate's ``is_unspent`` is not repeated:
+the gate has its own short deadline.
+
 ``chain_from_env`` builds it from ``BITCOIND_RPC_URL`` (+ ``BITCOIND_RPC_USER`` /
 ``BITCOIND_RPC_PASSWORD`` or ``BITCOIND_RPC_COOKIE``), ``CLUB_WALLET`` (default
 ``club``) and ``CLUB_PUBKEY``; without ``BITCOIND_RPC_URL`` it is the ``MockChain``.
@@ -33,7 +42,7 @@ from campus_tickets_chain.club_signer import ClubSigner, SignerError
 from campus_tickets_chain.cosign import CosignError, cosign_move
 from campus_tickets_chain.mint import MintError, mint_tickets
 from campus_tickets_chain.move import MoveError, TicketInput, build_move_psbt, release_move
-from campus_tickets_chain.psbt import Psbt, PsbtError
+from campus_tickets_chain.psbt import Psbt, PsbtError, Tx
 from campus_tickets_chain.reissue import ReissueError, reissue_ticket
 from campus_tickets_chain.rpc import BitcoinRpc, RpcError
 from campus_tickets_chain.ticket_script import TicketScript
@@ -43,12 +52,20 @@ from campus_tickets_api.chain.client import (
     ChainClient,
     ChainError,
     MintedOutputs,
+    PendingMove,
     Reissued,
     TransferPsbt,
 )
 from campus_tickets_api.chain.mock import MockChain
+from campus_tickets_api.retry import RetryPolicy
 
 _FAILURES = (RpcError, MintError, MoveError, OSError)
+# bitcoind's RPC_VERIFY_ALREADY_IN_CHAIN: the transaction is already confirmed.
+ALREADY_IN_CHAIN = -27
+
+
+def _unreachable(exc: Exception) -> bool:
+    return isinstance(exc, OSError)
 
 
 class BitcoindChain:
@@ -65,6 +82,7 @@ class BitcoindChain:
         monotonic: Callable[[], float] = time.monotonic,
         lookup: Any = None,
         signer: ClubSigner | None = None,
+        retry: RetryPolicy | None = None,
     ) -> None:
         self.wallet = wallet
         # Gate lookups need a short timeout; the wallet client waits for funding/signing.
@@ -77,6 +95,37 @@ class BitcoindChain:
         self._sleep = sleep
         self._monotonic = monotonic
         self._signer: ClubSigner | None = signer
+        self.retry = retry if retry is not None else RetryPolicy(sleep=sleep, monotonic=monotonic)
+
+    def _read(self, method: str, *params: Any) -> Any:
+        """A read-only RPC, repeated while the node cannot be reached."""
+        return self.retry.call(lambda: self.wallet.call(method, *params), retry_on=_unreachable)
+
+    def _send_raw(self, tx_hex: str, txid: str) -> str:
+        """``sendrawtransaction``, repeated while the node cannot be reached.
+
+        Raises ``RpcError`` when the node refuses it, ``OSError`` when it never answered.
+        """
+
+        def once() -> str:
+            try:
+                return self.wallet.call("sendrawtransaction", tx_hex)
+            except RpcError as exc:
+                if exc.code == ALREADY_IN_CHAIN:
+                    return txid
+                raise
+
+        return self.retry.call(once, retry_on=_unreachable)
+
+    def _unlock_inputs(self, tx: Tx) -> None:
+        locked = {(c["txid"], c["vout"]) for c in self.wallet.call("listlockunspent")}
+        coins = [
+            {"txid": i.prevout.txid, "vout": i.prevout.vout}
+            for i in tx.inputs
+            if (i.prevout.txid, i.prevout.vout) in locked
+        ]
+        if coins:
+            self.wallet.call("lockunspent", True, coins)
 
     def _club_signer(self) -> ClubSigner:
         if self._signer is None:
@@ -101,7 +150,7 @@ class BitcoindChain:
 
     def tip_height(self) -> int:
         try:
-            return int(self.wallet.call("getblockcount"))
+            return int(self._read("getblockcount"))
         except _FAILURES as exc:
             raise ChainError(f"cannot read the chain tip: {exc}") from exc
 
@@ -116,7 +165,7 @@ class BitcoindChain:
 
     def confirmations(self, txid: str) -> int:
         try:
-            return int(self.wallet.call("gettransaction", txid).get("confirmations", 0))
+            return int(self._read("gettransaction", txid).get("confirmations", 0))
         except OSError as exc:
             raise ChainError(f"node unreachable: {exc}", code="unavailable") from exc
         except _FAILURES as exc:
@@ -155,16 +204,56 @@ class BitcoindChain:
             final = self.wallet.call("finalizepsbt", signed["psbt"])
             if not final.get("complete"):
                 raise ChainError(f"the club wallet could not sign the assignment of {outpoint}")
-            txid = self.wallet.call("sendrawtransaction", final["hex"])
-        except (*_FAILURES, ChainError) as exc:
-            try:
-                release_move(self.wallet, move)
-            except _FAILURES:
-                pass
+            tx_hex = final["hex"]
+            txid = Tx.parse(bytes.fromhex(tx_hex)).txid
+        except (*_FAILURES, ChainError, PsbtError, ValueError) as exc:
+            self._release(move)
             if isinstance(exc, ChainError):
                 raise
             raise ChainError(f"assignment of {outpoint} failed: {exc}") from exc
-        return f"{txid}:{move.new_outpoint_vout}"
+        new_outpoint = f"{txid}:{move.new_outpoint_vout}"
+        try:
+            self._send_raw(tx_hex, txid)
+        except OSError as exc:
+            # Sent, maybe received: keep the inputs locked and hand the transaction back.
+            raise ChainError(
+                f"no answer to the assignment of {outpoint} ({exc}); send it again",
+                code="broadcast_unknown",
+                pending=PendingMove(txid, tx_hex, new_outpoint),
+            ) from exc
+        except RpcError as exc:
+            self._release(move)
+            raise ChainError(f"assignment of {outpoint} failed: {exc}") from exc
+        return new_outpoint
+
+    def _release(self, move: Any) -> None:
+        try:
+            release_move(self.wallet, move)
+        except _FAILURES:
+            pass
+
+    def resume_move(self, pending: PendingMove) -> str:
+        try:
+            tx = Tx.parse(bytes.fromhex(pending.raw))
+        except (ValueError, PsbtError) as exc:
+            raise ChainError(f"not a transaction: {exc}", code="move_refused") from exc
+        try:
+            self._send_raw(pending.raw, pending.txid)
+        except OSError as exc:
+            raise ChainError(
+                f"still no answer for {pending.txid}: {exc}",
+                code="broadcast_unknown",
+                pending=pending,
+            ) from exc
+        except RpcError as exc:
+            try:
+                self._unlock_inputs(tx)
+            except _FAILURES:
+                pass
+            raise ChainError(
+                f"the node refuses {pending.txid}: {exc}", code="move_refused"
+            ) from exc
+        return pending.outpoint
 
     def is_unspent(self, outpoint: str) -> bool:
         txid, _, vout = outpoint.partition(":")
@@ -308,4 +397,5 @@ def chain_from_env(environ: Mapping[str, str] | None = None) -> ChainClient:
         lookup=lookup,
         fee_rate_sat_vb=Decimal(env.get("CHAIN_FEE_RATE_SAT_VB", "2")),
         min_confirmations=int(env.get("CHAIN_MIN_CONFIRMATIONS", "1")),
+        retry=RetryPolicy(attempts=int(env.get("BITCOIND_ATTEMPTS", "3"))),
     )

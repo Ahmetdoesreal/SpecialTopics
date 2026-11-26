@@ -18,11 +18,33 @@ class ChainError(Exception):
 
     ``code`` names a refusal the caller can act on (e.g. ``output_spent`` for a
     reissue); ``None`` for plain failures.
+
+    ``code="broadcast_unknown"`` (API-06): the move was signed and sent, but the
+    node never answered, so it may or may not have it. ``pending`` then holds
+    the signed transaction; the caller keeps it and finishes with
+    ``resume_move`` instead of building a second move that would spend the
+    same ticket output.
     """
 
-    def __init__(self, message: str, *, code: str | None = None) -> None:
+    def __init__(
+        self, message: str, *, code: str | None = None, pending: PendingMove | None = None
+    ) -> None:
         super().__init__(message)
         self.code = code
+        self.pending = pending
+
+
+@dataclass(frozen=True)
+class PendingMove:
+    """A signed move whose broadcast outcome is unknown (API-06).
+
+    ``raw`` is what ``resume_move`` sends again (the transaction hex for
+    bitcoind); sending the same transaction twice is harmless.
+    """
+
+    txid: str
+    raw: str
+    outpoint: str  # where the ticket lands, ``txid:0``
 
 
 @dataclass(frozen=True)
@@ -95,6 +117,15 @@ class ChainClient(Protocol):
         """Move the ticket at ``outpoint`` to P2WSH(holder + club, CLTV lock_height).
 
         Returns the new outpoint (the ticket output is always vout 0).
+        """
+
+    def resume_move(self, pending: PendingMove) -> str:
+        """Send a move whose broadcast outcome was unknown again; its outpoint if the
+        node has it now (API-06).
+
+        ``code="broadcast_unknown"``: still no answer, keep ``pending``.
+        ``code="move_refused"``: the node will not take it (an input was spent
+        elsewhere); its inputs are released and a fresh move may be built.
         """
 
     def is_unspent(self, outpoint: str) -> bool:

@@ -12,7 +12,13 @@ from dataclasses import dataclass, field
 from campus_tickets_chain.psbt import PsbtError, Tx
 from coincurve import PrivateKey
 
-from campus_tickets_api.chain.client import ChainError, MintedOutputs, Reissued, TransferPsbt
+from campus_tickets_api.chain.client import (
+    ChainError,
+    MintedOutputs,
+    PendingMove,
+    Reissued,
+    TransferPsbt,
+)
 
 _MOCK_PSBT = "mock-transfer-psbt"
 # The mock's club key: a fixed test key, so wallets can build real ticket scripts
@@ -34,6 +40,11 @@ class MockChain:
 
     ``fail_mint`` / ``fail_assign`` make the next calls raise ``ChainError`` so
     the API's failure paths can be exercised.
+
+    ``unknown_broadcasts`` (API-06): that many assignment sends, first ones and
+    resumed ones alike, get no answer (``broadcast_unknown``). With
+    ``lost_sends_land`` the node got them anyway, as happens when only the
+    answer is lost; without it the move never left.
     """
 
     height: int = 200_000
@@ -44,6 +55,8 @@ class MockChain:
     unspent: dict[str, dict] = field(default_factory=dict)
     spent: set[str] = field(default_factory=set)
     fail_lookup: bool = False
+    unknown_broadcasts: int = 0
+    lost_sends_land: bool = False
     transactions: list[str] = field(default_factory=list)
     locked_psbts: set[str] = field(default_factory=set)  # transfers built, not broadcast
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
@@ -74,13 +87,36 @@ class MockChain:
         with self._lock:
             if outpoint not in self.unspent:
                 raise ChainError(f"{outpoint} is not an unspent ticket output")
-            del self.unspent[outpoint]
-            self.spent.add(outpoint)
             txid = _txid("assign", outpoint, holder_pubkey, str(lock_height))
-            new = f"{txid}:0"
-            self.unspent[new] = {"holder": holder_pubkey, "lock_height": lock_height}
-            self.transactions.append(txid)
-            return new
+            raw = json.dumps({"outpoint": outpoint, "holder": holder_pubkey, "lock": lock_height})
+            return self._send_move(PendingMove(txid, raw, f"{txid}:0"))
+
+    def _send_move(self, pending: PendingMove) -> str:
+        """Apply a move (lock held), or lose the answer to it."""
+        body = json.loads(pending.raw)
+        if self.unknown_broadcasts > 0:
+            self.unknown_broadcasts -= 1
+            if self.lost_sends_land:
+                self._apply_move(pending, body)
+            raise ChainError(
+                "mock: no answer from the node", code="broadcast_unknown", pending=pending
+            )
+        return self._apply_move(pending, body)
+
+    def _apply_move(self, pending: PendingMove, body: dict) -> str:
+        if pending.txid in self.transactions:
+            return pending.outpoint  # already sent: the same transaction again
+        if body["outpoint"] not in self.unspent:
+            raise ChainError(f"{body['outpoint']} is spent", code="move_refused")
+        del self.unspent[body["outpoint"]]
+        self.spent.add(body["outpoint"])
+        self.unspent[pending.outpoint] = {"holder": body["holder"], "lock_height": body["lock"]}
+        self.transactions.append(pending.txid)
+        return pending.outpoint
+
+    def resume_move(self, pending: PendingMove) -> str:
+        with self._lock:
+            return self._send_move(pending)
 
     def is_unspent(self, outpoint: str) -> bool:
         """Outputs this mock spent are spent; anything else (seeded tickets) is unspent."""
