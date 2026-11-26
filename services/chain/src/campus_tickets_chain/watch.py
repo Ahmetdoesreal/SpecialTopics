@@ -6,6 +6,10 @@ watcher reports each spend of a watched outpoint as it is seen:
 
 - ``mempool``: the spending transaction is in the node's mempool
   (``gettxspendingprevout``); reported again if it is replaced (RBF);
+- ``dropped`` (DATA-06): a spend reported as ``mempool`` left the mempool
+  without being confirmed (evicted, expired, or conflicted out by a spend
+  the node did not keep). If it was in fact mined between the block scan and
+  the mempool check, the next poll reports it ``confirmed``;
 - ``confirmed``: the spend is in a block on the active chain;
 - ``reorged``: a block holding a confirmed spend left the active chain. The
   outpoint goes back to "unconfirmed" and may be reported again.
@@ -39,7 +43,7 @@ class Rpc(Protocol):
 
 @dataclass(frozen=True)
 class SpendEvent:
-    kind: str  # "mempool", "confirmed" or "reorged"
+    kind: str  # "mempool", "dropped", "confirmed" or "reorged"
     outpoint: OutPoint
     spending_txid: str
     block_height: int | None = None
@@ -227,7 +231,9 @@ class SpendWatcher:
             outpoint = OutPoint(entry["txid"], entry["vout"])
             spender = entry.get("spendingtxid")
             if spender is None:
-                self._mempool.pop(outpoint, None)
+                gone = self._mempool.pop(outpoint, None)
+                if gone is not None:
+                    events.append(SpendEvent("dropped", outpoint, gone))
             elif self._mempool.get(outpoint) != spender:
                 self._mempool[outpoint] = spender
                 events.append(SpendEvent("mempool", outpoint, spender))

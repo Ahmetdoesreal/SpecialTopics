@@ -39,7 +39,7 @@ from typing import Any
 from campus_tickets_chain.psbt import OutPoint
 from campus_tickets_chain.watch import Rpc, SpendEvent, SpendWatcher, _outpoint
 
-KINDS = ("mempool", "confirmed", "reorged")
+KINDS = ("mempool", "dropped", "confirmed", "reorged")
 
 
 class CursorTooOld(LookupError):
