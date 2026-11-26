@@ -20,6 +20,7 @@ from campus_tickets_api.gate.router import router as gate_router
 from campus_tickets_api.limits import RequestLimits
 from campus_tickets_api.linked_data import router as linked_data_router
 from campus_tickets_api.mint.service import MintService
+from campus_tickets_api.recovery import HistoryBacklog, PendingAssignments
 from campus_tickets_api.reports.router import router as reports_router
 from campus_tickets_api.storage import StoreUnavailableError, store_from_env
 from campus_tickets_api.tickets.repository import InMemoryTicketRepository
@@ -80,6 +81,9 @@ def create_app(
         if challenges is not None
         else StoredChallenges(NonceStore(store), lifetime_s=lifetime_from_env())
     )
+    # API-06: half-finished assignments and history writes that wait for the store.
+    app.state.pending_assignments = PendingAssignments()
+    app.state.history_backlog = HistoryBacklog(app.state.provenance)
     app.state.checkins = CheckInLog(store, app.state.provenance)
     app.state.chain = chain if chain is not None else chain_from_env()
     app.state.clock = clock

@@ -285,3 +285,39 @@ sunar; mock zincirin kulüp anahtarı sabit bir test anahtarıdır (`MOCK_CLUB_P
   yöntemlerini `Allow` başlığında verir. Tam tablo `contracts/README.md`'de;
   `tests/api/test_error_codes.py` katalogu kaynak koda, sözleşmeye ve gerçek
   yanıtlara karşı denetler.
+
+## Zaman aşımı, yeniden deneme ve yarıda kalan işler (API-06)
+
+- **Yeniden deneme politikası** (`retry.py`): üstel bekleme (0,1 s'den başlar, en çok
+  1 s), tam jitter, en çok 3 deneme ve ilk denemeden itibaren 5 s'lik üst sınır.
+  Yalnız yinelenmesi güvenli çağrılar yinelenir.
+- **Oxigraph** (`SparqlHttpStore`): her isteğin `OXIGRAPH_TIMEOUT_S` (10) saniyesi
+  vardır. Sorgular ulaşılamama, zaman aşımı ve 502/503/504'te yinelenir
+  (`OXIGRAPH_ATTEMPTS`, 3). Güncellemeler yalnız bağlantı reddedildiğinde yinelenir
+  (sunucu isteği hiç görmedi). Zaman aşımına uğrayan bir güncelleme uygulanmış
+  olabilir: yinelenmez, bildirilir. Geçici bir kesintide 503 `store_unavailable`
+  yanıtı `Retry-After: 2` taşır.
+- **bitcoind** (`BitcoindChain`): salt okunur çağrılar (`getblockcount`,
+  `gettransaction`) düğüme ulaşılamadığında yinelenir (`BITCOIND_ATTEMPTS`, 3).
+  İmzalı bir işlemin gönderimi de yinelenir: aynı işlem iki kez gönderilse de tek
+  işlemdir, "zaten zincirde" (-27) gönderilmiş sayılır. Kapının `is_unspent`
+  sorgusu yinelenmez; kapının kendi kısa süresi vardır.
+- **Sonucu bilinmeyen atama:** düğüm imzalı hamleyi aldı ama yanıt vermediyse API
+  `503 chain_outcome_unknown` (`Retry-After: 5`) döner ve imzalı işlemi bilet için
+  saklar (`PendingAssignments`). Hamlenin ücret girdileri kilitli kalır. Aynı istek
+  yinelendiğinde *aynı* işlem yeniden gönderilir ve bilet yazılır; bilet çıktısını
+  ikinci bir yoldan harcayacak yeni bir hamle kurulmaz. Kilit yüksekliği ilk
+  hamleninkidir. Bu sırada bileti başka bir anahtara atama isteği `409
+  assignment_pending` alır. Düğüm saklanan hamleyi reddederse (bir girdisi başka
+  yerde harcandı) girdileri serbest bırakılır ve yeni bir hamle kurulur.
+- **Geçmiş yazılamadı:** zincir hamlesi olduysa istek başarısız sayılmaz. Yoksa
+  çağıran, zaten yapılmış bir hamleyi yinelemeye çalışırdı. PROV-O yazımı
+  `HistoryBacklog`'a girer ve sonraki hamleden önce (ya da `flush` ile) sırayla
+  yazılır. `record_move` idempotenttir: yanıtı kaybolmuş ama uygulanmış bir yazım
+  ikilenmez.
+- Testler: `tests/api/test_retries.py` (politika ve depo) ve
+  `tests/api/test_partial_failures.py`. İkincisi sahte zincir, betikli düğüm ve
+  regtest üzerinde çalışır; regtest'te yanıt kaybolmuş, ister düğüme ulaşmış ister
+  ulaşmamış bir atama tek bir hamleyle biter.
+- Sınır: devir tamamlama (`complete_transfer`) henüz bu kurtarmayı kullanmıyor.
+  Yanıtı kaybolan bir devir 502 döner ve devir isteği `pending` kalır.

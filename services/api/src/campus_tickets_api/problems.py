@@ -103,6 +103,7 @@ ERROR_CODES: dict[str, int] = {
     "method_not_allowed": 405,
     "not_acceptable": 406,
     "already_released": 409,
+    "assignment_pending": 409,
     "event_not_draft": 409,
     "event_not_editable": 409,
     "lock_not_open": 409,
@@ -126,6 +127,7 @@ ERROR_CODES: dict[str, int] = {
     "internal_error": 500,
     "chain_error": 502,
     "store_unavailable": 503,
+    "chain_outcome_unknown": 503,
 }
 
 

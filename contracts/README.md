@@ -38,6 +38,7 @@ tabloya eklenir (`tests/api/test_error_codes.py` ikisini de kaynak koda karşı 
 | 409 | `output_spent`, `ticket_changed` | Biletin zincir çıktısı istekten sonra değişti |
 | 409 | `transfer_pending`, `transfer_not_pending`, `transfer_not_flagged` | Devir isteğinin durumu işleme uymuyor |
 | 409 | `no_lock_height`, `lock_not_open`, `already_released` | Hatıra (CLTV) harcaması henüz/artık yapılamaz |
+| 409 | `assignment_pending` | Bilet için başka bir anahtara atama zincire gönderildi, sonucu bekleniyor |
 | 413 | `payload_too_large` | Gövde 65536 bayttan büyük |
 | 414 | `uri_too_long` | Yol + sorgu 2048 bayttan uzun |
 | 415 | `unsupported_media_type` | Gövde JSON olarak bildirilmemiş (`Content-Type` yok ya da başka) |
@@ -46,7 +47,8 @@ tabloya eklenir (`tests/api/test_error_codes.py` ikisini de kaynak koda karşı 
 | 422 | `invalid_psbt`, `invalid_tx` | İmzalı PSBT ya da ham işlem geçersiz |
 | 500 | `internal_error` | Beklenmeyen hata; ayrıntı verilmez |
 | 502 | `chain_error` | Bitcoin düğümü işlemi reddetti ya da yanıt vermedi |
-| 503 | `store_unavailable` | Oxigraph'a ulaşılamıyor; sonra yeniden deneyin |
+| 503 | `store_unavailable` | Oxigraph'a ulaşılamıyor; sonra yeniden deneyin (`Retry-After` varsa o kadar saniye sonra) |
+| 503 | `chain_outcome_unknown` | Atama imzalanıp gönderildi ama düğüm yanıt vermedi; aynı isteği yineleyin, aynı işlem yeniden gönderilir |
 
 ### Sınırlar ve sayfalama
 

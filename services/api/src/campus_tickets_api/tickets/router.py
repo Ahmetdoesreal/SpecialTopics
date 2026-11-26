@@ -8,7 +8,6 @@ import threading
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from campus_tickets_data.provenance import ProvenanceError
 from campus_tickets_model.iri import ticket_iri
 from fastapi import APIRouter, Body, Path, Query, Request, Response
 
@@ -18,6 +17,7 @@ from campus_tickets_api.chain import ChainError, lock_height_for
 from campus_tickets_api.events.validation import parse_date_time
 from campus_tickets_api.paging import PAGE_HEADERS, describe, page_request, paginate
 from campus_tickets_api.problems import ProblemError, conflict, not_found, validation_failed
+from campus_tickets_api.recovery import PendingAssignment
 from campus_tickets_api.tickets import reissue as reissue_record
 from campus_tickets_api.tickets import souvenir
 from campus_tickets_api.tickets.models import SouvenirStatus, Ticket, TicketReissue
@@ -173,7 +173,14 @@ def _check_assign_body(body: Any) -> str:
     description="The club signs alone; the buyer only provides a public key.",
     response_model=Ticket,
     response_model_exclude_unset=True,
-    responses={404: PROBLEM, 409: PROBLEM, 422: PROBLEM, 502: PROBLEM, **auth_responses()},
+    responses={
+        404: PROBLEM,
+        409: PROBLEM,
+        422: PROBLEM,
+        502: PROBLEM,
+        503: PROBLEM,
+        **auth_responses(),
+    },
     **protected("organizer", openapi_extra=ASSIGN_BODY),
 )
 def assign_ticket(request: Request, ticket_id: TicketId, body: Annotated[Any, Body()]):
@@ -188,15 +195,20 @@ def assign_ticket(request: Request, ticket_id: TicketId, body: Annotated[Any, Bo
                 f"ticket {ticket_id} is {ticket['status']}; "
                 "only unassigned tickets can be assigned",
             )
-        event = state.events.get(ticket["event_id"])
-        ends_at = parse_date_time(event["ends_at"]).timestamp()
-        lock_height = lock_height_for(state.chain.tip_height(), state.clock(), ends_at)
-        try:
-            outpoint = state.chain.assign(ticket["outpoint"], holder_pubkey, lock_height)
-        except ChainError as exc:
-            raise ProblemError(
-                502, "chain_error", "Chain operation failed", detail=str(exc)
-            ) from None
+        outpoint, lock_height = _resume_assignment(state, ticket_id, holder_pubkey)
+        if outpoint is None:
+            event = state.events.get(ticket["event_id"])
+            ends_at = parse_date_time(event["ends_at"]).timestamp()
+            try:
+                lock_height = lock_height_for(state.chain.tip_height(), state.clock(), ends_at)
+                outpoint = state.chain.assign(ticket["outpoint"], holder_pubkey, lock_height)
+            except ChainError as exc:
+                if exc.pending is not None:
+                    state.pending_assignments.put(
+                        ticket_id, PendingAssignment(exc.pending, holder_pubkey, lock_height)
+                    )
+                raise _assign_failed(exc) from None
+        state.pending_assignments.pop(ticket_id)
         updated = state.tickets.update(
             ticket_id,
             outpoint=outpoint,
@@ -208,23 +220,57 @@ def assign_ticket(request: Request, ticket_id: TicketId, body: Annotated[Any, Bo
     return _public(updated)
 
 
+def _resume_assignment(state, ticket_id: str, holder_pubkey: str) -> tuple[str | None, int | None]:
+    """Finish an assignment whose broadcast outcome was unknown (API-06).
+
+    Returns the new outpoint and lock height, or ``(None, None)`` when there is
+    nothing pending (or the node refused the pending move): build a fresh one.
+    """
+    pending = state.pending_assignments.get(ticket_id)
+    if pending is None:
+        return None, None
+    if pending.holder_pubkey != holder_pubkey:
+        raise conflict(
+            "assignment_pending",
+            f"ticket {ticket_id} has an assignment to another key on its way to the chain; "
+            "repeat that assignment to finish it",
+        )
+    try:
+        return state.chain.resume_move(pending.move), pending.lock_height
+    except ChainError as exc:
+        if exc.code != "move_refused":
+            raise _assign_failed(exc) from None
+        log.warning("pending assignment of %s refused, building a new one: %s", ticket_id, exc)
+        state.pending_assignments.pop(ticket_id)
+        return None, None
+
+
+def _assign_failed(exc: ChainError) -> ProblemError:
+    if exc.code == "broadcast_unknown":
+        return ProblemError(
+            503,
+            "chain_outcome_unknown",
+            "Chain outcome unknown",
+            detail=f"{exc}. Repeat the same request: it sends the same transaction.",
+            headers={"Retry-After": "5"},
+        )
+    return ProblemError(502, "chain_error", "Chain operation failed", detail=str(exc))
+
+
 def _record_move(state, kind: str, ticket: dict[str, Any], outpoint: str, holder: str) -> None:
     """Write the move to the PROV-O history (API-05). The chain move already happened,
-    so a history that cannot take it (e.g. a ticket seeded without its mint) is logged,
-    not turned into an error for the caller."""
+    so a history that cannot take it is not an error for the caller: a ticket seeded
+    without its mint is logged, and a store that is down gets the write later (API-06)."""
     txid, _, vout = outpoint.partition(":")
-    try:
-        state.provenance.record_move(
-            kind,
-            txid,
-            mint_outpoint=ticket["id"],
-            spent=ticket["outpoint"],
-            vout=int(vout),
-            holder_pubkey=holder,
-            at=datetime.fromtimestamp(state.clock(), UTC),
-        )
-    except ProvenanceError as exc:
-        log.warning("history of %s not updated: %s", ticket["id"], exc)
+    state.history_backlog.record_move(
+        kind,
+        txid,
+        mint_outpoint=ticket["id"],
+        spent=ticket["outpoint"],
+        vout=int(vout),
+        holder_pubkey=holder,
+        at=datetime.fromtimestamp(state.clock(), UTC),
+    )
 
 
 @router.post(

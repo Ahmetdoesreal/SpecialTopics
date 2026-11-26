@@ -346,7 +346,16 @@ paths:
       security: [{ bearerAuth: [] }]
       x-roles: [organizer]
       summary: Move an unassigned ticket to the buyer's P2WSH(holder + club, CLTV) output
-      description: The club signs alone; the buyer only provides a public key.
+      description: |
+        The club signs alone; the buyer only provides a public key.
+
+        If the node takes the signed move but never answers, the answer is `503
+        chain_outcome_unknown` and the API keeps the signed move (API-06).
+        Repeating the same request sends that same transaction again and then
+        assigns the ticket; it never builds a second move for the ticket. Until
+        then an assignment of the ticket to another key is `409
+        assignment_pending`. A move the chain took is never undone because the
+        history store was down: the history is written when the store is back.
       requestBody:
         required: true
         content:
@@ -368,6 +377,8 @@ paths:
         "422": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/ChainError" }
+        "503": { $ref: "#/components/responses/ChainOutcomeUnknown" }
 
   /tickets/{ticket_id}/reissue:
     parameters:
@@ -919,6 +930,22 @@ components:
             status: 403
             code: role_not_allowed
             detail: This operation needs the organizer role
+    ChainOutcomeUnknown:
+      description: |
+        The signed move was sent but the node did not answer (API-06). Repeat
+        the same request after `Retry-After` seconds; it resends the same
+        transaction.
+      headers:
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
+      content:
+        application/problem+json:
+          schema: { $ref: "./schemas/error.schema.json" }
+          example:
+            type: /problems/chain-outcome-unknown
+            title: Chain outcome unknown
+            status: 503
+            code: chain_outcome_unknown
+            detail: no answer to the assignment; repeat the same request
     StoreUnavailable:
       description: |
         The RDF store (Oxigraph) cannot be reached; retry later. The API has

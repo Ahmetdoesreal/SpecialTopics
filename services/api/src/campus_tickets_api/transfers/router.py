@@ -22,7 +22,6 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Any
 
-from campus_tickets_data.provenance import ProvenanceError
 from fastapi import APIRouter, Body, Path, Query, Request, Response
 
 from campus_tickets_api.auth import auth_responses, protected
@@ -268,19 +267,17 @@ def _complete(state, transfer: dict[str, Any], ticket: dict[str, Any], signed: s
         transfer_count=ticket.get("transfer_count", 0) + 1,
     )
     txid, _, vout = outpoint.partition(":")
-    try:
-        state.provenance.record_move(
-            "transfer",
-            txid,
-            mint_outpoint=ticket["id"],
-            spent=transfer["_outpoint"],
-            vout=int(vout),
-            holder_pubkey=transfer["to_pubkey"],
-            at=datetime.fromtimestamp(state.clock(), UTC),
-            price=Decimal(transfer["price"]),
-        )
-    except ProvenanceError as exc:
-        log.warning("history of %s not updated: %s", ticket["id"], exc)
+    # API-06: a store that is down gets the history write later, not the caller an error.
+    state.history_backlog.record_move(
+        "transfer",
+        txid,
+        mint_outpoint=ticket["id"],
+        spent=transfer["_outpoint"],
+        vout=int(vout),
+        holder_pubkey=transfer["to_pubkey"],
+        at=datetime.fromtimestamp(state.clock(), UTC),
+        price=Decimal(transfer["price"]),
+    )
     return state.transfers.update(
         transfer["id"], status="completed", txid=txid, completed_at=at, _signed_psbt=None
     )
