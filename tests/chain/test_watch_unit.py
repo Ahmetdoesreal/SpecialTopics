@@ -27,17 +27,47 @@ def test_starts_at_the_tip_and_scans_each_block_once():
     assert "getblock" not in node.calls
 
 
-def test_rbf_replacement_is_reported_and_a_dropped_spend_forgotten():
+def test_rbf_replacement_is_reported_and_a_dropped_spend_too():
     node = FakeNode()
     watcher = SpendWatcher(node, [TICKET, OTHER])
     node.mempool[TICKET] = "11" * 32
     assert [e.spending_txid for e in watcher.poll()] == ["11" * 32]
     node.mempool[TICKET] = "22" * 32  # fee bump replaced it
     assert [(e.kind, e.spending_txid) for e in watcher.poll()] == [("mempool", "22" * 32)]
-    del node.mempool[TICKET]  # evicted
-    assert watcher.poll() == []
+    del node.mempool[TICKET]  # evicted (DATA-06: reported, so the store stops waiting for it)
+    assert [(e.kind, e.spending_txid) for e in watcher.poll()] == [("dropped", "22" * 32)]
+    assert watcher.poll() == []  # once
     node.mempool[TICKET] = "22" * 32  # rebroadcast: worth reporting again
-    assert len(watcher.poll()) == 1
+    assert [e.kind for e in watcher.poll()] == ["mempool"]
+
+
+def test_a_spend_mined_from_the_mempool_is_confirmed_not_dropped():
+    node = FakeNode()
+    watcher = SpendWatcher(node, [TICKET])
+    node.mempool[TICKET] = "11" * 32
+    watcher.poll()
+    del node.mempool[TICKET]
+    node.add_block(spends=[(TICKET, "11" * 32)])
+    assert [e.kind for e in watcher.poll()] == ["confirmed"]
+
+
+def test_a_spend_never_seen_in_the_mempool_is_not_dropped():
+    node = FakeNode()
+    watcher = SpendWatcher(node, [TICKET])
+    assert watcher.poll() == []
+    assert [e.kind for e in watcher.poll()] == []
+
+
+def test_a_reorged_spend_back_in_the_mempool_can_be_dropped_later():
+    node = FakeNode(tip=100)
+    watcher = SpendWatcher(node, [TICKET])
+    node.add_block(spends=[(TICKET, "11" * 32)])
+    watcher.poll()
+    node.reorg(from_height=101, branch="fork")
+    node.mempool[TICKET] = "11" * 32  # the node puts the spend back in its mempool
+    assert [e.kind for e in watcher.poll()] == ["reorged", "mempool"]
+    del node.mempool[TICKET]
+    assert [(e.kind, e.spending_txid) for e in watcher.poll()] == [("dropped", "11" * 32)]
 
 
 def test_reorg_unwinds_to_the_fork_and_rescans():
