@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 import pytest
 from campus_tickets_data import TicketOutputRepository, TicketStore, UtxoSync
@@ -20,6 +21,7 @@ ORG = URIRef("https://campus-tickets.example/org/music-club")
 EVENT = event_iri("spring-fest-2027")
 ALICE, BOB = "02" + "11" * 32, "03" + "22" * 32
 BLOCK = "00" * 31 + "01"
+SEEN = datetime(2027, 5, 14, 18, 0, tzinfo=UTC)  # the sync's clock: pending spends are seen now
 
 
 @dataclass(frozen=True)
@@ -54,7 +56,7 @@ def store() -> TicketStore:
 
 @pytest.fixture
 def sync(store) -> UtxoSync:
-    return UtxoSync(store)
+    return UtxoSync(store, clock=SEEN.timestamp)
 
 
 def test_everything_unconfirmed_is_watched(sync):
@@ -71,7 +73,7 @@ def test_mempool_then_confirmation_of_a_recorded_move(sync):
     assert pending.action == "pending"
     assert pending.ticket == Outpoint(MINT, 0)
     assert pending.current == Outpoint(ASSIGN, 0)
-    assert sync.state(f"{MINT}:0") == ChainState(Outpoint(MINT, 0), "pending", ASSIGN)
+    assert sync.state(f"{MINT}:0") == ChainState(Outpoint(MINT, 0), "pending", ASSIGN, seen_at=SEEN)
 
     done = sync.apply(confirmed(f"{MINT}:0", ASSIGN))
     assert done.action == "confirmed"
