@@ -2,7 +2,7 @@
 // read the gate's challenge, sign it with the holder key, build the response.
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex, concatBytes, utf8ToBytes } from "@noble/hashes/utils.js";
+import { bytesToHex, concatBytes, hexToBytes, utf8ToBytes } from "@noble/hashes/utils.js";
 import { deriveHolderKey } from "../keys/keys.js";
 
 export const GATE_TAG = "campus-tickets/gate/v1";
@@ -21,6 +21,9 @@ const OUTPOINT = /^[0-9a-f]{64}:[0-9]{1,10}$/;
 const NONCE = /^[0-9a-f]{64}$/;
 const MESSAGE_FIELDS = ["event_id", "gate_id", "ticket_id", "outpoint", "nonce", "issued_at", "expires_at"];
 const CHALLENGE_KEYS = ["v", "type", "event_id", "gate_id", "nonce", "issued_at", "expires_at"];
+const RESPONSE_KEYS = [...CHALLENGE_KEYS, "ticket_id", "outpoint", "pubkey", "sig"];
+const PUBKEY = /^0[23][0-9a-f]{64}$/;
+const SIG = /^[0-9a-f]{128}$/;
 
 const isUnixSeconds = (value) => Number.isSafeInteger(value) && value >= 0;
 
@@ -134,6 +137,44 @@ export function signGateResponse(challenge, ticket, privateKey) {
 }
 
 /**
+ * The checks the gate makes on an answer without its own state (section 6,
+ * steps 1, 2 and 6): version, shape, low-S signature over the tagged digest by
+ * the answer's own key. Same reasons as the API: { ok: true } or { ok: false,
+ * reason: "unsupported_version" | "malformed" | "bad_signature" } (WALLET-09).
+ */
+export function verifyGateResponse(response) {
+  if (response === null || typeof response !== "object" || Array.isArray(response)) {
+    return { ok: false, reason: "malformed" };
+  }
+  if (response.v !== MESSAGE_VERSION) return { ok: false, reason: "unsupported_version" };
+  const shaped =
+    Object.keys(response).length === RESPONSE_KEYS.length &&
+    RESPONSE_KEYS.every((key) => key in response) &&
+    response.type === "gate-response" &&
+    SLUG.test(response.event_id) &&
+    SLUG.test(response.gate_id) &&
+    OUTPOINT.test(response.ticket_id) &&
+    OUTPOINT.test(response.outpoint) &&
+    NONCE.test(response.nonce) &&
+    isUnixSeconds(response.issued_at) &&
+    isUnixSeconds(response.expires_at) &&
+    PUBKEY.test(response.pubkey) &&
+    SIG.test(response.sig);
+  if (!shaped) return { ok: false, reason: "malformed" };
+  let valid = false;
+  try {
+    valid = secp256k1.verify(hexToBytes(response.sig), messageDigest(response), hexToBytes(response.pubkey), {
+      prehash: false,
+      lowS: true,
+      format: "compact",
+    });
+  } catch {
+    valid = false;
+  }
+  return valid ? { ok: true } : { ok: false, reason: "bad_signature" };
+}
+
+/**
  * Load the holder key from the wallet store just for one signature, then wipe it.
  * The challenge is checked first (version, window, expiry at `now`): the key is
  * never loaded for a challenge the gate would refuse.
@@ -146,7 +187,10 @@ export async function signWithWallet(store, challenge, ticket, { now = Date.now 
   const { privateKey, publicKey } = await deriveHolderKey(record.mnemonic, { path: record.path });
   try {
     if (publicKey !== record.publicKey) throw new Error("stored wallet key does not match its phrase");
-    return signGateResponse(challenge, ticket, privateKey);
+    const response = signGateResponse(challenge, ticket, privateKey);
+    // WALLET-09: never show an answer the gate would refuse for its form or signature.
+    if (!verifyGateResponse(response).ok) throw new ChallengeError("sign_failed");
+    return response;
   } finally {
     privateKey.fill(0);
   }
