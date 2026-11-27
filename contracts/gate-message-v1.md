@@ -106,3 +106,34 @@ kullanılamaz (ve tersi).
 7. Bilet daha önce kullanılmamış, değilse `already_used` (ilk giriş saati döner).
 
 Red sebepleri `schemas/gate-response.schema.json` içindeki `GateVerifyResult.reason` enum'u ile aynıdır.
+
+## 7. Kompakt yanıt QR'ı (GATE-06)
+
+§5'teki JSON yanıt yaklaşık 560 bayttır: 93 modüllük (sessiz bölgeyle 101) bir
+sürüm 17 QR. Kapının en yavaş ve en zor okuduğu şey budur. Yanıtın yarısı kapının
+kendi challenge'ında zaten vardır (`event_id`, `gate_id`, `issued_at`,
+`expires_at`). Cüzdan bu yüzden QR'da yalnız kapının bilemeyeceği alanları,
+bayt olarak taşır:
+
+| Bayt | Alan |
+| --- | --- |
+| 0–31 | `nonce` |
+| 32–63, 64–67 | `ticket_id`: txid, vout (4 bayt, big-endian) |
+| 68–99, 100–103 | `outpoint`: txid, vout |
+| 104–136 | `pubkey` (33 bayt, sıkıştırılmış) |
+| 137–200 | `sig` (64 bayt, `r‖s`) |
+
+QR metni `CTG1:` + base45(bu 201 bayt) olur (RFC 9285), toplam 307 karakter.
+Hepsi QR'ın alfanümerik kümesindedir, bu yüzden kod alfanümerik kipte, M
+düzeyinde sürüm 10'dur: 57 modül (sessiz bölgeyle 65). Aynı piksel/modül için
+ekranda ve kamerada kenar başına %36 daha az yer kaplar.
+
+Kapı `nonce` ile gösterdiği challenge'ı bulur ve §5'teki tam yanıtı onun
+alanlarıyla kurar. API'ye ve çevrimdışı doğrulamaya giden budur. İmzalanan mesaj
+(§2) değişmez; kompakt biçim yalnız taşıma biçimidir. Kapının bilmediği bir
+nonce için yanıt kurulamaz ve "eski bir QR için" diye reddedilir. Bozuk okunan
+bir metin (base45 değil, 201 bayt değil) `malformed` sayılır. Kapı JSON yanıtı
+da okumaya devam eder.
+
+Test vektörleri: `test-vectors/gate-v1.json` → `compact` (her `valid` yanıtın
+QR metni) ve `compact_invalid`.
