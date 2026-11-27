@@ -1,0 +1,190 @@
+{
+  "format": "gate-message-v1",
+  "source": "apps/wallet signWithWallet (contracts/tools/gen_wallet_vectors.mjs)",
+  "note": "The phrase is the BIP39 test phrase: TEST ONLY. Never fund its keys.",
+  "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+  "path": "m/84'/1'/0'/0/0",
+  "pubkey": "02e7ab2537b5d49e970309aae06e9e49f36ce1c9febbd44ec8e0d1cca0b4f9c319",
+  "cases": [
+    {
+      "description": "a typical gate: 60 s window, first mint output, not yet transferred",
+      "challenge": {
+        "v": 1,
+        "type": "gate-challenge",
+        "event_id": "bahar-senligi-2027",
+        "gate_id": "kuzey-1",
+        "nonce": "3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c",
+        "issued_at": 1810000000,
+        "expires_at": 1810000060
+      },
+      "ticket": {
+        "id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1:0",
+        "outpoint": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2:0"
+      },
+      "response": {
+        "v": 1,
+        "type": "gate-response",
+        "event_id": "bahar-senligi-2027",
+        "gate_id": "kuzey-1",
+        "ticket_id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1:0",
+        "outpoint": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2:0",
+        "nonce": "3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c",
+        "issued_at": 1810000000,
+        "expires_at": 1810000060,
+        "pubkey": "02e7ab2537b5d49e970309aae06e9e49f36ce1c9febbd44ec8e0d1cca0b4f9c319",
+        "sig": "219ab61e984cced2e7af12344b9529cf6fad48eaf1ceddfcca6c79fcf33527d505c064733c6cbbf771e0d8044217def91048e6941d9ff31b84377019c7d9ff9c"
+      },
+      "qr_text": "CTG1:UR7UR7UR7UR7UR7UR7UR7UR7UR7UR7UR7UR7UR7UR7UR7UR7MJKMJKMJKMJKMJKMJKMJKMJKMJKMJKMJKMJKMJKMJKMJKMJK000000QQMQQMQQMQQMQQMQQMQQMQQMQQMQQMQQMQQMQQMQQMQQMQQM000000NG0SSL-17P*Q44J:91YGSL0K YULOS69WZ$QYHPNNQAEK*PV/736PJ2*3.V9 TQ/5MMR6P%I3AQZ+LPVT$6Q4/V4WD0:VHW6%-QMEOPPEPXDUCV5JSAO0Z03+LVW99RWI.9KOL3H07TB37PRL3"
+    },
+    {
+      "description": "the longest ids the format allows, upper case and underscores",
+      "challenge": {
+        "v": 1,
+        "type": "gate-challenge",
+        "event_id": "Konser_2027-Konser_2027-Konser_2027-Konser_2027-Konser_2027-ABCD",
+        "gate_id": "G_99999999999999999999999999999999999999999999999999999999999999",
+        "nonce": "0000000000000000000000000000000000000000000000000000000000000000",
+        "issued_at": 1810000000,
+        "expires_at": 1810000060
+      },
+      "ticket": {
+        "id": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3:299",
+        "outpoint": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4:0"
+      },
+      "response": {
+        "v": 1,
+        "type": "gate-response",
+        "event_id": "Konser_2027-Konser_2027-Konser_2027-Konser_2027-Konser_2027-ABCD",
+        "gate_id": "G_99999999999999999999999999999999999999999999999999999999999999",
+        "ticket_id": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3:299",
+        "outpoint": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4:0",
+        "nonce": "0000000000000000000000000000000000000000000000000000000000000000",
+        "issued_at": 1810000000,
+        "expires_at": 1810000060,
+        "pubkey": "02e7ab2537b5d49e970309aae06e9e49f36ce1c9febbd44ec8e0d1cca0b4f9c319",
+        "sig": "d036b87b84651b4b5c5523f8ee8cb749680528e88159a199d7208b0f85d682226667eaf956213c650e4510bd5bb1c610f97473bb6c60c9c25ab6b3013bb30945"
+      },
+      "qr_text": "CTG1:000000000000000000000000000000000000000000000000UXOUXOUXOUXOUXOUXOUXOUXOUXOUXOUXOUXOUXOUXOUXOUXO000T60Y+QY+QY+QY+QY+QY+QY+QY+QY+QY+QY+QY+QY+QY+QY+QY+Q000000NG0SSL-17P*Q44J:91YGSL0K YULOS69WZ$QYHPNNQAEK*PV%B3D-6URF8ZCWN9FYA6LVNZHRC9FT0VHT+EB8KJ654D/1E5RVF476DKNV394+YC+W8A.NFLMP62LWEAVNRACTPOG4N070NSMO1"
+    },
+    {
+      "description": "the longest window (120 s) and a ten-digit vout",
+      "challenge": {
+        "v": 1,
+        "type": "gate-challenge",
+        "event_id": "caz-gecesi",
+        "gate_id": "south-2",
+        "nonce": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "issued_at": 1810000100,
+        "expires_at": 1810000220
+      },
+      "ticket": {
+        "id": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5:4294967295",
+        "outpoint": "f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6:1"
+      },
+      "response": {
+        "v": 1,
+        "type": "gate-response",
+        "event_id": "caz-gecesi",
+        "gate_id": "south-2",
+        "ticket_id": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5:4294967295",
+        "outpoint": "f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6:1",
+        "nonce": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "issued_at": 1810000100,
+        "expires_at": 1810000220,
+        "pubkey": "02e7ab2537b5d49e970309aae06e9e49f36ce1c9febbd44ec8e0d1cca0b4f9c319",
+        "sig": "f2835f1954c621738f71802ed0c13237cc9d9615592e73ca77693e8487c1e51e5e44944187323a625090c0505e93813c5c11a49a19050366d568bc77cc84a7e4"
+      },
+      "qr_text": "CTG1:FGWFGWFGWFGWFGWFGWFGWFGWFGWFGWFGWFGWFGWFGWFGWFGW%2T%2T%2T%2T%2T%2T%2T%2T%2T%2T%2T%2T%2T%2T%2T%2TFGWFGW.9V.9V.9V.9V.9V.9V.9V.9V.9V.9V.9V.9V.9V.9V.9V.9V000100NG0SSL-17P*Q44J:91YGSL0K YULOS69WZ$QYHPNNQAEK*PVRC3GRG49362PIREVFEE-53JOJ27M-JKV2B*5 QPWDD.XG2NOY$36U8ZC8XF6DJCLDI97A6TIHS7GA2TLJNS000D$ADN6FTYG35"
+    },
+    {
+      "description": "the shortest window (1 s)",
+      "challenge": {
+        "v": 1,
+        "type": "gate-challenge",
+        "event_id": "kisa",
+        "gate_id": "g",
+        "nonce": "7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e",
+        "issued_at": 1810000300,
+        "expires_at": 1810000301
+      },
+      "ticket": {
+        "id": "1717171717171717171717171717171717171717171717171717171717171717:3",
+        "outpoint": "2828282828282828282828282828282828282828282828282828282828282828:0"
+      },
+      "response": {
+        "v": 1,
+        "type": "gate-response",
+        "event_id": "kisa",
+        "gate_id": "g",
+        "ticket_id": "1717171717171717171717171717171717171717171717171717171717171717:3",
+        "outpoint": "2828282828282828282828282828282828282828282828282828282828282828:0",
+        "nonce": "7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e",
+        "issued_at": 1810000300,
+        "expires_at": 1810000301,
+        "pubkey": "02e7ab2537b5d49e970309aae06e9e49f36ce1c9febbd44ec8e0d1cca0b4f9c319",
+        "sig": "1dd39b3fef7965c3601943f121a1902e4a3edb9153d0f9cde8a658ba5a320e7519197eb7da00901efd228d7793a6444849c579143af15c5f7c06edd421e0a77d"
+      },
+      "qr_text": "CTG1:R:FR:FR:FR:FR:FR:FR:FR:FR:FR:FR:FR:FR:FR:FR:FR:FG-2G-2G-2G-2G-2G-2G-2G-2G-2G-2G-2G-2G-2G-2G-2G-2000300K35K35K35K35K35K35K35K35K35K35K35K35K35K35K35K35000000NG0SSL-17P*Q44J:91YGSL0K YULOS69WZ$QYHPNNQAEK*PV*73 XQW38RFFLVOW83YLU5JKF%5Q.7XGI$IQH1QE1L6PNYE67 E1A3-AN930D-3PG4B5F*0LA69I/O3P23NU93CI*0Z Q1ISZ2"
+    },
+    {
+      "description": "a ticket that was never moved: outpoint equals the mint outpoint",
+      "challenge": {
+        "v": 1,
+        "type": "gate-challenge",
+        "event_id": "bahar-senligi-2027",
+        "gate_id": "kuzey-1",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "issued_at": 1810000400,
+        "expires_at": 1810000460
+      },
+      "ticket": {
+        "id": "3939393939393939393939393939393939393939393939393939393939393939:7",
+        "outpoint": "3939393939393939393939393939393939393939393939393939393939393939:7"
+      },
+      "response": {
+        "v": 1,
+        "type": "gate-response",
+        "event_id": "bahar-senligi-2027",
+        "gate_id": "kuzey-1",
+        "ticket_id": "3939393939393939393939393939393939393939393939393939393939393939:7",
+        "outpoint": "3939393939393939393939393939393939393939393939393939393939393939:7",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "issued_at": 1810000400,
+        "expires_at": 1810000460,
+        "pubkey": "02e7ab2537b5d49e970309aae06e9e49f36ce1c9febbd44ec8e0d1cca0b4f9c319",
+        "sig": "9bde486b1eb8f61871acd3762a3b1a8a764c6e479aba90c5ec09ed2695b1790823a453b157d6c86b975797e2872ffaca2c06e66dd9d1cccb302fc6262ad2bf6f"
+      },
+      "qr_text": "CTG1:0JB0JB0JB0JB0JB0JB0JB0JB0JB0JB0JB0JB0JB0JB0JB0JBOA7OA7OA7OA7OA7OA7OA7OA7OA7OA7OA7OA7OA7OA7OA7OA7000700OA7OA7OA7OA7OA7OA7OA7OA7OA7OA7OA7OA7OA7OA7OA7OA7000700NG0SSL-17P*Q44J:91YGSL0K YULOS69WZ$QYHPNNQAEK*PVUA3O4SHODAHN2438%LA.EAL7VMH T9F29FQN/0PLB1M*4SJMD11$YK*IM*6R3RDD3BVSS.266PPB*0-*DNNQ-UPZ165$4-SQL2"
+    },
+    {
+      "description": "a date past 2038 (Unix seconds above 2^31)",
+      "challenge": {
+        "v": 1,
+        "type": "gate-challenge",
+        "event_id": "gelecek",
+        "gate_id": "kuzey-1",
+        "nonce": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+        "issued_at": 4102444800,
+        "expires_at": 4102444860
+      },
+      "ticket": {
+        "id": "4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a:0",
+        "outpoint": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b:2"
+      },
+      "response": {
+        "v": 1,
+        "type": "gate-response",
+        "event_id": "gelecek",
+        "gate_id": "kuzey-1",
+        "ticket_id": "4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a:0",
+        "outpoint": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b:2",
+        "nonce": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+        "issued_at": 4102444800,
+        "expires_at": 4102444860,
+        "pubkey": "02e7ab2537b5d49e970309aae06e9e49f36ce1c9febbd44ec8e0d1cca0b4f9c319",
+        "sig": "eaeec9404de332a9509222948e893aaf9c3b44010daf74f3ebe7f52577f3274b214830ba07d6e84f2ffbac03a813c783a9366c448964133673c35b668b938b8b"
+      },
+      "qr_text": "CTG1:OGOOGOOGOOGOOGOOGOOGOOGOOGOOGOOGOOGOOGOOGOOGOOGOSH9SH9SH9SH9SH9SH9SH9SH9SH9SH9SH9SH9SH9SH9SH9SH9000000WOBWOBWOBWOBWOBWOBWOBWOBWOBWOBWOBWOBWOBWOBWOBWOB000200NG0SSL-17P*Q44J:91YGSL0K YULOS69WZ$QYHPNNQAEK*PVJC3J8U 58MWS9ILFLI5ZIUFH19M7M7:5068MS$UQET6X4CXUIM9U59DNNQ7RL0AX V K0NM20TGR*6+T8ETCY*6GVOG/CGTI43"
+    }
+  ]
+}

@@ -11,6 +11,7 @@ dosyalara uyar; bir uyuşmazlık olduğunda bu dizindeki tanım geçerlidir.
 | `schemas/gate-*.schema.json` | Gate challenge, yanıt, doğrulama sonucu ve offline bilet listesi |
 | `bitcoin-params.json` | Çıktı değeri (1000 sat), dust limitleri, CLTV (`event_end_block + 288`), resale kuralları |
 | `test-vectors/` | Diller arası ortak test vektörleri |
+| `test-vectors/wallet-gate-v1.json` | Cüzdanın kendi koduyla imzaladığı gate yanıtları (WALLET-09; `node contracts/tools/gen_wallet_vectors.mjs`); API `tests/api/test_wallet_vectors.py` ile hepsini kabul eder |
 | `tests/` | Sözleşmelerin kendi doğrulama testleri (pytest + vitest) |
 
 Bu dizini değiştirme yetkisi `INFRA-*` (ilk sürüm) ve `API-*` görevlerindedir.
