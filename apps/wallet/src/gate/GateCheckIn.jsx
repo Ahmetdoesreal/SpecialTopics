@@ -1,4 +1,4 @@
-import { Button, Card, Notice, QrCode, QrScanner, qrMatrix } from "@campus-tickets/ui";
+import { Button, Card, Notice, QrCode, QrScanner, encodeCompactResponse, qrMatrix } from "@campus-tickets/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { readChallenge } from "./gateMessage.js";
 import { CAMERA_TEXT, useCameraStream } from "./useCameraStream.js";
@@ -47,17 +47,21 @@ export function ResponseQr({ response, now, onDone, onRescan, wakeLock }) {
   const secondsLeft = useSecondsLeft(response.expires_at, now);
   // `wakeLock` (tests): a stand-in for navigator.wakeLock.
   const screenLock = useWakeLock(secondsLeft > 0, wakeLock === undefined ? undefined : { wakeLock });
+  // GATE-06: the QR carries the compact answer (57 modules instead of 93); the
+  // gate rebuilds the full one from its own challenge. data-payload keeps the full
+  // signed answer for tests and support.
   const payload = JSON.stringify(response);
-  const extent = useMemo(() => qrMatrix(payload).length + 2 * QR_MARGIN, [payload]);
+  const qrText = useMemo(() => encodeCompactResponse(response), [response]);
+  const extent = useMemo(() => qrMatrix(qrText).length + 2 * QR_MARGIN, [qrText]);
   const panel = useRef(null);
   const size = useFittedQrSize(panel, extent, { fallback: RESPONSE_QR_SIZE, max: RESPONSE_QR_SIZE });
   return (
-    <div className="wallet__response" data-payload={payload}>
+    <div className="wallet__response" data-payload={payload} data-qr={qrText}>
       {secondsLeft > 0 ? (
         <>
           <p className="wallet__hint">Bu QR&apos;ı kapıdaki görevliye gösterin.</p>
           <div className="wallet__qr wallet__qr--gate" ref={panel}>
-            <QrCode value={payload} label="Giriş yanıtı QR kodu" size={size} margin={QR_MARGIN} />
+            <QrCode value={qrText} label="Giriş yanıtı QR kodu" size={size} margin={QR_MARGIN} />
           </div>
           <p
             className={`wallet__countdown${secondsLeft <= COUNTDOWN_SOON_S ? " wallet__countdown--soon" : ""}`}
