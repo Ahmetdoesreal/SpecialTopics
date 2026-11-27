@@ -179,3 +179,34 @@
 .gate-entries__what {
   color: var(--ct-color-text-muted);
 }
+
+/* GATE-06: check-in timing */
+.gate__timing {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.gate__timing th,
+.gate__timing td {
+  padding: var(--ct-space-xs, 4px) var(--ct-space-sm);
+  text-align: right;
+  border-bottom: 1px solid var(--ct-color-border, #d0d5dd);
+}
+
+.gate__timing th[scope="row"],
+.gate__timing thead th:first-child {
+  text-align: left;
+}
+
+.gate__timing tr[data-phase="total"] {
+  font-weight: 600;
+}
+
+.gate__timing tr[data-slow="true"] td {
+  color: var(--ct-color-danger, #b42318);
+}
+
+.gate__timing-summary {
+  margin: 0 0 var(--ct-space-sm);
+}

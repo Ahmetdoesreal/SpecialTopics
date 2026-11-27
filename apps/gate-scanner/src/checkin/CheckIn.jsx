@@ -19,6 +19,8 @@ import {
 import { useChallenge } from "./useChallenge.js";
 import { maskToken, normalizeToken } from "../auth/gateToken.js";
 import { ApiError, NetworkError } from "../api/gateApi.js";
+import { createCheckinTiming, summarize } from "../timing/checkinTiming.js";
+import { TimingCard } from "../timing/TimingCard.jsx";
 
 /** What the operator reads when the API refuses the device token (GATE-05). */
 export const AUTH_TEXT = Object.freeze({
@@ -28,6 +30,41 @@ export const AUTH_TEXT = Object.freeze({
 
 const SLUG = /^[A-Za-z0-9_-]{1,64}$/;
 const SETTINGS_KEY = "campus-tickets-gate-settings";
+const TIMING_KEY = "campus-tickets-gate-timing";
+
+/** GATE-06: the timing card is on with `?timing` in the URL or when switched on here. */
+export function loadTimingSetting(storage = globalThis.localStorage, search = globalThis.location?.search) {
+  if (new URLSearchParams(search ?? "").has("timing")) return true;
+  try {
+    return storage?.getItem(TIMING_KEY) === "on";
+  } catch {
+    return false;
+  }
+}
+
+function saveTimingSetting(on, storage) {
+  try {
+    if (on) storage?.setItem(TIMING_KEY, "on");
+    else storage?.removeItem(TIMING_KEY);
+  } catch {
+    // the setting only lasts this visit
+  }
+}
+
+function nextPaint(callback) {
+  if (typeof globalThis.requestAnimationFrame === "function") globalThis.requestAnimationFrame(() => callback());
+  else setTimeout(callback, 0);
+}
+
+function downloadJson(data, filename) {
+  const url = globalThis.URL?.createObjectURL?.(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  if (!url) return;
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  globalThis.URL.revokeObjectURL?.(url);
+}
 
 export function loadSettings(storage = globalThis.localStorage) {
   try {
@@ -162,6 +199,24 @@ function ChallengeStation({
   const [scan, setScan] = useState(() => loadScanSettings(storage));
   const firstSight = useMemo(() => createRepeatFilter(), []);
   const [entries, setEntries] = useState(() => loadEntryLog(storage, settings.eventId, settings.gateId));
+  // GATE-06: every check-in is timed (a few numbers in memory); the card shows them on request.
+  const [timingOn, setTimingOn] = useState(() => loadTimingSetting(storage));
+  const [timingRecords, setTimingRecords] = useState([]);
+  const timing = useMemo(() => createCheckinTiming({ onChange: setTimingRecords }), []);
+  const shown = useRef(null); // { handle, outcome } of the result being rendered
+  useEffect(() => {
+    if (!timingOn) return undefined;
+    globalThis.campusGateTiming = timing; // read by the e2e timing run
+    return () => {
+      if (globalThis.campusGateTiming === timing) delete globalThis.campusGateTiming;
+    };
+  }, [timingOn, timing]);
+  useEffect(() => {
+    const pending = shown.current;
+    if (!pending) return;
+    shown.current = null;
+    nextPaint(() => timing.finish(pending.handle, pending.outcome));
+  }, [result, timing]);
 
   function toggleContinuous() {
     const next = { continuous: !scan.continuous };
@@ -169,7 +224,8 @@ function ChallengeStation({
     setScan(next);
   }
 
-  function setResult(next) {
+  function setResult(next, handle = null) {
+    if (handle) shown.current = { handle, outcome: next.reason ?? next.kind };
     setResultState(next);
     feedback.play(feedbackKind(next));
     setEntries((log) => {
@@ -193,9 +249,10 @@ function ChallengeStation({
     }
   }
 
-  async function handleDecode(text) {
+  async function handleDecode(text, { frameAt = null } = {}) {
     if (busy.current || !challenge.challenge) return;
     if (!firstSight(text)) return; // the same screen is still in front of the camera
+    const handle = timing.begin(frameAt);
     const parsed = parseGateResponse(text, challenge.challenge);
     if (!parsed.ok) {
       const reason =
@@ -205,19 +262,22 @@ function ChallengeStation({
         reason === "nonce_reused"
           ? { kind: "rejected", ticketId: parsed.ticketId, reason }
           : { kind: "local", reason },
+        handle,
       );
       return;
     }
     if (challengeExpired(challenge.challenge, clock())) {
       // Signed in time but shown too late: the server would refuse it as well.
-      setResult({ kind: "local", reason: "challenge_expired" });
+      setResult({ kind: "local", reason: "challenge_expired" }, handle);
       challenge.refresh();
       return;
     }
     history.current = markAnswered(history.current, parsed.response.nonce);
     busy.current = true;
     try {
+      timing.mark(handle, "sent");
       const verdict = await verdictFor(parsed.response);
+      timing.mark(handle, "answered");
       setResult(
         verdict.result === "accepted"
           ? {
@@ -233,10 +293,12 @@ function ChallengeStation({
               firstCheckinAt: verdict.first_checkin_at,
               offline: Boolean(verdict.offline),
             },
+        handle,
       );
     } catch (error) {
+      timing.mark(handle, "answered");
       const auth = error instanceof ApiError && AUTH_TEXT[error.status];
-      setResult(auth ? { kind: "auth", status: error.status } : { kind: "error" });
+      setResult(auth ? { kind: "auth", status: error.status } : { kind: "error" }, handle);
     } finally {
       busy.current = false;
       challenge.refresh();
@@ -306,6 +368,16 @@ function ChallengeStation({
           <Button variant="secondary" aria-pressed={scan.continuous} onClick={toggleContinuous}>
             {scan.continuous ? "Sürekli tarama" : "Tek tek tarama"}
           </Button>
+          <Button
+            variant="secondary"
+            aria-pressed={timingOn}
+            onClick={() => {
+              saveTimingSetting(!timingOn, storage);
+              setTimingOn(!timingOn);
+            }}
+          >
+            Zamanlama ölçümü
+          </Button>
         </div>
       </Card>
       <ResultScreen result={result} onDismiss={() => setResultState(null)} holdMs={holdMs} />
@@ -319,6 +391,13 @@ function ChallengeStation({
         nowMs={clock()}
         onReset={() => setEntries(clearEntryLog(storage, settings.eventId, settings.gateId))}
       />
+      {timingOn && (
+        <TimingCard
+          summary={summarize(timingRecords)}
+          onClear={timing.clear}
+          onExport={() => downloadJson(timing.export(), `kapi-zamanlama-${settings.gateId}.json`)}
+        />
+      )}
       <OfflineListCard {...offlineList} />
     </div>
   );

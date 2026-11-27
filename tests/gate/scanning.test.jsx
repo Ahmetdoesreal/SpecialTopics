@@ -246,7 +246,9 @@ describe("camera view", () => {
     const frame = qrFrame(TEXT, { dark: 15, light: 55 });
     await openCamera(fakeTrack({}), { capture: () => frame, onDecode });
     await act(() => vi.advanceTimersByTimeAsync(100));
-    expect(onDecode).toHaveBeenCalledWith(TEXT);
+    // GATE-06: the capture time of the frame comes from the gate's own capture,
+    // which this test replaces, so there is none here.
+    expect(onDecode).toHaveBeenCalledWith(TEXT, { frameAt: null });
     expect(screen.getByText("Taranıyor…")).toBeTruthy();
   });
 

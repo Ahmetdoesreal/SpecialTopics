@@ -120,7 +120,8 @@ export function createGateScan({ decode, now = () => globalThis.performance.now(
   let read = 0;
   let lastTime = null;
   let startedAt = null;
-  const stats = { reads: 0, skipped: 0, center: 0, full: 0, found: { center: 0, full: 0 } };
+  // lastFrameAt (GATE-06): when the frame of the last successful read was captured.
+  const stats = { reads: 0, skipped: 0, center: 0, full: 0, found: { center: 0, full: 0 }, lastFrameAt: null };
   let lastKind = null;
 
   function capture(video, canvas) {
@@ -147,6 +148,7 @@ export function createGateScan({ decode, now = () => globalThis.performance.now(
   function timedDecode(imageData) {
     if (!imageData) return null;
     const text = decode(imageData);
+    if (text !== null && text !== undefined) stats.lastFrameAt = startedAt;
     if (startedAt !== null) {
       tuning.record(now() - startedAt);
       startedAt = null;

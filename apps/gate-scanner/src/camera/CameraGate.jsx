@@ -54,7 +54,8 @@ function LiveCamera({ stream, onDecode, onStop, paused, decode, scannerProps }) 
         <QrScanner
           stream={stream}
           label="Bilet tarayıcı kamera görüntüsü"
-          onDecode={onDecode}
+          // GATE-06: the capture time of the frame lets the gate time the whole check-in.
+          onDecode={(text) => onDecode(text, { frameAt: scan.stats.lastFrameAt })}
           active={!paused}
           capture={scan.capture}
           decode={scan.decode}
