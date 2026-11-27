@@ -179,6 +179,20 @@ describe("GateCheckIn", () => {
     expect(props.onClose).toHaveBeenCalled();
   });
 
+  it("shows the compact answer in the QR (GATE-06)", async () => {
+    const { props, show } = setup();
+    await mount(props);
+    show(JSON.stringify(CHALLENGE));
+    await scan();
+    const shown = document.querySelector("[data-qr]").dataset.qr;
+    const vector = vectors.compact.find((c) => c.valid_index === vectors.valid.indexOf(VALID));
+    expect(shown).toBe(vector.qr_text);
+    expect(shown.startsWith("CTG1:")).toBe(true);
+    // The drawn code is the 57-module one: 57 + 2 * 4 modules of SVG viewBox.
+    const svg = screen.getByRole("img", { name: "Giriş yanıtı QR kodu" });
+    expect(svg.getAttribute("viewBox")).toBe("0 0 65 65");
+  });
+
   it("counts down and asks for a new QR when the challenge expires", async () => {
     const { props, show } = setup();
     await mount(props);
