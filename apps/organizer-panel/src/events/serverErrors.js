@@ -62,6 +62,8 @@ const ACCESS = Object.freeze({
 /** Text for failures that are about reaching the API or the token, not the request; else null. */
 export function accessProblemText(error) {
   if (!(error instanceof ApiError)) return error instanceof TypeError ? ACCESS[0] : null;
+  // A 503 for an assignment that was sent but not answered is about the request (PANEL-06).
+  if (error.problem?.code === "chain_outcome_unknown") return null;
   return ACCESS[error.status] ?? null;
 }
 

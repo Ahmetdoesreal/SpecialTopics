@@ -486,7 +486,8 @@
   margin: 0.5rem 0;
 }
 .panel__table tr[data-state="invalid"] td,
-.panel__table tr[data-state="failed"] td {
+.panel__table tr[data-state="failed"] td,
+.panel__table tr[data-state="unknown"] td {
   color: var(--ct-danger, #b42318);
 }
 
@@ -511,4 +512,16 @@
 .panel__replaced {
   color: var(--ct-color-text-muted);
   font-weight: normal;
+}
+
+/* PANEL-06: a failure that can be tried again */
+.panel__retry {
+  display: grid;
+  gap: var(--ct-space-sm);
+}
+
+.panel__retry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ct-space-sm);
 }

@@ -1,9 +1,11 @@
-import { Button, Notice, SelectField } from "@campus-tickets/ui";
+import { Button, SelectField } from "@campus-tickets/ui";
 import { useState } from "react";
 import { EVENT_STATUSES, STATUS_HINTS, countByStatus, formatEventRange, statusLabel } from "./eventStatus.js";
 import { formatMoney } from "./money.js";
 import { StatusBadge } from "./StatusBadge.jsx";
 import { LabelledTable } from "../layout/LabelledTable.jsx";
+import { RetryNotice } from "../layout/RetryNotice.jsx";
+import { accessProblemText } from "./serverErrors.js";
 
 /** All events with their status badge; filter by status. */
 export function EventList({ status, events, error, refresh }) {
@@ -29,9 +31,9 @@ export function EventList({ status, events, error, refresh }) {
         </Button>
       </div>
       {status === "error" && (
-        <Notice tone="danger" title="Etkinlikler alınamadı.">
-          {error?.message ?? "Bilinmeyen hata"}
-        </Notice>
+        <RetryNotice title="Etkinlikler alınamadı." onRetry={refresh} tone="danger">
+          {accessProblemText(error) ?? error?.message ?? "Bilinmeyen hata"}
+        </RetryNotice>
       )}
       {status === "loading" && (
         <p className="panel__hint" role="status">

@@ -8,11 +8,18 @@ import { CAMERA_TEXT, useCameraStream } from "./useCameraStream.js";
 import { accessProblemText } from "../events/serverErrors.js";
 import { txidOf } from "../chain/explorer.js";
 import { TxLink } from "../chain/TxLink.jsx";
+import { isTransient, outcomeUnknown, retryAfterMs } from "../api/retry.js";
+import { RetryNotice } from "../layout/RetryNotice.jsx";
 
 const ASSIGN_ERRORS = {
   ticket_not_unassigned: "Bu bilet az önce başka birine atandı. Listeden başka bir bilet seçin.",
   invalid_pubkey: KEY_ERRORS.invalid,
   chain_error: "İşlem zincire gönderilemedi. Biraz sonra tekrar deneyin; bilet atanmadı.",
+  chain_outcome_unknown:
+    "Atama zincire gönderildi ama düğümden yanıt gelmedi. Aynı atamayı yineleyin: aynı işlem yeniden " +
+    "gönderilir, bilet iki kez atanmaz.",
+  assignment_pending:
+    "Bu bilet için başka bir anahtara yapılmış, sonucu beklenen bir atama var. Önce o atamayı yineleyip bitirin.",
 };
 
 function problemText(error) {
@@ -65,6 +72,8 @@ export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigne
   const [scanNotice, setScanNotice] = useState(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null); // { tone, title, text }
+  // PANEL-06: a failed assignment that may work if repeated: { request, error }.
+  const [failed, setFailed] = useState(null);
   const [log, setLog] = useState(() => loadLog(storage));
 
   function record(assigned, mode) {
@@ -112,13 +121,21 @@ export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigne
     return undefined;
   }
 
-  async function assign() {
+  function assign() {
     setKeyTouched(true);
-    if (!ready) return;
+    if (!ready) return undefined;
+    return submit({ ticketId: ticket.id, number: ticketNumber(ticket), key: parsed.key });
+  }
+
+  /** POST the assignment; a retry sends the very same request (same ticket, same key). */
+  async function submit(request) {
     setBusy(true);
     setResult(null);
     try {
-      const assigned = await api.assignTicket(ticket.id, parsed.key);
+      const assigned = await api.assignTicket(request.ticketId, request.key);
+      // A pending retry for another ticket stays on screen until it is finished.
+      const forOther = (f) => (f && f.request.ticketId !== request.ticketId ? f : null);
+      setFailed(forOther);
       setResult({
         tone: "success",
         title: `Bilet #${ticketNumber(assigned)} atandı.`,
@@ -132,7 +149,12 @@ export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigne
       record(assigned, "single");
       onAssigned?.(assigned);
     } catch (error) {
-      setResult({ tone: "danger", title: "Bilet atanamadı.", text: problemText(error) });
+      if (isTransient(error)) {
+        setFailed({ request, error });
+      } else {
+        setFailed((f) => (f && f.request.ticketId !== request.ticketId ? f : null));
+        setResult({ tone: "danger", title: "Bilet atanamadı.", text: problemText(error) });
+      }
     } finally {
       setBusy(false);
       reload();
@@ -174,9 +196,24 @@ export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigne
         </Notice>
       )}
       {listError && (
-        <Notice tone="warning" title="Biletler alınamadı.">
+        <RetryNotice title="Biletler alınamadı." onRetry={reload} busy={loading}>
           {listError}
-        </Notice>
+        </RetryNotice>
+      )}
+      {failed && (
+        <RetryNotice
+          title={
+            outcomeUnknown(failed.error)
+              ? `Bilet #${failed.request.number}: atamanın sonucu bilinmiyor.`
+              : `Bilet #${failed.request.number} atanamadı.`
+          }
+          retryLabel="Aynı atamayı yinele"
+          onRetry={() => submit(failed.request)}
+          busy={busy}
+          autoRetryMs={outcomeUnknown(failed.error) ? retryAfterMs(failed.error) : null}
+        >
+          {problemText(failed.error)} Alıcı anahtarı {shortKey(failed.request.key)}.
+        </RetryNotice>
       )}
 
       {ticket && (
