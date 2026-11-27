@@ -3,6 +3,7 @@
 // x-roles: [organizer] carry "Authorization: Bearer <organizer token>"; every
 // non-2xx answer becomes an ApiError with the problem+json body.
 import { ApiError } from "./mockApi.js";
+import { parseRetryAfter, withRetry } from "./retry.js";
 
 /** Problem for a request that never got an HTTP answer (offline, CORS, DNS). */
 export const NETWORK_PROBLEM = Object.freeze({
@@ -19,9 +20,14 @@ async function readProblem(response) {
     status: response.status,
     code: `http_${response.status}`,
   };
+  // PANEL-06: keep the wait the API asked for (503 store_unavailable, chain_outcome_unknown).
+  const retryAfter = parseRetryAfter(response.headers?.get?.("Retry-After"));
+  if (retryAfter !== null) fallback.retry_after_ms = retryAfter;
   try {
     const body = await response.json();
-    return body && typeof body === "object" ? { ...fallback, ...body, status: response.status } : fallback;
+    return body && typeof body === "object"
+      ? { ...fallback, ...body, status: response.status, retry_after_ms: fallback.retry_after_ms }
+      : fallback;
   } catch {
     return fallback;
   }
@@ -53,16 +59,25 @@ const query = (params) => {
  * `baseUrl`: where services/api is mounted ("/api" behind the Vite dev proxy).
  * `getToken()`: the organizer token, read on every call so a newly entered token
  * is used at once. `onUnauthorized(error)`: called on 401 (missing or wrong token).
+ * `retry`: how reads (GET) are repeated after a transient failure (PANEL-06):
+ * `{ attempts, baseMs, maxMs, sleep }`; `{ attempts: 1 }` turns it off. Writes are
+ * never repeated here: the caller decides (see retry.js).
  */
 export function createHttpApi({
   baseUrl = "/api",
   getToken = () => null,
   onUnauthorized,
   fetch: fetchImpl = (...args) => globalThis.fetch(...args),
+  retry = {},
 } = {}) {
   const root = baseUrl.replace(/\/+$/, "");
 
-  async function send(method, path, { body, auth = false, extraHeaders = {} } = {}) {
+  function send(method, path, options) {
+    if (method !== "GET") return sendOnce(method, path, options);
+    return withRetry(() => sendOnce(method, path, options), retry);
+  }
+
+  async function sendOnce(method, path, { body, auth = false, extraHeaders = {} } = {}) {
     const headers = { Accept: "application/json, application/problem+json", ...extraHeaders };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (auth) {

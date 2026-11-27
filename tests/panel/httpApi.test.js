@@ -135,14 +135,14 @@ describe("createHttpApi errors", () => {
 
   it("keeps the HTTP status when the error body is not JSON", async () => {
     const { fetch } = recorder(() => new Response("Bad Gateway", { status: 502, statusText: "Bad Gateway" }));
-    const error = await createHttpApi({ fetch }).listEvents().catch((e) => e);
+    const error = await createHttpApi({ fetch, retry: { attempts: 1 } }).listEvents().catch((e) => e);
     expect(error.status).toBe(502);
     expect(error.problem.code).toBe("http_502");
   });
 
   it("turns a failed fetch into a status 0 network problem", async () => {
     const fetch = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
-    const error = await createHttpApi({ fetch }).listEvents().catch((e) => e);
+    const error = await createHttpApi({ fetch, retry: { attempts: 1 } }).listEvents().catch((e) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(0);
     expect(error.problem.code).toBe(NETWORK_PROBLEM.code);
