@@ -9,6 +9,11 @@ function utf8ByteString(text) {
   return String.fromCharCode(...new TextEncoder().encode(text));
 }
 
+// Text made only of the QR alphanumeric set (digits, A-Z, space and $%*+-./:) is
+// encoded in Alphanumeric mode: 5.5 bits a character instead of 8, so a smaller
+// code (GATE-06: the compact gate answer is base45, which uses exactly this set).
+const ALPHANUMERIC = /^[0-9A-Z $%*+\-./:]+$/;
+
 /** QR modules for ``value`` as rows of booleans (true = dark), without quiet zone. */
 export function qrMatrix(value, level = "M") {
   if (typeof value !== "string" || value.length === 0) {
@@ -18,7 +23,8 @@ export function qrMatrix(value, level = "M") {
     throw new Error(`qrMatrix: unknown error correction level "${level}"`);
   }
   const qr = qrcode(0, level); // type 0 = smallest version that fits
-  qr.addData(utf8ByteString(value), "Byte");
+  if (ALPHANUMERIC.test(value)) qr.addData(value, "Alphanumeric");
+  else qr.addData(utf8ByteString(value), "Byte");
   qr.make();
   const count = qr.getModuleCount();
   return Array.from({ length: count }, (_, row) =>
