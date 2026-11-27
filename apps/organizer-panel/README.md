@@ -182,3 +182,28 @@ kılar ve yerine yeni bir bilet basar (`POST /tickets/{id}/reissue`, API-09):
 Zincir hatasında (502) eski bilet geçerli kalır; bilet bu arada başka bir işlemle
 taşındıysa (409 `output_spent`) kart bunu söyler. Etkinlik detayında geçersiz bilet
 "→ #12 yedeği" notuyla yedeğine bağlanır.
+
+## Hata kurtarma ve yeniden deneme (PANEL-06)
+
+- **Hangi hatalar yeniden denenir** (`src/api/retry.js`): yanıt hiç gelmediğinde
+  (status 0), 502/504'te, `503 store_unavailable`'da ve `503 chain_outcome_unknown`'da.
+  Reddedilen istekler (4xx, 500) yeniden denenmez.
+- **Okumalar kendiliğinden tekrarlanır:** `createHttpApi` GET isteklerini geçici bir
+  hatadan sonra en çok 3 kez gönderir (300 ms'den başlayıp iki katına çıkan bekleme).
+  API `Retry-After` gönderdiyse o kadar beklenir (en çok 30 s). `retry: { attempts: 1 }`
+  bunu kapatır.
+- **Yazmalar hiçbir zaman kendiliğinden tekrarlanmaz.** Atama geçici bir hatayla
+  başarısız olursa panel `RetryNotice` gösterir ve "Aynı atamayı yinele" düğmesi
+  *aynı* bileti *aynı* anahtarla yeniden gönderir; form bu arada değişmiş olsa da.
+- **Sonucu bilinmeyen atama** (`chain_outcome_unknown`): API imzalı işlemi sakladı.
+  Panel bunu açıkça söyler ("bilet iki kez atanmaz") ve `Retry-After` dolunca
+  isteği kendisi yineler. Geri sayım uyarı bölgesinin dışındadır, böylece ekran
+  okuyucu her saniyeyi okumaz. "Şimdi dene" beklemeyi atlar, "Bekleme" geri
+  sayımı durdurur. `assignment_pending` (başka anahtara bekleyen atama) ayrı bir
+  metinle açıklanır.
+- **Toplu atama:** sonucu bilinmeyen satır işaretlenir (`data-state="unknown"`) ve
+  bileti başka bir satıra verilmez. Çalışma sürer; Oxigraph kapalıysa
+  (`store_unavailable`) durur. Düğme "Kalan N satırı yeniden dene" olur; atanmış
+  satırlar yeniden gönderilmez, sonucu bilinmeyenler aynı biletle gönderilir.
+- Bilet ve etkinlik listesi alınamazsa "Tekrar dene" düğmesi vardır.
+- Testler: `tests/panel/retry.test.jsx`.

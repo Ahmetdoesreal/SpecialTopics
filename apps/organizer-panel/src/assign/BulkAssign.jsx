@@ -4,8 +4,15 @@ import { txidOf } from "../chain/explorer.js";
 import { MAX_ROWS, ROW_ERRORS, parseCsv, planAssignments } from "./bulkCsv.js";
 import { shortKey, ticketNumber } from "./holderKey.js";
 import { LabelledTable } from "../layout/LabelledTable.jsx";
+import { outcomeUnknown } from "../api/retry.js";
 
 const STOP_STATUSES = new Set([0, 401, 403]); // network or access: every next row would fail too
+
+/** Whether every next row would fail the same way, so the run should stop (PANEL-06). */
+function stopsTheRun(error) {
+  if (STOP_STATUSES.has(error?.status)) return true;
+  return error?.problem?.code === "store_unavailable";
+}
 
 /**
  * Assign many tickets from a CSV (PANEL-11): paste or open a file, check the
@@ -21,8 +28,21 @@ export function BulkAssign({ api, tickets, problemText, onAssigned, onFinished }
   const [stopped, setStopped] = useState(null);
 
   const rows = parseCsv(text);
-  const plan = planAssignments(rows, tickets);
-  const pending = plan.rows.filter((r) => !r.error && !outcome[r.line]?.ok);
+  // PANEL-06: a sent row keeps the ticket it was sent with. A done row is out of the
+  // plan; a row whose outcome is unknown must be retried with the very same request,
+  // so its ticket is not offered to another row.
+  const kept = (row) => outcome[row.line]?.ok || outcome[row.line]?.unknown;
+  const held = new Set(rows.filter(kept).map((row) => outcome[row.line].ticket.id));
+  const open = planAssignments(
+    rows.filter((row) => !kept(row)),
+    tickets.filter((ticket) => !held.has(ticket.id)),
+  );
+  const byLine = new Map(open.rows.map((row) => [row.line, row]));
+  const planned = rows.map((row) =>
+    kept(row) ? { ...row, error: null, ticket: outcome[row.line].ticket } : byLine.get(row.line),
+  );
+  const plan = { rows: planned, ready: planned.filter((r) => !r.error).length, tooMany: rows.length > MAX_ROWS };
+  const pending = planned.filter((r) => !r.error && !outcome[r.line]?.ok);
   const canRun = !running && paid && pending.length > 0 && !plan.tooMany;
 
   async function readFile(event) {
@@ -42,11 +62,16 @@ export function BulkAssign({ api, tickets, problemText, onAssigned, onFinished }
         try {
           const assigned = await api.assignTicket(row.ticket.id, row.key);
           done.push(assigned);
-          setOutcome((o) => ({ ...o, [row.line]: { ok: true, txid: txidOf(assigned.outpoint) } }));
+          setOutcome((o) => ({ ...o, [row.line]: { ok: true, txid: txidOf(assigned.outpoint), ticket: row.ticket } }));
           onAssigned?.(assigned);
         } catch (error) {
-          setOutcome((o) => ({ ...o, [row.line]: { ok: false, text: problemText(error) } }));
-          if (STOP_STATUSES.has(error?.status)) {
+          const unknown = outcomeUnknown(error);
+          const text = unknown ? "Sonuç bilinmiyor; yeniden deneyin (bilet iki kez atanmaz)." : problemText(error);
+          setOutcome((o) => ({
+            ...o,
+            [row.line]: { ok: false, unknown, text, ticket: row.ticket },
+          }));
+          if (stopsTheRun(error)) {
             setStopped(problemText(error));
             break;
           }
@@ -106,7 +131,8 @@ export function BulkAssign({ api, tickets, problemText, onAssigned, onFinished }
           <tbody>
             {plan.rows.map((row) => {
               const result = outcome[row.line];
-              const state = row.error ? "invalid" : result ? (result.ok ? "done" : "failed") : "ready";
+              const failedState = result?.unknown ? "unknown" : "failed";
+              const state = result ? (result.ok ? "done" : failedState) : row.error ? "invalid" : "ready";
               return (
                 <tr key={row.line} data-state={state}>
                   <td>{row.line}</td>
@@ -143,7 +169,11 @@ export function BulkAssign({ api, tickets, problemText, onAssigned, onFinished }
         Listedeki her alıcının ödemesini sistem dışında aldım ve kontrol ettim.
       </label>
       <Button onClick={run} disabled={!canRun}>
-        {running ? "Atanıyor…" : `${pending.length} bileti ata`}
+        {running
+          ? "Atanıyor…"
+          : failCount > 0 || stopped
+            ? `Kalan ${pending.length} satırı yeniden dene`
+            : `${pending.length} bileti ata`}
       </Button>
     </div>
   );
