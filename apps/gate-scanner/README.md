@@ -169,3 +169,52 @@ genişliğe küçültüyordu: 720p/1080p yatay kamerada kareyi yarısına kadar 
   kare boyutunu verir ve QR'ı kısa kenarın %60'ında, gerçekçi mesafede gösterir. Sayfanın
   ekrana sığdığı ve tüm butonların en az 44 px olduğu da denetlenir. `npm run e2e -w
   apps/gate-scanner` hepsini koşar.
+
+## Zamanlama ölçümü ve 2 sn hedefi (GATE-06)
+
+Hedef: cüzdanın yanıtını gösteren kamera karesinden sonuç ekranına kadar 2 sn.
+
+**Ölçüm aracı** (`timing/checkinTiming.js`): her giriş, işin yapıldığı yerde
+alınan işaretlerle aşamalara bölünür:
+
+| Aşama | Arasında |
+| --- | --- |
+| QR çözme | yanıtı taşıyan karenin yakalanması → jsQR'ın metni bulması |
+| Yanıt denetimi | metin → challenge'a karşı denetlenip `/gate/verify`'a (ya da çevrimdışı denetime) gönderilmesi |
+| Doğrulama (API) | gönderim → kararın gelmesi |
+| Ekrana yansıma | karar → sonuç ekranının boyandığı kare |
+
+Yerel retlerin (eski QR, kopya) doğrulama aşaması yoktur. Son 50 girişin yalnız
+süreleri ve sonucu bellekte tutulur; bilet ya da anahtar tutulmaz. "Zamanlama
+ölçümü" düğmesi (ya da adreste `?timing`) kartı açar. Kart p50/p95/en çok
+sürelerini, 2 sn içinde kalan giriş oranını ve p95'e göre en yavaş aşamayı
+gösterir. "Ölçümleri indir (JSON)" raporu dosyaya yazar. Kart açıkken araç
+`window.campusGateTiming` olarak da okunur (uçtan uca ölçüm bunu kullanır).
+
+**Darboğaz ve düzeltme.** GATE-03 ölçümleri en yavaş ve en kırılgan adımın yoğun
+yanıt QR'ının okunması olduğunu gösterdi. JSON yanıt ~560 bayt, 93 modüldü
+(sessiz bölgeyle 101). Kapı 480p kamerada kodun kısa kenarın ~%85'ini
+doldurmasını istiyordu. Cüzdan artık **kompakt yanıtı** gösteriyor
+(`contracts/gate-message-v1.md` §7):
+
+- Yalnız kapının bilemeyeceği alanlar (nonce, bilet, outpoint, anahtar, imza),
+  201 bayt, `CTG1:` + base45. QR alfanümerik kipte 57 modüldür (sessiz bölgeyle 65).
+- Kapı nonce ile kendi challenge'ını bulur ve tam yanıtı kurar
+  (`parseGateResponse`). API'ye ve çevrimdışı denetime giden yanıt ve imzalanan
+  mesaj değişmez. Bozuk okunan kompakt metin "Yanıt bozuk ya da eksik okundu" olur.
+  Eski cüzdanların JSON yanıtı hâlâ okunur.
+- Aynı piksel/modül için kod kenar başına %36 daha az yer kaplar. 480p kamerada
+  kısa kenarın %55'ini dolduran yanıt artık 3 okumada okunuyor; JSON hiç okunmuyordu
+  (`tests/gate/scanSpeed.test.js`).
+- `packages/ui` `qrMatrix` yalnız alfanümerik kümeden oluşan metni alfanümerik
+  kipte kodlar; diğer metinler (challenge JSON'u, adresler) eskisi gibi bayt
+  kipindedir.
+
+**Ölçülen** (uçtan uca, `tests/gate/e2e/timing.spec.mjs`, mock zincirli gerçek API,
+masaüstü Chrome): QR çözme ~60 ms, yanıt denetimi < 1 ms, doğrulama ~30 ms, ekrana
+yansıma ~70 ms; toplam ~160 ms. Test toplamın 2 sn altında kaldığını denetler ve
+raporu teste ekler. Gerçek kapıda bunlara kameranın kare aralığı (30 fps'de en
+çok 33 ms) ve tarama aralığı (100 ms) eklenir. Gerçek düğümde doğrulamadaki
+`gettxout` en çok 0,8 sn ile sınırlıdır (API-11).
+
+Testler: `tests/gate/timing.test.jsx`, `tests/gate/compactAnswer.test.jsx`.

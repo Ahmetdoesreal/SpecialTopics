@@ -47,9 +47,9 @@ export async function seedTicket(request) {
   return { event, ticket: await assigned.json() };
 }
 
-export async function openGate(context, eventId) {
+export async function openGate(context, eventId, { query = "" } = {}) {
   const gate = await context.newPage();
-  await gate.goto(GATE);
+  await gate.goto(`${GATE}/${query}`);
   await gate.getByLabel("Etkinlik kimliği").fill(eventId);
   await gate.getByLabel("Kapı adı").fill(GATE_ID);
   await gate.getByLabel("Kapı anahtarı").fill(GATE_TOKEN);

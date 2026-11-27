@@ -18,6 +18,7 @@ import {
 } from "../../apps/gate-scanner/src/camera/scanPlan.js";
 import { decodeImageData } from "../../packages/ui/src/QrScanner.jsx";
 import { qrMatrix } from "../../packages/ui/src/QrCode.jsx";
+import { encodeCompactResponse } from "../../packages/ui/src/gatePayload.js";
 
 // A gate response exactly as the wallet's QR carries it (JSON, about 560 bytes:
 // a dense version-17 code, the hardest thing the gate reads).
@@ -52,9 +53,9 @@ const DEVICES = {
  * and sensor noise over everything. `size` is the code's side as a fraction of
  * the shorter frame side, (`cx`, `cy`) its center, `dim` the scene brightness.
  */
-function frame(width, height, { size = 0.45, cx = 0.5, cy = 0.5, dim = 1, seed: start = 7 } = {}) {
+function frame(width, height, { size = 0.45, cx = 0.5, cy = 0.5, dim = 1, seed: start = 7, payload = PAYLOAD } = {}) {
   const data = new Uint8ClampedArray(width * height * 4);
-  const modules = qrMatrix(PAYLOAD, "M");
+  const modules = qrMatrix(payload, "M");
   const count = modules.length + 8; // quiet zone of 4 modules each side
   const side = Math.round(Math.min(width, height) * size);
   const cell = side / count;
@@ -338,5 +339,27 @@ describe("capture", () => {
     expect(scan.capture({ readyState: 1, videoWidth: 0, videoHeight: 0 }, {})).toBeNull();
     expect(scan.capture(null, {})).toBeNull();
     expect(scan.decode(null)).toBeNull();
+  });
+});
+
+// GATE-06: the wallet now shows the compact answer (65 modules with the quiet
+// zone instead of 101), so the same camera reads it from farther away.
+describe("the compact answer", () => {
+  const COMPACT = encodeCompactResponse(JSON.parse(PAYLOAD));
+
+  it("is read on a 480p camera at a size where the JSON answer is not", { timeout: 60_000 }, () => {
+    const size = 0.55; // JSON: 480 * 0.55 / 101 = 2.6 px/module; compact: 4.1
+    const json = readUntilFound(handHeld(640, 480, { size }), { max: 3 });
+    const compact = readUntilFound(handHeld(640, 480, { size, payload: COMPACT }), { max: 3 });
+    expect(json.text).toBe(null);
+    expect(compact.text).toBe(COMPACT);
+  });
+
+  it("is read in the middle of every device from 36% less of the frame", { timeout: 60_000 }, () => {
+    for (const [name, [w, h]] of Object.entries(DEVICES)) {
+      const size = closeEnough(w, h, 0.5) * (65 / 101);
+      const result = readUntilFound(handHeld(w, h, { size, payload: COMPACT }), { max: 3 });
+      expect(result.text, name).toBe(COMPACT);
+    }
   });
 });
