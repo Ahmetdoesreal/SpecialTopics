@@ -239,3 +239,29 @@ ağdan (yeni sürüm hemen gelir), olmazsa son yüklenen sayfadan; içerik özet
 dosyaları önbellekten; `/api/` hiçbir zaman çalışan tarafından önbelleğe alınmaz (bilet
 verisini uygulama, yaşını göstererek kendisi saklar). Geliştirme sunucusunda kayıt yapılmaz.
 Testler: `tests/wallet/offline.test.jsx`, `tests/wallet/darkHall.test.jsx`.
+
+## Bilet almak: alıcı tarafı (WALLET-12)
+
+- **Satıcı**: devir isteği gönderilince sonuç kartında bir **devir kodu** (isteğin
+  kimliği) ve onun QR'ı (`campus-transfer:<kimlik>`) görünür; alıcıya bunu gönderir
+  ya da okutur.
+- **Alıcı**: "Bilet al" kartına kodu, QR metnini ya da kodu taşıyan bir bağlantıyı
+  yapıştırır, "Devri takip et"e basar. Takip edilen kodlar anahtar başına
+  localStorage'da (`campus-tickets-wallet-incoming:<anahtar>`, en çok 20) tutulur;
+  sayfa yenilense de takip sürer. "Takipten çıkar" kodu unutur.
+- Her devir kartı `GET /transfers/{id}` ile durumu, tamamlanınca
+  `GET /tickets/{ticket_id}` ile işlemin blokta olup olmadığını (geçmiş kaydındaki
+  `block_height`) okur ve aşamaları gösterir: **Satıcının imzası → (yalnızca
+  bayraklı devirde) Organizatör onayı → Zincire gönderildi → Blokta onaylandı**.
+  Kart kendiliğinden 5, 10, 20, 40 sn sonra, ardından dakikada bir yenilenir;
+  "Şimdi yenile" beklemeden okur. Onaylanınca ya da devir reddedilince/iptal
+  edilince yenileme durur. Onaylandığında "Biletlerim" listesi yeniden yüklenir.
+- **Hata durumları**: devir başka bir anahtara yapılmışsa ayrıntıları gösterilmez
+  ve "Bu devir sizin anahtarınıza değil." uyarısı çıkar; kod tanınmazsa ya da
+  bilinmiyorsa (404) yeniden denenmez; sunucuya ulaşılamıyorsa ya da sunucu 5xx
+  verirse kart son bilinen durumu korur ve denemeyi sürdürür ("Şimdi dene").
+  Organizatörün reddettiği ya da iptal edilen devirde bilet satıcıda kalır.
+
+Kod: `src/transfers/incoming.js`, `src/transfers/ReceiveTransfer.jsx`. Testler:
+`tests/wallet/receiveTransfer.test.jsx`. Mock API (`confirm`, `decide`) işlemin
+onaylanmasını ve bayraklı devrin kararını sunucu olmadan canlandırır.
