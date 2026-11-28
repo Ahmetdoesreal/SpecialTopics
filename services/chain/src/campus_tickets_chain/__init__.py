@@ -2,12 +2,15 @@
 
 from campus_tickets_chain.bech32 import decode_segwit_v0, encode_segwit_v0
 from campus_tickets_chain.club_signer import ClubSigner, SignerError, verify_signature
+from campus_tickets_chain.confirmations import ConfirmationTracker, TxEvent
 from campus_tickets_chain.cosign import (
     CosignError,
     CosignResult,
     add_fee_inputs,
     cosign_move,
 )
+from campus_tickets_chain.mint_notices import JsonlSink, MintMonitor, MintNotice, log_sink
+from campus_tickets_chain.rbf import FeeBump, RbfError, bump_fee
 from campus_tickets_chain.reissue import Reissue, ReissueError, check_voidable, reissue_ticket
 from campus_tickets_chain.sighash import SIGHASH_ALL, check_signature, ticket_sighash
 from campus_tickets_chain.ticket_script import (
@@ -35,8 +38,14 @@ from campus_tickets_chain.witness import (
 __all__ = [
     "COOPERATIVE",
     "ClubSigner",
+    "ConfirmationTracker",
     "CosignError",
     "CosignResult",
+    "FeeBump",
+    "JsonlSink",
+    "MintMonitor",
+    "MintNotice",
+    "RbfError",
     "DEFAULT_CLTV_DELTA_BLOCKS",
     "HOLDER_ONLY",
     "Reissue",
@@ -45,9 +54,11 @@ __all__ = [
     "SignerError",
     "TicketScript",
     "TimelockError",
+    "TxEvent",
     "WitnessError",
     "add_fee_inputs",
     "blocks_until_open",
+    "bump_fee",
     "check_signature",
     "check_voidable",
     "cooperative_witness",
@@ -60,6 +71,7 @@ __all__ = [
     "holder_only_status",
     "holder_only_witness",
     "lock_height_for",
+    "log_sink",
     "reissue_ticket",
     "ticket_sighash",
     "ticket_witness",
