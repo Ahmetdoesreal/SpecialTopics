@@ -4,7 +4,9 @@ import { ApiError, NetworkError, REPORT_TIME_ZONE } from "./api/reportsApi.js";
 import { ChartCard } from "./ChartCard.jsx";
 import { ColumnChart } from "./charts/ColumnChart.jsx";
 import { DataTable } from "./charts/DataTable.jsx";
+import { TransferChainChart, TransferChainTable } from "./charts/TransferChain.jsx";
 import { formatCount, formatDate, formatHour, formatPercent } from "./data/report.js";
+import { chainOf, csvFileName, downloadText, transfersCsv } from "./data/transferChain.js";
 
 const shortKey = (key) => (key ? `${key.slice(0, 8)}…${key.slice(-4)}` : "—");
 const shortTicket = (id) => {
@@ -33,8 +35,9 @@ export function errorText(error) {
  * One event: counts, gate entries per hour (event's local time, per gate) and
  * every ticket's transfers, from GET /reports/events/{id} and .../transfers.
  */
-export function EventDetail({ api, eventId, onBack, onUnauthorized }) {
+export function EventDetail({ api, eventId, onBack, onUnauthorized, download = downloadText }) {
   const [state, setState] = useState({ status: "loading" });
+  const [selected, setSelected] = useState(null);
 
   useEffect(() => {
     let live = true;
@@ -81,6 +84,9 @@ export function EventDetail({ api, eventId, onBack, onUnauthorized }) {
   const hours = report.checkins_by_hour;
   const gates = gatesOf(hours);
   const moved = transfers.tickets.filter((t) => t.moves.length > 0);
+  // The chain shown: the ticket picked in the table, else the first one that moved.
+  const shown = moved.find((t) => t.ticket_id === selected) ?? moved[0] ?? null;
+  const chain = shown ? chainOf(shown) : null;
   return (
     <section className="reports__detail" aria-labelledby="event-report-title">
       {back}
@@ -133,9 +139,20 @@ export function EventDetail({ api, eventId, onBack, onUnauthorized }) {
       )}
 
       <Card title="Bilet hareketleri" className="reports__card">
-        <p className="reports__hint">
-          {formatCount(transfers.transferred)} bilet toplam {formatCount(transfers.transfers)} kez devredildi.
-        </p>
+        <div className="reports__card-bar">
+          <p className="reports__hint">
+            {formatCount(transfers.transferred)} bilet toplam {formatCount(transfers.transfers)} kez devredildi.
+          </p>
+          <div className="reports__controls">
+            <Button
+              variant="secondary"
+              onClick={() => download(csvFileName(transfers), transfersCsv(transfers))}
+              disabled={transfers.tickets.length === 0}
+            >
+              CSV olarak indir
+            </Button>
+          </div>
+        </div>
         {moved.length > 0 ? (
           <DataTable
             caption={`${report.name} · bilet başına devir`}
@@ -149,7 +166,17 @@ export function EventDetail({ api, eventId, onBack, onUnauthorized }) {
               const price = lastPrice(t);
               return {
                 key: t.ticket_id,
-                ticket: <code title={t.ticket_id}>{shortTicket(t.ticket_id)}</code>,
+                ticket: (
+                  <button
+                    type="button"
+                    className="reports__link reports__row-action"
+                    aria-pressed={t === shown}
+                    aria-label={`${shortTicket(t.ticket_id)} zincirini göster`}
+                    onClick={() => setSelected(t.ticket_id)}
+                  >
+                    <code title={t.ticket_id}>{shortTicket(t.ticket_id)}</code>
+                  </button>
+                ),
                 holder: <code title={t.holder_pubkey ?? ""}>{shortKey(t.holder_pubkey)}</code>,
                 count: formatCount(t.transfer_count),
                 price: price === null ? "—" : formatCount(price),
@@ -160,6 +187,16 @@ export function EventDetail({ api, eventId, onBack, onUnauthorized }) {
           <p className="reports__hint">Henüz atanmış bilet yok.</p>
         )}
       </Card>
+
+      {chain && (
+        <ChartCard
+          key={chain.ticketId}
+          title="Devir zinciri"
+          subtitle={`Bilet ${shortTicket(chain.ticketId)} · ${formatCount(chain.transferCount)} devir`}
+          chart={<TransferChainChart chain={chain} />}
+          table={<TransferChainTable chain={chain} />}
+        />
+      )}
     </section>
   );
 }
