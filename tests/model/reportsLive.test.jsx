@@ -156,7 +156,7 @@ describe("live screen", () => {
     const attendance = document.querySelector('[data-tile="attendance"] dd').textContent.replace(/\s/g, "");
     expect(attendance).toBe("%67");
     expect(screen.getByText("1 bilet toplam 2 kez devredildi.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Tablo" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Tablo" })[0]); // hourly; the chain card has its own
     const hourTable = screen.getByRole("table", { name: /kapı başına saatlik giriş/ });
     const header = within(hourTable).getAllByRole("columnheader").map((th) => th.textContent);
     expect(header).toEqual(["Saat", "north-1", "south_2", "Toplam"]);
