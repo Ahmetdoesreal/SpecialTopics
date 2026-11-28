@@ -46,6 +46,12 @@ function defaultHistory(ticket) {
   return entries;
 }
 
+/** A ticket's history after a transfer to `toPubkey` in `txid` (unconfirmed: no block_height). */
+function movedHistory(ticket, txid, toPubkey) {
+  const before = (ticket.history ?? defaultHistory(ticket)).map((h) => ({ ...h, spent: true }));
+  return [...before, { kind: "transfer", txid, outpoint: `${txid}:0`, holder_pubkey: toPubkey, at: null, spent: false }];
+}
+
 /**
  * `tickets`: Ticket[]; `events`: Event[]. `now` gives the request time,
  * `newId` the request id (both injectable for tests). `flagTransfer(request)`
@@ -263,6 +269,7 @@ export function createMockWalletApi({
       }
       ticketMap.set(ticket.id, {
         ...ticket,
+        history: movedHistory(ticket, found.txid, found.to_pubkey),
         holder_pubkey: found.to_pubkey,
         outpoint: `${found.txid}:0`,
         transfer_count: (ticket.transfer_count ?? 0) + 1,
@@ -274,6 +281,36 @@ export function createMockWalletApi({
     /** Mock-only: the requests made so far. */
     transferRequests() {
       return requests.map(clone);
+    },
+
+    /** Mock-only: a block now holds `txid`; its history entries get `block_height` (WALLET-12). */
+    confirm(txid, blockHeight) {
+      for (const ticket of ticketMap.values()) {
+        const history = ticket.history ?? defaultHistory(ticket);
+        if (history.some((h) => h.txid === txid)) {
+          ticket.history = history.map((h) => (h.txid === txid ? { ...h, block_height: blockHeight } : h));
+        }
+      }
+    },
+
+    /** Mock-only: an organizer approves or rejects a flagged transfer (API-08's decision). */
+    decide(transferId, approve) {
+      const found = requests.find((r) => r.id === transferId);
+      if (!found || found.status !== "flagged") throw new Error(`${transferId} is not flagged`);
+      if (!approve) {
+        Object.assign(found, { status: "rejected", decided_at: stamp() });
+        return clone(found);
+      }
+      const ticket = ticketMap.get(found.ticket_id);
+      ticketMap.set(ticket.id, {
+        ...ticket,
+        history: movedHistory(ticket, found.txid, found.to_pubkey),
+        holder_pubkey: found.to_pubkey,
+        outpoint: `${found.txid}:0`,
+        transfer_count: (ticket.transfer_count ?? 0) + 1,
+      });
+      Object.assign(found, { status: "completed", completed_at: stamp(), decided_at: stamp() });
+      return clone(found);
     },
   };
 }
