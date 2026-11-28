@@ -93,7 +93,10 @@ def replacement_rate(
     wanted = (
         Decimal(fee_rate)
         if fee_rate is not None
-        else estimate_fee_rate(wallet, conf_target=conf_target).sat_per_vb
+        # No cap here: bump_fee compares the result with its own max_fee_rate.
+        else estimate_fee_rate(
+            wallet, conf_target=conf_target, max_rate=Decimal("Infinity")
+        ).sat_per_vb
     )
     return _round_up(max(wanted, floor))
 
