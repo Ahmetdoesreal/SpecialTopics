@@ -1,4 +1,4 @@
-import { Button, Card, Notice, QrScanner, TextField } from "@campus-tickets/ui";
+import { Button, Card, Notice, QrCode, QrScanner, TextField } from "@campus-tickets/ui";
 import { useEffect, useState } from "react";
 import { ApiError, NetworkError } from "../api/walletApi.js";
 import { CAMERA_TEXT, useCameraStream } from "../gate/useCameraStream.js";
@@ -12,6 +12,7 @@ import {
   serverErrors,
   transfersLeft,
 } from "./transferRules.js";
+import { transferShareText } from "./incoming.js";
 import { PsbtCheckError } from "./transferPsbt.js";
 
 const shortKey = (key) => `${key.slice(0, 6)}…${key.slice(-4)}`;
@@ -97,6 +98,21 @@ function TransferFacts({ request }) {
   );
 }
 
+/** The code the buyer follows the transfer with (WALLET-12): text to send and a QR to scan. */
+function ShareCode({ request }) {
+  return (
+    <div className="wallet__share">
+      <p className="wallet__hint">
+        Alıcı devri kendi cüzdanında &ldquo;Bilet al&rdquo; bölümünden bu kodla izleyebilir:
+      </p>
+      <p>
+        <code className="wallet__share-code">{request.id}</code>
+      </p>
+      <QrCode value={transferShareText(request.id)} label="Devir kodu QR" size={176} />
+    </div>
+  );
+}
+
 function submitErrorText(error) {
   if (error instanceof NetworkError) return "Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.";
   if (error instanceof ApiError) {
@@ -166,6 +182,7 @@ function TransferOutcome({ request, outcome, busy, onRetry, onClose }) {
     <Card title={title}>
       {body}
       <TransferFacts request={outcome?.request ?? request} />
+      {outcome?.kind !== "refused" && <ShareCode request={outcome?.request ?? request} />}
       {outcome?.kind === "error" && outcome.retry && (
         <Button fullWidth onClick={onRetry} disabled={busy}>
           Tekrar dene
