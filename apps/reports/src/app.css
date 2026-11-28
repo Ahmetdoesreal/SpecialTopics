@@ -219,3 +219,22 @@
 .reports__detail h2 {
   margin: 0;
 }
+
+/* Transfer chain (MODEL-10) */
+.chain__plot {
+  overflow-x: auto;
+}
+
+.chain__link:focus-visible line {
+  stroke-width: 3;
+}
+
+.chain__warning {
+  margin: var(--ct-space-sm) 0 0;
+  color: var(--ct-color-warning, var(--ct-color-text));
+}
+
+.reports__row-action[aria-pressed="true"] {
+  font-weight: 600;
+  text-decoration: underline;
+}
