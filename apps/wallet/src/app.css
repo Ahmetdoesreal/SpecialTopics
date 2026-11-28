@@ -285,3 +285,55 @@
     --ct-color-border: var(--ct-color-border-strong);
   }
 }
+
+/* Receiving a transfer (WALLET-12) */
+.wallet__steps {
+  display: grid;
+  gap: var(--ct-space-xs);
+  margin: var(--ct-space-md) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wallet__steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-sm);
+  color: var(--ct-color-text-muted);
+}
+
+.wallet__steps li[data-status="done"],
+.wallet__steps li[data-status="current"] {
+  color: var(--ct-color-text);
+}
+
+.wallet__steps li[data-status="current"] {
+  font-weight: 600;
+}
+
+.wallet__steps li[data-status="failed"] {
+  color: var(--ct-color-danger, var(--ct-color-text));
+  font-weight: 600;
+}
+
+.wallet__step-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  flex: none;
+}
+
+.wallet__share {
+  display: grid;
+  justify-items: center;
+  gap: var(--ct-space-sm);
+  margin-top: var(--ct-space-md);
+}
+
+.wallet__share-code {
+  word-break: break-all;
+  user-select: all;
+}

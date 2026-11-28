@@ -1,4 +1,5 @@
 import { Button, Card, Notice } from "@campus-tickets/ui";
+import { useEffect, useRef } from "react";
 import { NetworkError } from "../api/walletApi.js";
 import { SouvenirControl } from "../souvenir/SouvenirControl.jsx";
 import { ticketBlock } from "../transfers/transferRules.js";
@@ -148,8 +149,22 @@ export function savedAtText(savedAt) {
   return Number.isFinite(savedAt) ? SAVED_FORMAT.format(new Date(savedAt)) : "bilinmiyor";
 }
 
-export function TicketList({ api, publicKey, onCheckIn, onTransfer, signSouvenir, now = Date.now, cache = null }) {
+export function TicketList({
+  api,
+  publicKey,
+  onCheckIn,
+  onTransfer,
+  signSouvenir,
+  now = Date.now,
+  cache = null,
+  refreshSignal = 0,
+}) {
   const { status, tickets: all, error, refresh, offline, savedAt } = useTickets(api, publicKey, { cache, now });
+  // A received transfer (WALLET-12) bumps refreshSignal: load the list again.
+  const firstSignal = useRef(refreshSignal);
+  useEffect(() => {
+    if (refreshSignal !== firstSignal.current) refresh();
+  }, [refreshSignal, refresh]);
   const busy = status === "loading" || status === "refreshing";
   const nowMs = now();
   const { current: tickets, past } = splitTickets(all, nowMs);

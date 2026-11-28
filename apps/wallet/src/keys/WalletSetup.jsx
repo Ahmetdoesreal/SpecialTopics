@@ -2,6 +2,7 @@ import { Button, Card, Notice, QrCode } from "@campus-tickets/ui";
 import { useState } from "react";
 import { GateCheckIn } from "../gate/GateCheckIn.jsx";
 import { TicketList } from "../tickets/TicketList.jsx";
+import { ReceiveTransfer } from "../transfers/ReceiveTransfer.jsx";
 import { TransferForm } from "../transfers/TransferForm.jsx";
 import { BackupFlow } from "./BackupFlow.jsx";
 import { PinSetup, ProtectCard, UnlockScreen } from "./PinForms.jsx";
@@ -86,8 +87,10 @@ export function WalletSetup({
   now,
   backupRandom,
   ticketCache = null,
+  incomingStorage,
 }) {
   const wallet = useWallet(walletOptions);
+  const [received, setReceived] = useState(0);
   const [checkingIn, setCheckingIn] = useState(null);
   const [transferring, setTransferring] = useState(null);
   const [backingUp, setBackingUp] = useState(false);
@@ -159,6 +162,15 @@ export function WalletSetup({
             signSouvenir={wallet.signSouvenir}
             now={now}
             cache={ticketCache}
+            refreshSignal={received}
+          />
+        )}
+        {api && (
+          <ReceiveTransfer
+            api={api}
+            publicKey={wallet.wallet.publicKey}
+            storage={incomingStorage}
+            onReceived={() => setReceived((n) => n + 1)}
           />
         )}
         <PublicKey publicKey={wallet.wallet.publicKey} clipboard={clipboard} />
