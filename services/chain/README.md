@@ -359,3 +359,58 @@ while True:
 Olay satırı `{"seq", "kind", "outpoint", "spending_txid", "block_height", "block_hash"}`;
 `kind` `mempool`, `confirmed` ya da `reorged`. Testler: `tests/chain/test_events_unit.py`,
 `tests/chain/test_events_regtest.py`, `tests/data/test_chain_feed*.py`.
+
+## Onay takibi, RBF ücret artırma ve mint bildirimleri (CHAIN-06)
+
+**Onay takibi** (`confirmations.ConfirmationTracker`): kulüp cüzdanının kendi
+gönderdiği işlemleri (mint, atama, ücret artırma) `gettransaction` ile izler ve her
+durum değişikliğini bir kez bildirir: `seen` (mempool'da), `confirmed` (blokta),
+`final` (`required` onaya ulaştı, izleme biter), `reorged` (onaylı işlem bloğunu
+kaybetti), `stuck` (ilk görüldüğünden `stuck_after` blok sonra hâlâ onaysız),
+`replaced` (aynı paraları harcayan başka bir işlem yerini aldı; `replaced_by`),
+`conflicted` (çakışan işlem onaylandı) ve `dropped` (mempool'dan düştü).
+`snapshot()`/`restore()` durumu JSON olarak saklar; yeniden başlayan takipçi aynı
+olayı iki kez bildirmez.
+
+**RBF ücret artırma** (`rbf.bump_fee(wallet, txid, fee_rate=None)`): takılı işlemin
+yerine aynı girdileri harcayan, **aynı çıktıları aynı sırada** taşıyan ve farkı
+yalnızca para üstünden ödeyen bir işlem kurar, kulüp cüzdanıyla imzalar,
+`testmempoolaccept` ile denetler ve yayınlar. Bitcoin Core'un `bumpfee`/`psbtbumpfee`
+çağrıları para üstünü rastgele bir konuma taşıdığı için kullanılmaz: bilet
+çıktılarının vout'u kayardı. Yayından önce para üstü dışındaki her çıktının
+orijinaliyle aynı vout'ta bayt bayt aynı olduğu denetlenir (`outputs_changed`).
+Yeni ücret oranı açıkça verilen ya da `conf_target` için tahmin edilen orandır;
+hiçbir zaman eski oran + `incrementalrelayfee`'nin (BIP125 kural 4) altında
+değildir ve `max_fee_rate`'i (100 sat/vB) aşamaz.
+
+- Mint'in txid'i değiştiği için bilet kimlikleri (`txid:vout`) de değişir:
+  `FeeBump.moved` eski kimliği yenisine eşler. Kimlikler ancak `final`'dan sonra
+  kaydedilmelidir.
+- Yalnızca kulübün tek başına imzalayabildiği işlemler (mint, atama) artırılabilir.
+  Transfer sahibin imzasını da ister: `needs_other_signatures` (CPFP gerekir).
+- Diğer ret kodları: `confirmed`, `conflicted`, `not_in_mempool`, `fee_too_high`,
+  `no_change` (para üstü yok ya da artışı karşılamıyor), `rejected`.
+
+**Mint bildirimleri** (`mint_notices.MintMonitor`): mint sonuçlarını izler
+(`add(result, event_id=…)`, bölünmüş mint için `add_all`) ve her takip olayını
+Türkçe cümleli bir `MintNotice`'e çevirir: `mint_sent`, `mint_seen`,
+`mint_confirmed`, `mint_final` (kesin bilet kimlikleriyle), `mint_stuck`,
+`mint_bumped` (`details.moved` ile), `mint_bump_failed`, `mint_replaced`,
+`mint_dropped`, `mint_conflicted`, `mint_reorged`. Bildirimler her "sink"e gider:
+`JsonlSink(path)` her bildirimi bir JSON satırı olarak ekler, `log_sink` loglar
+(sorunlu durumlar WARNING); hata veren bir sink diğerlerini durdurmaz.
+`auto_bump=True` ile takılan mint otomatik olarak artırılır ve yerine geçen işlem
+izlenir.
+
+```python
+monitor = MintMonitor(wallet, sinks=[JsonlSink("mint-notices.jsonl"), log_sink], auto_bump=True)
+monitor.add_all(mint_event(wallet, club_pubkey, 300).results, event_id="bahar-senligi-2027")
+while monitor.following():
+    monitor.poll()
+    time.sleep(30)
+```
+
+Testler: `tests/chain/test_confirmations_unit.py` (sahte cüzdan) ve
+`tests/chain/test_confirmations_regtest.py` (takılı mint `prioritisetransaction` ile
+madencinin bloklarından uzak tutulur; elle ve izleyiciyle artırma, yeni txid'deki
+bilet çıktıları, reorg, kulübün imzalayamadığı girdi).
