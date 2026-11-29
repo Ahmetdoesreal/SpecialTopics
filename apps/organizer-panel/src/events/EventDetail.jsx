@@ -1,12 +1,14 @@
-import { Button, Notice, SelectField } from "@campus-tickets/ui";
+import { Button, SelectField, TextField } from "@campus-tickets/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { shortKey } from "../assign/holderKey.js";
 import { TxLink } from "../chain/TxLink.jsx";
 import { txidOf } from "../chain/explorer.js";
 import { ticketLabel } from "../reissue/lostTicket.js";
 import { failureNotice } from "./serverErrors.js";
+import { searchTickets } from "./filters.js";
 import { TICKET_FILTERS, filterTickets, sortTickets, summarizeTickets } from "./ticketSummary.js";
 import { LabelledTable } from "../layout/LabelledTable.jsx";
+import { RetryNotice } from "../layout/RetryNotice.jsx";
 
 export const TICKET_STATUS_TEXT = Object.freeze({
   unassigned: "Atanmamış",
@@ -65,6 +67,7 @@ export function EventDetail({ api, events, pollMs, explorer }) {
   const minted = events.filter((e) => e.status === "minted" || e.status === "finished");
   const [eventId, setEventId] = useState("");
   const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
   const event = minted.find((e) => e.id === eventId) ?? minted[0] ?? null;
   const { status, tickets, error, at, refresh } = useEventTickets(api, event?.id, { pollMs });
 
@@ -73,8 +76,15 @@ export function EventDetail({ api, events, pollMs, explorer }) {
   }
 
   const summary = summarizeTickets(tickets, event);
-  const shown = sortTickets(filterTickets(tickets, filter));
-  const failure = status === "error" ? failureNotice(error, "Biletler alınamadı.") : null;
+  const found = searchTickets(tickets, query);
+  const shown = sortTickets(filterTickets(found, filter));
+  const narrowed = filter !== "all" || query.trim() !== "";
+  const clear = () => {
+    setFilter("all");
+    setQuery("");
+  };
+  // A failed poll keeps the last tickets on screen (PANEL-09) and says how old they are.
+  const failure = status === "error" ? failureNotice(error, at ? "Biletler yenilenemedi." : "Biletler alınamadı.") : null;
   const tiles = [
     ["minted", "Basılan", summary.minted],
     ["sold", "Satılan", summary.sold],
@@ -92,7 +102,7 @@ export function EventDetail({ api, events, pollMs, explorer }) {
           value={event.id}
           onChange={(e) => {
             setEventId(e.target.value);
-            setFilter("all");
+            clear();
           }}
           options={minted.map((e) => ({ value: e.id, label: e.name }))}
         />
@@ -101,9 +111,15 @@ export function EventDetail({ api, events, pollMs, explorer }) {
         </Button>
       </div>
       {failure && (
-        <Notice tone={failure.tone} title={failure.title}>
+        <RetryNotice title={failure.title} onRetry={refresh} tone={at ? "warning" : failure.tone}>
           {failure.message}
-        </Notice>
+          {at && (
+            <>
+              {" "}
+              Gösterilen biletler <time dateTime={new Date(at).toISOString()}>{TIME.format(at)}</time> verisi.
+            </>
+          )}
+        </RetryNotice>
       )}
       {status === "loading" && (
         <p className="panel__hint" role="status">
@@ -125,20 +141,49 @@ export function EventDetail({ api, events, pollMs, explorer }) {
             {summary.void > 0 && ` · ${summary.void} bilet geçersiz`} · son güncelleme{" "}
             <time dateTime={new Date(at).toISOString()}>{TIME.format(at)}</time>
           </p>
-          <div className="panel__filters" role="group" aria-label="Bilet süzgeci">
-            {TICKET_FILTERS.map((f) => (
-              <Button
-                key={f.key}
-                variant={filter === f.key ? "primary" : "secondary"}
-                aria-pressed={filter === f.key}
-                onClick={() => setFilter(f.key)}
-              >
-                {f.label} ({filterTickets(tickets, f.key).length})
-              </Button>
-            ))}
-          </div>
-          {shown.length === 0 ? (
-            <p className="panel__hint">Bu süzgece uyan bilet yok.</p>
+          {tickets.length === 0 ? (
+            <p className="panel__hint panel__empty">
+              Bu etkinlik için bilet bulunamadı. Mint işlemi henüz onaylanmamış olabilir; biraz sonra yenileyin.
+            </p>
+          ) : (
+            <>
+              <TextField
+                id="detail-search"
+                label="Bilet ara"
+                type="search"
+                placeholder="#12, bilet kimliği ya da sahibin anahtarı"
+                hint="Numara, kimlik ya da anahtar parçası (en az 4 karakter)."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              <div className="panel__filters" role="group" aria-label="Bilet süzgeci">
+                {TICKET_FILTERS.map((f) => (
+                  <Button
+                    key={f.key}
+                    variant={filter === f.key ? "primary" : "secondary"}
+                    aria-pressed={filter === f.key}
+                    onClick={() => setFilter(f.key)}
+                  >
+                    {f.label} ({filterTickets(found, f.key).length})
+                  </Button>
+                ))}
+              </div>
+              <div className="panel__filter-summary">
+                <p className="panel__hint" role="status" aria-live="polite">
+                  {narrowed ? `${tickets.length} biletten ${shown.length} tanesi gösteriliyor.` : `${tickets.length} bilet.`}
+                </p>
+                {narrowed && (
+                  <Button variant="secondary" onClick={clear}>
+                    Süzgeci temizle
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
+          {tickets.length === 0 ? null : shown.length === 0 ? (
+            <p className="panel__hint panel__empty">
+              {query.trim() ? "Aramaya ve süzgece uyan bilet yok." : "Bu süzgece uyan bilet yok."}
+            </p>
           ) : (
             <LabelledTable aria-label={`${event.name} biletleri`}>
               <thead>
