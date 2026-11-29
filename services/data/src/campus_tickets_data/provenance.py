@@ -190,16 +190,22 @@ class ProvenanceLog:
         Only the outputs' own triples, the facts about the activities that made
         them and the spends of them: not the whole mint graph, which holds up to
         300 tickets (DATA-03).
+
+        Every branch starts from the ticket IRI, and the activity's predicates
+        are a FILTER, not VALUES (DATA-11): Oxigraph joined the VALUES first and
+        read every rdf:type triple of the store, so a gate check-in got slower
+        with each event (37 ms on three 300-ticket events; now under 1 ms).
         """
+        anchor = f"?out prov:specializationOf <{ticket}>"
+        kept = f"<{RDF.type}>, prov:endedAtTime, ct:blockHeight, <{SCHEMA.price}>"
+        spent = "GRAPH ?h { ?out prov:wasInvalidatedBy ?tx }"
         query = (
             _PREFIXES
             + "CONSTRUCT { ?out ?p ?o . ?act ?ap ?ao . ?out prov:wasInvalidatedBy ?tx }\nWHERE {\n"
-            + f"  GRAPH ?g {{ ?out prov:specializationOf <{ticket}> ; prov:wasGeneratedBy ?act }}\n"
-            + "  { GRAPH ?g { ?out ?p ?o } }\n"
-            + "  UNION { GRAPH ?g { ?act ?ap ?ao\n"
-            + f"    VALUES ?ap {{ <{RDF.type}> prov:endedAtTime ct:blockHeight <{SCHEMA.price}> }}"
-            + " } }\n"
-            + "  UNION { GRAPH ?h { ?out prov:wasInvalidatedBy ?tx } }\n}"
+            + f"  {{ GRAPH ?g {{ {anchor} ; ?p ?o }} }}\n"
+            + f"  UNION {{ GRAPH ?g {{ {anchor} ; prov:wasGeneratedBy ?act . ?act ?ap ?ao }}\n"
+            + f"    FILTER(?ap IN ({kept})) }}\n"
+            + f"  UNION {{ GRAPH ?g {{ {anchor} }} {spent} }}\n}}"
         )
         return self.store.construct(query)
 
