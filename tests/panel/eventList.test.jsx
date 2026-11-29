@@ -122,7 +122,7 @@ describe("EventList", () => {
   it("says when a filter matches nothing and when there are no events", () => {
     const { rerender } = render(<EventList {...props({ events: [EVENTS[0]] })} />);
     fireEvent.change(screen.getByLabelText("Durum"), { target: { value: "draft" } });
-    expect(screen.getByText("Bu durumda etkinlik yok.")).toBeTruthy();
+    expect(screen.getByText(/Süzgeçlere uyan etkinlik yok/)).toBeTruthy(); // PANEL-09 wording
     rerender(<EventList {...props({ events: [] })} />);
     fireEvent.change(screen.getByLabelText("Durum"), { target: { value: "all" } });
     expect(screen.getByText(/Henüz etkinlik yok/)).toBeTruthy();
@@ -134,7 +134,8 @@ describe("EventList", () => {
     const { rerender } = render(<EventList {...props({ status: "loading", events: [], refresh })} />);
     expect(screen.getByRole("status").textContent).toMatch(/yükleniyor/);
     rerender(<EventList {...props({ status: "error", error: new Error("boom"), refresh })} />);
-    expect(screen.getByRole("alert").textContent).toMatch(/Etkinlikler alınamadı.*boom/);
+    // PANEL-09: a failed refresh says the list on screen is the last one received.
+    expect(screen.getByRole("alert").textContent).toMatch(/Liste yenilenemedi; son alınan liste gösteriliyor.*boom/);
     expect(rows()).toHaveLength(4); // last good list stays visible
     fireEvent.click(screen.getByRole("button", { name: "Yenile" }));
     expect(refresh).toHaveBeenCalledTimes(1);

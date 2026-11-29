@@ -126,8 +126,11 @@ describe("EventDetail", () => {
     expect(api.listTickets).toHaveBeenLastCalledWith({ event_id: "jazz" });
     expect(tile("minted")).toBe("0");
     expect(tile("turnout")).toBe("—");
-    expect(screen.getByRole("button", { name: "Tümü (0)" }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText("Bu süzgece uyan bilet yok.")).toBeTruthy();
+    // PANEL-09: an event with no tickets says so instead of showing empty filters.
+    expect(screen.queryByRole("group", { name: "Bilet süzgeci" })).toBeNull();
+    expect(screen.getByText(/Bu etkinlik için bilet bulunamadı/)).toBeTruthy();
+    await act(async () => fireEvent.change(screen.getByLabelText("Etkinlik"), { target: { value: "spring" } }));
+    expect(screen.getByRole("button", { name: "Tümü (6)" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("polls while shown, so a gate entry appears without a refresh", async () => {
@@ -146,7 +149,7 @@ describe("EventDetail", () => {
     await show(api);
     api.listTickets.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Yenile" })));
-    expect(screen.getByText("Biletler alınamadı.")).toBeTruthy();
+    expect(screen.getByText("Biletler yenilenemedi.")).toBeTruthy(); // PANEL-09: the data on screen is older
     expect(tile("sold")).toBe("4");
   });
 
