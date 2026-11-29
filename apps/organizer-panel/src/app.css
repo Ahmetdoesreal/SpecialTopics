@@ -525,3 +525,23 @@
   flex-wrap: wrap;
   gap: var(--ct-space-sm);
 }
+
+/* PANEL-09: filters, empty and error states */
+.panel__filter-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ct-space-sm);
+}
+
+.panel__filter-summary .panel__hint {
+  margin: 0;
+}
+
+.panel__empty {
+  padding: var(--ct-space-md);
+  border: 1px dashed var(--ct-color-border);
+  border-radius: var(--ct-radius-md);
+  text-align: center;
+}
