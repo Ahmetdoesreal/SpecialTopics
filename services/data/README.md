@@ -328,3 +328,29 @@ ve her olayı iki kez uygulamanın tek uygulamayla aynı sonucu verdiğini doğr
 (imleç taşınmadan çöken bir tüketici). Bu testler, kaçırılmış bir reorg'dan sonra
 başka bir işlemle gelen onayın eski dış harcama kaydını bıraktığını ortaya çıkardı;
 düzeltildi.
+
+## Sorgu optimizasyonu ve elle sayım doğrulaması (DATA-11)
+
+İki sorgu yeniden yazıldı; ikisi de aynı sonucu verir, testler eskisiyle
+karşılaştırır:
+
+| Sorgu | Önce | Sonra | Ne değişti |
+| --- | --- | --- | --- |
+| `TicketReport.ticket_counts()` (üç 300 biletlik etkinlik) | 2,3 sn | 8 ms | Her ölçü (basılan, devredilen, kullanılan) kendi `SELECT DISTINCT` alt sorgusunda; bilet üzerinden birleştirilir. Eski sorgu her bileti her devir çıktısı ve her girişle çarpıp sonra `COUNT(DISTINCT)` yapıyordu. |
+| `counts_for(etkinlik)` | 0,75 sn | 6 ms | Etkinlik `FILTER` yerine basım alt sorgusunda `VALUES` ile bağlanır; yalnızca o etkinliğin biletleri birleştirilir. |
+| `ProvenanceLog.history()` (her kapı girişi bunu okur) | 37 ms | <1 ms | Her `UNION` kolu bilet IRI'sinden başlar ve etkinlik yüklemleri `VALUES` yerine `FILTER(?ap IN …)` ile seçilir. Oxigraph `VALUES`'u önce birleştirip depodaki tüm `rdf:type` üçlülerini okuyordu; giriş süresi her yeni etkinlikle uzuyordu. |
+
+Eski sayım sorgusu `reports.LEGACY_COUNTS_QUERY` olarak duruyor (yalnızca
+karşılaştırma için).
+
+**Elle sayım doğrulaması** (`tests/data/test_report_manual_counts.py`): 
+`tests/data/report_plan.py` bilet bilet bir plan üretir (kime atandığı, kaç kez ve
+kime devredildiği, fiyatları, ne zaman hangi kapıdan girdiği, ikinci giriş denemesi)
+ve bunu API'nin yazdığı gibi (`ProvenanceLog`, `CheckInLog`) depoya yazar. Beklenen
+sayılar SPARQL'den değil, planın üzerinde düz Python sayımından gelir. DATA-11 veri
+seti: **50 bilet, 10'u devredilmiş (1–3 kez, bazen eski sahibine geri), 40'ı
+kullanılmış** (3'üne ikinci giriş denenir ve reddedilir), yanında sızıntıyı yakalamak
+için 20/5/12'lik ikinci bir etkinlik; üç farklı tohumla. Sayımlar, bilet başına devir
+geçmişi (sahipler, fiyatlar, devir sayısı) ve saatlik/kapı başına girişler planla
+birebir aynı olmalıdır. Hız bütçesi: üç tam etkinlikte tüm sayımlar 0,25 sn, tek
+etkinlik 0,15 sn altında; yeni sorgu eskisinden en az 10 kat hızlı.
