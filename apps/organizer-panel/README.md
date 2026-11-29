@@ -207,3 +207,33 @@ taşındıysa (409 `output_spent`) kart bunu söyler. Etkinlik detayında geçer
   satırlar yeniden gönderilmez, sonucu bilinmeyenler aynı biletle gönderilir.
 - Bilet ve etkinlik listesi alınamazsa "Tekrar dene" düğmesi vardır.
 - Testler: `tests/panel/retry.test.jsx`.
+
+## Süzgeçler, boş ve hata durumları (PANEL-09)
+
+**Etkinlikler**: "Ara" kutusu adı ya da kimliği arar; her kelime eşleşmelidir ve
+Türkçe büyük/küçük harf ile aksanlar önemsizdir ("senlig", "ŞENLİĞİ" ve
+"Şenliği" aynı etkinliği bulur). "Tarih" süzgeci etkinliği bitiş saatine göre
+**Yaklaşan** (sürmekte olan dahil) ya da **Geçmiş** sayar; "Durum" süzgeci
+sayılarıyla durumları listeler. Süzgeçler birlikte uygulanır; "N etkinlikten M
+tanesi gösteriliyor." satırı ekran okuyucuya duyurulur ve "Süzgeçleri temizle (n)"
+hepsini sıfırlar.
+
+**Etkinlik detayı**: "Bilet ara" kutusu bilet numarasını (`#12` ya da `12`; yedek
+bilet, etiketindeki gibi asıl biletin numarasıyla), bilet kimliğinin ya da güncel
+çıktının bir parçasını (en az 4 karakter) ya da sahibin anahtarını bulur. Durum
+düğmeleri aramanın sonucunu sayar ve aramayla birlikte uygulanır; "Süzgeci temizle"
+ikisini de sıfırlar. Etkinlik değişince arama ve süzgeç sıfırlanır.
+
+**Boş durumlar**: henüz hiç etkinlik yoksa formla oluşturma önerisi; yükleme ya
+da hata sırasında bu öneri gösterilmez. Süzgeçlere uyan etkinlik/bilet yoksa ne
+yapılacağı yazılır. Mint edilmiş ama bileti henüz görünmeyen etkinlikte ("Mint
+işlemi henüz onaylanmamış olabilir") arama ve süzgeçler gizlenir.
+
+**Hata durumları**: ilk yükleme başarısızsa "Etkinlikler alınamadı." /
+"Biletler alınamadı." ve "Tekrar dene". Daha önce yüklenmiş veri varken yenileme
+başarısız olursa veri ekranda kalır, uyarı "Liste yenilenemedi; son alınan liste
+gösteriliyor." / "Biletler yenilenemedi." der ve gösterilen verinin saatini verir;
+süzgeçler ve arama korunur.
+
+Kod: `src/events/filters.js`, `EventList.jsx`, `EventDetail.jsx`. Testler:
+`tests/panel/filters.test.jsx`.
