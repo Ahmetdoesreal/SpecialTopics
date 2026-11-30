@@ -116,9 +116,16 @@ describe("BulkAssign in the panel", () => {
     const plan = screen.getByRole("table", { name: "Toplu atama planı" });
     expect(within(plan).getAllByRole("row")).toHaveLength(4);
     expect(screen.getByText(/2 satır atanabilir, 1 satırda sorun var/)).toBeTruthy();
-    const button = screen.getByRole("button", { name: "2 bileti ata" });
-    expect(button.disabled).toBe(true); // payment not confirmed yet
-    fireEvent.click(screen.getByLabelText(/Listedeki her alıcının ödemesini/));
+    // PANEL-12: without the payment confirmation the click explains what is missing.
+    const spy = vi.spyOn(api, "assignTicket");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "2 bileti ata" })));
+    expect(spy).not.toHaveBeenCalled();
+    const paid = screen.getByLabelText(/Listedeki her alıcının ödemesini/);
+    expect(paid.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText(/listedeki ödemelerin hepsini aldığınızı onaylayın/)).toBeTruthy();
+    spy.mockRestore();
+    fireEvent.click(paid);
+    expect(paid.getAttribute("aria-invalid")).toBeNull();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "2 bileti ata" })));
 
     const tickets = await api.listTickets({ event_id: event.id });
@@ -143,6 +150,7 @@ describe("BulkAssign in the panel", () => {
     await renderPanel(api, event);
     fireEvent.change(screen.getByLabelText("CSV (holder_pubkey,ticket)"), { target: { value: `${K1}\n${K2}\n${K3}\n${K1}` } });
     fireEvent.click(screen.getByLabelText(/Listedeki her alıcının ödemesini/));
+    fireEvent.click(screen.getByLabelText("Uyarılı 2 satırı da atamak istiyorum.")); // K1 twice (PANEL-12)
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "4 bileti ata" })));
     expect(api.assignTicket).toHaveBeenCalledTimes(3); // the 4th row is never sent
     const states = within(screen.getByRole("table", { name: "Toplu atama planı" }))
