@@ -1,9 +1,13 @@
-export const BUTTON_VARIANTS = Object.freeze(["primary", "secondary", "danger"]);
+export const BUTTON_VARIANTS = Object.freeze(["primary", "secondary", "danger", "link"]);
 export const BUTTON_SIZES = Object.freeze(["md", "lg"]);
 
 /**
  * Themed button. Defaults to type="button" so it never submits a form by accident.
  * Extra props (onClick, disabled, aria-*, ref, ...) go to the <button>.
+ *
+ * `variant="link"` looks like a link but is a button (it acts, it does not
+ * navigate). `busy` marks a running action: aria-busy, and disabled so a second
+ * click cannot start it again (MODEL-13).
  */
 export function Button({
   variant = "primary",
@@ -11,6 +15,8 @@ export function Button({
   fullWidth = false,
   type = "button",
   className,
+  busy = false,
+  disabled,
   ...rest
 }) {
   if (!BUTTON_VARIANTS.includes(variant)) {
@@ -28,5 +34,13 @@ export function Button({
   ]
     .filter(Boolean)
     .join(" ");
-  return <button type={type} className={classes} {...rest} />;
+  return (
+    <button
+      type={type}
+      className={classes}
+      disabled={disabled || busy}
+      aria-busy={busy ? "true" : undefined}
+      {...rest}
+    />
+  );
 }

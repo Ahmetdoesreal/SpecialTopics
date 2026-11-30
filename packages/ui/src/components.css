@@ -165,3 +165,164 @@
 .ct-field__hint { color: var(--ct-color-text-muted); }
 
 .ct-field__error { color: var(--ct-color-danger); }
+
+/* --- MODEL-13 ----------------------------------------------------------------------- */
+
+.ct-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ct-button--link {
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  color: var(--ct-color-primary);
+  font-weight: 400;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.ct-button[aria-busy="true"] {
+  cursor: progress;
+}
+
+.ct-field__control--multiline {
+  min-height: 6rem;
+  padding: var(--ct-space-sm);
+  resize: vertical;
+}
+
+.ct-check {
+  display: grid;
+  gap: var(--ct-space-xs);
+  margin-bottom: var(--ct-space-md);
+}
+
+.ct-check__label {
+  display: flex;
+  gap: var(--ct-space-sm);
+  align-items: flex-start;
+  min-height: 44px; /* the whole label is the touch target */
+  padding-top: 10px;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.ct-check__box {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--ct-color-primary);
+}
+
+.ct-check__note {
+  padding-left: calc(24px + var(--ct-space-sm));
+}
+
+.ct-check--invalid .ct-check__box {
+  outline: 2px solid var(--ct-color-danger);
+  outline-offset: 2px;
+}
+
+.ct-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ct-table__caption {
+  margin-bottom: var(--ct-space-sm);
+  color: var(--ct-color-text-muted);
+  text-align: left;
+}
+
+.ct-table th,
+.ct-table td {
+  padding: var(--ct-space-sm);
+  border-bottom: 1px solid var(--ct-color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.ct-table thead th {
+  color: var(--ct-color-text-muted);
+  font-weight: 600;
+}
+
+.ct-table--numeric td,
+.ct-table--numeric thead th:not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+  .ct-table--stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .ct-table--stack,
+  .ct-table--stack tbody,
+  .ct-table--stack tr,
+  .ct-table--stack th,
+  .ct-table--stack td {
+    display: block;
+  }
+
+  .ct-table--stack tr {
+    padding: var(--ct-space-sm) 0;
+    border-bottom: 1px solid var(--ct-color-border);
+  }
+
+  .ct-table--stack th,
+  .ct-table--stack td {
+    border: 0;
+    padding: var(--ct-space-xs) 0;
+    text-align: left;
+  }
+
+  .ct-table--stack td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(6rem, 35%) 1fr;
+    gap: var(--ct-space-sm);
+  }
+
+  .ct-table--stack td[data-label]::before {
+    content: attr(data-label);
+    color: var(--ct-color-text-muted);
+  }
+
+  .ct-table--stack td[data-label] > * {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+/* Windows high contrast: surfaces and notices keep visible edges. */
+@media (forced-colors: active) {
+  .ct-notice {
+    border: 1px solid CanvasText;
+    border-left-width: 4px;
+  }
+
+  .ct-button--link {
+    color: LinkText;
+  }
+
+  .ct-check--invalid .ct-check__box {
+    outline-color: Mark;
+  }
+}

@@ -46,3 +46,22 @@ body {
   outline: 3px solid var(--ct-color-focus);
   outline-offset: 2px;
 }
+
+/* MODEL-13: no motion for people who asked for none. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Windows high contrast: keep the focus ring in the system's highlight colour. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}
