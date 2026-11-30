@@ -1,0 +1,24 @@
+/* Gallery layout only; the components are styled by theme.css and components.css. */
+.gallery {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--ct-space-lg) var(--ct-space-md);
+}
+
+.gallery__shot {
+  padding: var(--ct-space-md);
+  margin-bottom: var(--ct-space-lg);
+  background: var(--ct-color-bg);
+}
+
+.gallery__title {
+  margin: 0 0 var(--ct-space-md);
+  font-size: var(--ct-font-size-large);
+}
+
+.gallery__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ct-space-sm);
+  margin-bottom: var(--ct-space-md);
+}
