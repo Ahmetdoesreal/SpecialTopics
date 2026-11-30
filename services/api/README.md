@@ -321,3 +321,38 @@ sunar; mock zincirin kulüp anahtarı sabit bir test anahtarıdır (`MOCK_CLUB_P
   ulaşmamış bir atama tek bir hamleyle biter.
 - Sınır: devir tamamlama (`complete_transfer`) henüz bu kurtarmayı kullanmıyor.
   Yanıtı kaybolan bir devir 502 döner ve devir isteği `pending` kalır.
+
+## Sınır durumları için property-based testler (API-09)
+
+Devir kuralları [Hypothesis](https://hypothesis.readthedocs.io/) (6.155.1, dev
+bağımlılığı) ile üretilen binlerce durumda denenir. Örnekler kenarlara ağırlık
+verir:
+
+- tavan fiyatına **eşit fiyat**, ilk fiyata eşit fiyat, tavanı ilk fiyata eşit
+  etkinlik, bir eksik ve bir fazla;
+- **3. devir** (geçer) ve 4. devir (`max_transfers_reached`);
+- **eşzamanlı istekler**.
+
+| Test | Ne gösterir |
+| --- | --- |
+| `tests/api/test_rules_properties.py` | `check_transfer` kuralları sözleşmeden yeniden yazılmış bir kahinle (oracle) aynı kodları aynı sırada verir. Kontrol saftır, tek fiyat şikâyeti verir. Bir fiyat geçiyorsa daha düşüğü de geçer. Bilet, sahibine "devredilemez". Rastgele JSON gövdeleri `POST /tickets/{id}/transfers` için 201/409/422 alır, asla 500 almaz. |
+| `tests/api/test_transfer_state_machine.py` | Rastgele devir geçmişleri HTTP API üzerinden yürütülür: istek, sahibin ya da başkasının imzası, işaretli devri onay/ret, tamamlanmış devri yeniden imzalama, zaman geçmesi. Her adımda API bir modelle karşılaştırılır: sahip, devir sayısı (≤ 3), geçmiş ve fiyatlar, bilet başına en çok bir açık istek. Ücret girdileri yalnızca açık istekler için kilitlidir. |
+| `tests/api/test_transfer_concurrency_properties.py` | Bir bariyerle aynı anda bırakılan 2–8 istemci: tek bilete birçok devir isteği (bir tanesi oluşur, geçersizler tek başlarına alacakları 422'yi alır), aynı imzalı PSBT'nin defalarca gönderilmesi (bilet bir kez taşınır), onay ve retin yarışı (tek karar kazanır), 3. devrin yarışı ve ardından 4.'nün reddi, tek biletin birçok anahtara atanması. Farklı biletlere istekler birbirini beklemez. |
+
+Profiller `tests/api/conftest.py` içindedir:
+
+- `default`: yerelde 60 rastgele örnek.
+- `ci`: aynı örnekler, örnek veritabanı yok, kırmızı derleme yeniden
+  üretilebilir; `CI` ortam değişkeni varsa kendiliğinden seçilir.
+- `thorough`: 1000 örnek, yerelde hata avlamak için.
+
+```bash
+HYPOTHESIS_PROFILE=thorough uv run pytest tests/api/test_rules_properties.py
+uv run pytest tests/api/test_transfer_state_machine.py --hypothesis-show-statistics
+```
+
+İstatistikler, kenarlara ne sıklıkla varıldığını gösterir: "a third transfer
+completed", "a fourth transfer was refused", "a price equal to the cap was
+accepted". Testlerin hata yakaladığı, kuralları bilerek bozarak denendi:
+tavanı bir artırmak, sayaç sınırını `>` yapmak ve PSBT kilidini kaldırmak. Üçü de
+kırmızıya döner.
