@@ -170,23 +170,9 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Tables are the shared ui Table (ct-table); per-column alignment stays here. */
 .chart__table {
-  width: 100%;
-  border-collapse: collapse;
   font-size: 0.875rem;
-}
-
-.chart__table caption {
-  text-align: left;
-  color: var(--ct-color-text-muted);
-  margin-bottom: var(--ct-space-sm);
-}
-
-.chart__table th,
-.chart__table td {
-  padding: var(--ct-space-xs) var(--ct-space-sm);
-  border-bottom: 1px solid var(--ct-color-border);
-  text-align: left;
 }
 
 .chart__table .is-numeric {
@@ -195,16 +181,6 @@
 }
 
 /* Live data and the event detail (MODEL-09) */
-.reports__link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ct-color-primary, inherit);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 .reports__event-links {
   display: flex;
   flex-wrap: wrap;

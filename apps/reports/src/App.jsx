@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { SelectField } from "@campus-tickets/ui";
+import { Button, SelectField } from "@campus-tickets/ui";
 import { ChartCard } from "./ChartCard.jsx";
 import { ColumnChart } from "./charts/ColumnChart.jsx";
 import { DataTable } from "./charts/DataTable.jsx";
@@ -49,9 +49,9 @@ export function App({ report = SAMPLE_REPORT, live = false, onOpenEvent }) {
         {onOpenEvent && events.length > 0 && (
           <nav className="reports__event-links" aria-label="Etkinlik ayrıntıları">
             {events.map((e) => (
-              <button key={e.event_id} type="button" className="reports__link" onClick={() => onOpenEvent(e.event_id)}>
+              <Button key={e.event_id} variant="link" onClick={() => onOpenEvent(e.event_id)}>
                 {e.name} ayrıntısı
-              </button>
+              </Button>
             ))}
           </nav>
         )}
@@ -82,9 +82,9 @@ export function App({ report = SAMPLE_REPORT, live = false, onOpenEvent }) {
               rows={events.map((e) => ({
                 key: e.event_id,
                 name: onOpenEvent ? (
-                  <button type="button" className="reports__link" onClick={() => onOpenEvent(e.event_id)}>
+                  <Button variant="link" onClick={() => onOpenEvent(e.event_id)}>
                     {e.name}
-                  </button>
+                  </Button>
                 ) : (
                   e.name
                 ),

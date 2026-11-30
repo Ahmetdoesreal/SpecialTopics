@@ -167,15 +167,15 @@ export function EventDetail({ api, eventId, onBack, onUnauthorized, download = d
               return {
                 key: t.ticket_id,
                 ticket: (
-                  <button
-                    type="button"
-                    className="reports__link reports__row-action"
+                  <Button
+                    variant="link"
+                    className="reports__row-action"
                     aria-pressed={t === shown}
                     aria-label={`${shortTicket(t.ticket_id)} zincirini göster`}
                     onClick={() => setSelected(t.ticket_id)}
                   >
                     <code title={t.ticket_id}>{shortTicket(t.ticket_id)}</code>
-                  </button>
+                  </Button>
                 ),
                 holder: <code title={t.holder_pubkey ?? ""}>{shortKey(t.holder_pubkey)}</code>,
                 count: formatCount(t.transfer_count),

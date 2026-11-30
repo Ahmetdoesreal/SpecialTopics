@@ -1,8 +1,11 @@
-/** The table view: every value the chart shows, readable without colour. */
+import { Table } from "@campus-tickets/ui";
+/**
+ * The table view: every value the chart shows, readable without colour. The
+ * shared ui Table (MODEL-13): on phones each row becomes a labelled card.
+ */
 export function DataTable({ caption, columns, rows }) {
   return (
-    <table className="chart__table">
-      <caption>{caption}</caption>
+    <Table className="chart__table" caption={caption}>
       <thead>
         <tr>
           {columns.map((col) => (
@@ -30,6 +33,6 @@ export function DataTable({ caption, columns, rows }) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </Table>
   );
 }
