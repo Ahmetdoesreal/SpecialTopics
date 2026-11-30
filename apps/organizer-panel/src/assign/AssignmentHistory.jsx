@@ -1,9 +1,8 @@
-import { Button } from "@campus-tickets/ui";
+import { Button, Table } from "@campus-tickets/ui";
 import { useState } from "react";
 import { TxLink } from "../chain/TxLink.jsx";
 import { shortKey } from "./holderKey.js";
 import { logCsv } from "./assignLog.js";
-import { LabelledTable } from "../layout/LabelledTable.jsx";
 
 const TIME = new Intl.DateTimeFormat("tr-TR", {
   day: "numeric",
@@ -26,7 +25,7 @@ export function AssignmentHistory({ entries, explorer, onClear }) {
   const href = `data:text/csv;charset=utf-8,${encodeURIComponent(logCsv(entries))}`;
   return (
     <div className="panel__history">
-      <LabelledTable aria-label="Atama geçmişi">
+      <Table className="panel__table" aria-label="Atama geçmişi">
         <thead>
           <tr>
             <th scope="col">Zaman</th>
@@ -49,7 +48,7 @@ export function AssignmentHistory({ entries, explorer, onClear }) {
             </tr>
           ))}
         </tbody>
-      </LabelledTable>
+      </Table>
       <div className="panel__actions">
         {entries.length > shown && (
           <Button variant="secondary" onClick={() => setShown((n) => n + PAGE)}>

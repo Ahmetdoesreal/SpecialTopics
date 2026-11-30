@@ -64,8 +64,7 @@
   scroll-margin-top: 4rem; /* below the sticky section bar */
 }
 
-/* Checkbox and file rows: the whole label is a 44px touch target. */
-.panel__confirm,
+/* File row: the whole label is a 44px touch target (checkboxes: CheckboxField). */
 .panel__file {
   min-height: 44px;
 }
@@ -135,19 +134,6 @@
 
 .panel__summary dd {
   margin: 0;
-}
-
-.panel__confirm {
-  display: flex;
-  gap: var(--ct-space-sm);
-  align-items: flex-start;
-}
-
-.panel__confirm input {
-  width: 1.25rem;
-  height: 1.25rem;
-  margin: 0.1rem 0 0;
-  flex: none;
 }
 
 .panel__progress {
@@ -241,23 +227,9 @@
   margin-bottom: var(--ct-space-md);
 }
 
+/* Tables are the shared ui Table (ct-table, stacked into cards on phones: MODEL-13). */
 .panel__table {
-  width: 100%;
-  border-collapse: collapse;
   font-size: 0.9375rem;
-}
-
-.panel__table th,
-.panel__table td {
-  padding: var(--ct-space-sm);
-  border-bottom: 1px solid var(--ct-color-border);
-  text-align: left;
-  vertical-align: top;
-}
-
-.panel__table thead th {
-  color: var(--ct-color-text-muted);
-  font-weight: 600;
 }
 
 .panel__event-id {
@@ -273,56 +245,7 @@
   color: var(--ct-color-text-muted);
 }
 
-/* PANEL-03: on phones each table row becomes a card; every cell shows its
-   column name (data-label, set by LabelledTable). The header row is hidden
-   visually only, so screen readers keep the column headers. */
 @media (max-width: 600px) {
-  .panel__table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-
-  .panel__table,
-  .panel__table tbody,
-  .panel__table tr,
-  .panel__table th,
-  .panel__table td {
-    display: block;
-  }
-
-  .panel__table tr {
-    padding: var(--ct-space-sm) 0;
-    border-bottom: 1px solid var(--ct-color-border);
-  }
-
-  .panel__table th,
-  .panel__table td {
-    border: 0;
-    padding: var(--ct-space-xs) 0;
-  }
-
-  .panel__table td[data-label] {
-    display: grid;
-    grid-template-columns: minmax(6rem, 35%) 1fr;
-    gap: var(--ct-space-sm);
-  }
-
-  .panel__table td[data-label]::before {
-    content: attr(data-label);
-    color: var(--ct-color-text-muted);
-    font-size: 0.8125rem;
-  }
-
-  /* Everything in the cell stays in the value column, at its own width. */
-  .panel__table td[data-label] > * {
-    grid-column: 2;
-    justify-self: start;
-  }
-
   .panel__summary {
     grid-template-columns: 1fr;
   }
@@ -475,7 +398,7 @@
   margin: 0 0 0.5rem;
   font-size: 1rem;
 }
-.panel__csv {
+.panel__csv .ct-field__control {
   width: 100%;
   font-family: ui-monospace, monospace;
 }
@@ -544,14 +467,4 @@
   border: 1px dashed var(--ct-color-border);
   border-radius: var(--ct-radius-md);
   text-align: center;
-}
-
-/* PANEL-12: a required checkbox with its error under it. */
-.panel__confirm-field {
-  display: grid;
-  gap: var(--ct-space-xs, 0.25rem);
-}
-
-.panel__confirm-field .ct-field__error {
-  padding-left: calc(1.25rem + var(--ct-space-sm));
 }

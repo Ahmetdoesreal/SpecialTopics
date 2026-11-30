@@ -1,4 +1,4 @@
-import { Button, Notice, SelectField, TextField } from "@campus-tickets/ui";
+import { Button, CheckboxField, Notice, SelectField, TextField } from "@campus-tickets/ui";
 import { useEffect, useState } from "react";
 import { appendLog } from "../assign/assignLog.js";
 import { KEY_ERRORS, parseHolderKey, shortKey } from "../assign/holderKey.js";
@@ -195,10 +195,11 @@ export function LostTicket({ api, events, explorer, storage, now = () => new Dat
                 {ticketLabel(selected, tickets.items)} ({shortKey(selected.holder_pubkey)}) geçersiz kılınacak ve yerine
                 atanmamış bir yedek bilet basılacak. Bu geri alınamaz: kapı eski bileti, kopyaları dahil, reddeder.
               </p>
-              <label className="panel__confirm">
-                <input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} />
-                Bilet sahibinin kimliğini ve bu bileti aldığını doğruladım.
-              </label>
+              <CheckboxField
+                label="Bilet sahibinin kimliğini ve bu bileti aldığını doğruladım."
+                checked={verified}
+                onChange={(e) => setVerified(e.target.checked)}
+              />
               <Button variant="danger" disabled={!verified || busy} onClick={reissue}>
                 {busy ? "İşleniyor…" : "Eski bileti geçersiz kıl ve yedek bas"}
               </Button>

@@ -1,4 +1,4 @@
-import { Button, Notice, SelectField } from "@campus-tickets/ui";
+import { Button, CheckboxField, Notice, SelectField } from "@campus-tickets/ui";
 import { useEffect, useRef, useState } from "react";
 import {
   MINT_STAGES,
@@ -231,14 +231,11 @@ export function MintPanel({
           </dd>
         </dl>
       )}
-      <label className="panel__confirm">
-        <input
-          type="checkbox"
-          checked={confirmed}
-          onChange={(event) => setConfirmed(event.target.checked)}
-        />
-        Mint sonrası etkinlik düzenlenemez ve silinemez; bunu anladım.
-      </label>
+      <CheckboxField
+        label="Mint sonrası etkinlik düzenlenemez ve silinemez; bunu anladım."
+        checked={confirmed}
+        onChange={(event) => setConfirmed(event.target.checked)}
+      />
       {error && (
         <Notice tone="danger" title="Mint başlatılamadı.">
           {error}

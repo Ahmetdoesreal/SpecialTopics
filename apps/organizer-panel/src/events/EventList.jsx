@@ -1,10 +1,9 @@
-import { Button, SelectField, TextField } from "@campus-tickets/ui";
+import { Button, SelectField, Table, TextField } from "@campus-tickets/ui";
 import { useState } from "react";
 import { EVENT_STATUSES, STATUS_HINTS, countByStatus, formatEventRange, statusLabel } from "./eventStatus.js";
 import { EMPTY_EVENT_FILTER, WHEN_OPTIONS, activeFilters, filterEvents } from "./filters.js";
 import { formatMoney } from "./money.js";
 import { StatusBadge } from "./StatusBadge.jsx";
-import { LabelledTable } from "../layout/LabelledTable.jsx";
 import { RetryNotice } from "../layout/RetryNotice.jsx";
 import { accessProblemText } from "./serverErrors.js";
 
@@ -85,7 +84,7 @@ export function EventList({ status, events, error, refresh, loadedAt = null, now
         </p>
       )}
       {shown.length > 0 && (
-        <LabelledTable>
+        <Table className="panel__table">
           <caption className="panel__sr-only">Etkinlikler</caption>
           <thead>
             <tr>
@@ -115,7 +114,7 @@ export function EventList({ status, events, error, refresh, loadedAt = null, now
               </tr>
             ))}
           </tbody>
-        </LabelledTable>
+        </Table>
       )}
     </div>
   );

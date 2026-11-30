@@ -1,4 +1,4 @@
-import { Button, Notice, QrScanner, SelectField, TextField } from "@campus-tickets/ui";
+import { Button, CheckboxField, Notice, QrScanner, SelectField, TextField } from "@campus-tickets/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { KEY_ERRORS, keyProblemText, parseHolderKey, shortKey, ticketNumber } from "./holderKey.js";
 import { numbersText, ticketsHeldBy } from "./duplicates.js";
@@ -11,7 +11,6 @@ import { txidOf } from "../chain/explorer.js";
 import { TxLink } from "../chain/TxLink.jsx";
 import { isTransient, outcomeUnknown, retryAfterMs } from "../api/retry.js";
 import { RetryNotice } from "../layout/RetryNotice.jsx";
-import { ConfirmBox } from "../layout/ConfirmBox.jsx";
 
 export const ASSIGN_FORM_ERRORS = Object.freeze({
   paid: "Atamadan önce ödemeyi aldığınızı ve kontrol ettiğinizi onaylayın.",
@@ -314,9 +313,13 @@ export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigne
               QR okut
             </Button>
           )}
-          <ConfirmBox name="paid" checked={paid} onChange={setPaid} error={paidError}>
-            Ödemeyi sistem dışında (nakit veya havale) aldım ve kontrol ettim.
-          </ConfirmBox>
+          <CheckboxField
+            name="paid"
+            label="Ödemeyi sistem dışında (nakit veya havale) aldım ve kontrol ettim."
+            checked={paid}
+            onChange={(e) => setPaid(e.target.checked)}
+            error={paidError}
+          />
           {sameKey && (
             <Notice
               tone="warning"
@@ -329,9 +332,13 @@ export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigne
               {sameKey.unchecked
                 ? "Bağlantı sorunu olabilir. Alıcıya ikinci bir bilet vermediğinizden eminseniz onaylayın."
                 : "Aynı QR iki kez okutulmuş olabilir. Alıcı gerçekten bir bilet daha aldıysa onaylayın."}
-              <ConfirmBox name="second" checked={second} onChange={setSecond} error={secondError}>
-                Evet, {shortKey(sameKey.key)} anahtarına Bilet #{ticketNumber(ticket)} da verilecek.
-              </ConfirmBox>
+              <CheckboxField
+                name="second"
+                label={`Evet, ${shortKey(sameKey.key)} anahtarına Bilet #${ticketNumber(ticket)} da verilecek.`}
+                checked={second}
+                onChange={(e) => setSecond(e.target.checked)}
+                error={secondError}
+              />
             </Notice>
           )}
           <Button onClick={assign} disabled={busy || checking}>

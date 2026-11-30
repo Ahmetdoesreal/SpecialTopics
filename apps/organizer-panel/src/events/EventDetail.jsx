@@ -1,4 +1,4 @@
-import { Button, SelectField, TextField } from "@campus-tickets/ui";
+import { Button, SelectField, Table, TextField } from "@campus-tickets/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { shortKey } from "../assign/holderKey.js";
 import { TxLink } from "../chain/TxLink.jsx";
@@ -7,7 +7,6 @@ import { ticketLabel } from "../reissue/lostTicket.js";
 import { failureNotice } from "./serverErrors.js";
 import { searchTickets } from "./filters.js";
 import { TICKET_FILTERS, filterTickets, sortTickets, summarizeTickets } from "./ticketSummary.js";
-import { LabelledTable } from "../layout/LabelledTable.jsx";
 import { RetryNotice } from "../layout/RetryNotice.jsx";
 
 export const TICKET_STATUS_TEXT = Object.freeze({
@@ -185,7 +184,7 @@ export function EventDetail({ api, events, pollMs, explorer }) {
               {query.trim() ? "Aramaya ve süzgece uyan bilet yok." : "Bu süzgece uyan bilet yok."}
             </p>
           ) : (
-            <LabelledTable aria-label={`${event.name} biletleri`}>
+            <Table className="panel__table" aria-label={`${event.name} biletleri`}>
               <thead>
                 <tr>
                   <th scope="col">Bilet</th>
@@ -222,7 +221,7 @@ export function EventDetail({ api, events, pollMs, explorer }) {
                   </tr>
                 ))}
               </tbody>
-            </LabelledTable>
+            </Table>
           )}
         </>
       )}

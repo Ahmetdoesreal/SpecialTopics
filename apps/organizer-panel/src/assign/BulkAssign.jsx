@@ -1,11 +1,9 @@
-import { Button, Notice } from "@campus-tickets/ui";
+import { Button, CheckboxField, Notice, Table, TextAreaField } from "@campus-tickets/ui";
 import { useEffect, useRef, useState } from "react";
 import { txidOf } from "../chain/explorer.js";
 import { MAX_ROWS, ROW_ERRORS, parseCsv, planAssignments } from "./bulkCsv.js";
 import { shortKey, ticketNumber } from "./holderKey.js";
-import { LabelledTable } from "../layout/LabelledTable.jsx";
 import { outcomeUnknown } from "../api/retry.js";
-import { ConfirmBox } from "../layout/ConfirmBox.jsx";
 import { DUPLICATE_TEXT, duplicateWarnings, ticketsHeldBy } from "./duplicates.js";
 
 export const BULK_FORM_ERRORS = Object.freeze({
@@ -146,12 +144,10 @@ export function BulkAssign({ api, eventId, tickets, problemText, onAssigned, onF
         Her satıra bir alıcı anahtarı, isterseniz virgülden sonra bilet numarası yazın. Numarasız satırlara boş
         biletler sırayla verilir. Dosyaya ad, e-posta ya da telefon yazmayın.
       </p>
-      <label className="ct-field__label" htmlFor="bulk-csv">
-        CSV (holder_pubkey,ticket)
-      </label>
-      <textarea
+      <TextAreaField
         id="bulk-csv"
-        className="ct-field__control panel__csv"
+        label="CSV (holder_pubkey,ticket)"
+        className="panel__csv"
         rows={6}
         value={text}
         spellCheck={false}
@@ -174,7 +170,7 @@ export function BulkAssign({ api, eventId, tickets, problemText, onAssigned, onF
         </Notice>
       )}
       {rows.length > 0 && (
-        <LabelledTable aria-label="Toplu atama planı">
+        <Table className="panel__table" aria-label="Toplu atama planı">
           <thead>
             <tr>
               <th scope="col">Satır</th>
@@ -210,7 +206,7 @@ export function BulkAssign({ api, eventId, tickets, problemText, onAssigned, onF
               );
             })}
           </tbody>
-        </LabelledTable>
+        </Table>
       )}
       {rows.length > 0 && (
         <p className="panel__hint" role="status">
@@ -231,20 +227,24 @@ export function BulkAssign({ api, eventId, tickets, problemText, onAssigned, onF
       {warned.length > 0 && (
         <Notice tone="warning" title={`${warned.length} satırda aynı alıcıya birden çok bilet gidiyor.`}>
           Aynı anahtar dosyada iki kez yazılmış ya da alıcının zaten bileti olabilir. Satırları kontrol edin.
-          <ConfirmBox
+          <CheckboxField
             name="bulk-duplicates"
+            label={`Uyarılı ${warned.length} satırı da atamak istiyorum.`}
             checked={allowDuplicates}
-            onChange={setAllowDuplicates}
+            onChange={(e) => setAllowDuplicates(e.target.checked)}
             error={duplicatesError}
             disabled={running}
-          >
-            Uyarılı {warned.length} satırı da atamak istiyorum.
-          </ConfirmBox>
+          />
         </Notice>
       )}
-      <ConfirmBox name="bulk-paid" checked={paid} onChange={setPaid} error={paidError} disabled={running}>
-        Listedeki her alıcının ödemesini sistem dışında aldım ve kontrol ettim.
-      </ConfirmBox>
+      <CheckboxField
+        name="bulk-paid"
+        label="Listedeki her alıcının ödemesini sistem dışında aldım ve kontrol ettim."
+        checked={paid}
+        onChange={(e) => setPaid(e.target.checked)}
+        error={paidError}
+        disabled={running}
+      />
       <Button onClick={run} disabled={!canRun}>
         {running
           ? "Atanıyor…"
