@@ -159,7 +159,7 @@
 .ct-field__hint,
 .ct-field__error {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: 0.9375rem; /* 15 px: readable in a dark hall (MODEL-13) */
 }
 
 .ct-field__hint { color: var(--ct-color-text-muted); }
@@ -275,6 +275,7 @@
   }
 
   .ct-table--stack,
+  .ct-table--stack caption,
   .ct-table--stack tbody,
   .ct-table--stack tr,
   .ct-table--stack th,

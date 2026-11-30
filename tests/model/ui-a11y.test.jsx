@@ -194,6 +194,10 @@ describe("styles", () => {
     expect(CSS).toMatch(/@media \(forced-colors: active\)/);
   });
 
+  it("set hints and errors at 15 px or more", () => {
+    expect(CSS).toMatch(/\.ct-field__error \{\s*margin: 0;\s*font-size: 0\.9375rem;/);
+  });
+
   it("give every control a 44px touch target and the checkbox a 24px box", () => {
     for (const selector of ["\\.ct-button", "\\.ct-field__control", "\\.ct-check__label", "\\.ct-notice__dismiss"]) {
       expect(CSS).toMatch(new RegExp(`${selector} \\{[^}]*min-height: 44px`));
