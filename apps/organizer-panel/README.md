@@ -94,7 +94,7 @@ sorulur.
   devre dışı kalmaz. Tıklanınca her eksik, kendi alanının altında yazılır:
   anahtar boş, kısa ("40 karakter var, 66 olmalı"), uzun, içinde boşluk ya da
   geçersiz karakter var, 02/03 ile başlamıyor; ödeme onayı işaretlenmemiş.
-  Kutuların hatası `aria-describedby` ile bağlıdır (`ConfirmBox`).
+  Kutuların hatası `aria-describedby` ile bağlıdır (ortak `CheckboxField`, MODEL-13).
 
 Saf yardımcılar `src/assign/duplicates.js` (`ticketsHeldBy`,
 `duplicateWarnings`, `numbersText`) ve `holderKey.js` içinde `keyProblemText`.
