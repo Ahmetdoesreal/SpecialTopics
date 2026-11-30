@@ -174,10 +174,8 @@ describe("AssignPanel", () => {
       target: { value: `${setup.event.mint_txid}:1` },
     });
     expect(assignButton().textContent).toBe("Bilet #2 ata");
-    expect(assignButton().disabled).toBe(true);
 
     fireEvent.change(keyField(), { target: { value: ` ${KEY.toUpperCase()} ` } });
-    expect(assignButton().disabled).toBe(true); // payment not confirmed yet
     fireEvent.click(paidBox());
     expect(assignButton().disabled).toBe(false);
 

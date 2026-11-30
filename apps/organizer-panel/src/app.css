@@ -545,3 +545,13 @@
   border-radius: var(--ct-radius-md);
   text-align: center;
 }
+
+/* PANEL-12: a required checkbox with its error under it. */
+.panel__confirm-field {
+  display: grid;
+  gap: var(--ct-space-xs, 0.25rem);
+}
+
+.panel__confirm-field .ct-field__error {
+  padding-left: calc(1.25rem + var(--ct-space-sm));
+}

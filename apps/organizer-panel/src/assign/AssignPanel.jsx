@@ -1,6 +1,7 @@
 import { Button, Notice, QrScanner, SelectField, TextField } from "@campus-tickets/ui";
-import { useCallback, useEffect, useState } from "react";
-import { KEY_ERRORS, parseHolderKey, shortKey, ticketNumber } from "./holderKey.js";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { KEY_ERRORS, keyProblemText, parseHolderKey, shortKey, ticketNumber } from "./holderKey.js";
+import { numbersText, ticketsHeldBy } from "./duplicates.js";
 import { AssignmentHistory } from "./AssignmentHistory.jsx";
 import { appendLog, clearLog, loadLog } from "./assignLog.js";
 import { BulkAssign } from "./BulkAssign.jsx";
@@ -10,6 +11,12 @@ import { txidOf } from "../chain/explorer.js";
 import { TxLink } from "../chain/TxLink.jsx";
 import { isTransient, outcomeUnknown, retryAfterMs } from "../api/retry.js";
 import { RetryNotice } from "../layout/RetryNotice.jsx";
+import { ConfirmBox } from "../layout/ConfirmBox.jsx";
+
+export const ASSIGN_FORM_ERRORS = Object.freeze({
+  paid: "Atamadan önce ödemeyi aldığınızı ve kontrol ettiğinizi onaylayın.",
+  second: "Bu alıcıya bir bilet daha vermek istiyorsanız kutuyu işaretleyin; değilse anahtarı kontrol edin.",
+});
 
 const ASSIGN_ERRORS = {
   ticket_not_unassigned: "Bu bilet az önce başka birine atandı. Listeden başka bir bilet seçin.",
@@ -75,6 +82,13 @@ export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigne
   // PANEL-06: a failed assignment that may work if repeated: { request, error }.
   const [failed, setFailed] = useState(null);
   const [log, setLog] = useState(() => loadLog(storage));
+  // PANEL-12: errors show once the organizer tries to assign; a second ticket for
+  // a key that already holds one needs its own confirmation; one request at a time.
+  const [attempted, setAttempted] = useState(false);
+  const [duplicate, setDuplicate] = useState(null); // { key, held, unchecked }
+  const [second, setSecond] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const inFlight = useRef(false);
 
   function record(assigned, mode) {
     setLog(
@@ -97,8 +111,10 @@ export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigne
   const { mediaDevices, secureContext, scannerProps } = cameraProps;
   const camera = useCameraStream({ mediaDevices, secureContext });
   const parsed = parseHolderKey(keyText);
-  const keyError = keyTouched && !parsed.ok ? KEY_ERRORS[parsed.error] : undefined;
-  const ready = ticket && parsed.ok && paid && !busy;
+  const keyError = (keyTouched || attempted) && !parsed.ok ? keyProblemText(keyText) : undefined;
+  const paidError = attempted && !paid ? ASSIGN_FORM_ERRORS.paid : undefined;
+  const sameKey = duplicate && parsed.ok && duplicate.key === parsed.key ? duplicate : null;
+  const secondError = attempted && sameKey && !second ? ASSIGN_FORM_ERRORS.second : undefined;
 
   function startScan() {
     setScanNotice(null);
@@ -121,14 +137,45 @@ export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigne
     return undefined;
   }
 
-  function assign() {
+  /**
+   * Ask the API which tickets of this event the key already holds. A failed
+   * check counts as "maybe": the organizer must confirm, as for a known duplicate.
+   */
+  async function heldByKey(key) {
+    try {
+      const tickets = await api.listTickets({ event_id: selectedEvent.id, holder_pubkey: key });
+      return { key, held: ticketsHeldBy(tickets, key), unchecked: false };
+    } catch {
+      return { key, held: [], unchecked: true };
+    }
+  }
+
+  async function assign() {
     setKeyTouched(true);
-    if (!ready) return undefined;
+    setAttempted(true);
+    if (!ticket || !parsed.ok || !paid || inFlight.current) return undefined;
+    if (sameKey) {
+      if (!second) return undefined;
+      return submit({ ticketId: ticket.id, number: ticketNumber(ticket), key: parsed.key });
+    }
+    inFlight.current = true;
+    setChecking(true);
+    const found = await heldByKey(parsed.key);
+    setChecking(false);
+    inFlight.current = false;
+    if (found.held.length > 0 || found.unchecked) {
+      setSecond(false);
+      setDuplicate(found);
+      return undefined;
+    }
+    setDuplicate(null);
     return submit({ ticketId: ticket.id, number: ticketNumber(ticket), key: parsed.key });
   }
 
   /** POST the assignment; a retry sends the very same request (same ticket, same key). */
   async function submit(request) {
+    if (inFlight.current) return; // a double click sends one request, not two
+    inFlight.current = true;
     setBusy(true);
     setResult(null);
     try {
@@ -146,6 +193,9 @@ export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigne
       setKeyTouched(false);
       setPaid(false);
       setTicketId("");
+      setAttempted(false);
+      setDuplicate(null);
+      setSecond(false);
       record(assigned, "single");
       onAssigned?.(assigned);
     } catch (error) {
@@ -156,6 +206,7 @@ export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigne
         setResult({ tone: "danger", title: "Bilet atanamadı.", text: problemText(error) });
       }
     } finally {
+      inFlight.current = false;
       setBusy(false);
       reload();
     }
@@ -226,7 +277,10 @@ export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigne
             error={keyError}
             autoComplete="off"
             spellCheck={false}
-            onChange={(e) => setKeyText(e.target.value)}
+            onChange={(e) => {
+              setKeyText(e.target.value);
+              setSecond(false);
+            }}
             onBlur={() => setKeyTouched(true)}
           />
           {scanning ? (
@@ -260,12 +314,28 @@ export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigne
               QR okut
             </Button>
           )}
-          <label className="panel__confirm">
-            <input type="checkbox" checked={paid} onChange={(e) => setPaid(e.target.checked)} />
+          <ConfirmBox name="paid" checked={paid} onChange={setPaid} error={paidError}>
             Ödemeyi sistem dışında (nakit veya havale) aldım ve kontrol ettim.
-          </label>
-          <Button onClick={assign} disabled={!ready}>
-            {busy ? "Atanıyor…" : `Bilet #${ticketNumber(ticket)} ata`}
+          </ConfirmBox>
+          {sameKey && (
+            <Notice
+              tone="warning"
+              title={
+                sameKey.unchecked
+                  ? "Bu anahtarın başka bileti olup olmadığı kontrol edilemedi."
+                  : `Bu anahtar bu etkinlikte zaten Bilet ${numbersText(sameKey.held)} sahibi.`
+              }
+            >
+              {sameKey.unchecked
+                ? "Bağlantı sorunu olabilir. Alıcıya ikinci bir bilet vermediğinizden eminseniz onaylayın."
+                : "Aynı QR iki kez okutulmuş olabilir. Alıcı gerçekten bir bilet daha aldıysa onaylayın."}
+              <ConfirmBox name="second" checked={second} onChange={setSecond} error={secondError}>
+                Evet, {shortKey(sameKey.key)} anahtarına Bilet #{ticketNumber(ticket)} da verilecek.
+              </ConfirmBox>
+            </Notice>
+          )}
+          <Button onClick={assign} disabled={busy || checking}>
+            {busy ? "Atanıyor…" : checking ? "Kontrol ediliyor…" : `Bilet #${ticketNumber(ticket)} ata`}
           </Button>
         </>
       )}
@@ -286,6 +356,7 @@ export function AssignPanel({ api, events, cameraProps = {}, explorer, onAssigne
           <BulkAssign
             key={selectedEvent?.id}
             api={api}
+            eventId={selectedEvent?.id}
             tickets={tickets}
             problemText={problemText}
             onAssigned={(assigned) => {
