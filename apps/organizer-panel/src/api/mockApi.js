@@ -291,13 +291,14 @@ export function createMockApi({
     },
 
     /** GET /tickets?event_id=&status= */
-    async listTickets({ event_id: eventId, status } = {}) {
+    async listTickets({ event_id: eventId, status, holder_pubkey: holder } = {}) {
       await wait(latencyMs);
       if (status !== undefined && !TICKET_STATUSES.has(status)) {
         throw validation([{ field: "status", code: "invalid", message: "Unknown ticket status" }]);
       }
       return [...tickets.values()]
         .filter((t) => (eventId === undefined || t.event_id === eventId) && (status === undefined || t.status === status))
+        .filter((t) => holder === undefined || t.holder_pubkey === holder)
         .map(clone);
     },
 

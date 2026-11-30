@@ -29,3 +29,21 @@ export function shortKey(key) {
 export function ticketNumber(ticket) {
   return Number(ticket.id.split(":")[1]) + 1;
 }
+
+/**
+ * What exactly is wrong with a key that does not parse (PANEL-12), so the
+ * organizer can fix a mistyped or cut-off key without guessing. Null when the
+ * text is a valid key.
+ */
+export function keyProblemText(text) {
+  const parsed = parseHolderKey(text);
+  if (parsed.ok) return null;
+  if (parsed.error !== "invalid") return KEY_ERRORS[parsed.error];
+  const key = String(text).trim().toLowerCase();
+  if (/\s/.test(key)) return "Anahtarın içinde boşluk var; anahtarı tek parça olarak yapıştırın.";
+  const bad = key.match(/[^0-9a-f]/);
+  if (bad) return `Anahtarda geçersiz karakter var: “${bad[0]}”. Yalnızca 0-9 ve a-f kullanılır.`;
+  if (!/^0[23]/.test(key)) return "Anahtar 02 veya 03 ile başlamalı. Cüzdandaki bilet anahtarı QR'ını okutun.";
+  if (key.length < 66) return `Anahtar eksik: ${key.length} karakter var, 66 olmalı. Tamamını kopyalayın.`;
+  return `Anahtar uzun: ${key.length} karakter var, 66 olmalı. Fazladan yapıştırılan kısmı silin.`;
+}

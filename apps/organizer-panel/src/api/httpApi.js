@@ -155,8 +155,8 @@ export function createHttpApi({
         auth: true,
         extraHeaders: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
       }),
-    listTickets: ({ event_id: eventId, status } = {}) =>
-      requestAll(`/tickets${query({ event_id: eventId, status })}`),
+    listTickets: ({ event_id: eventId, status, holder_pubkey: holder } = {}) =>
+      requestAll(`/tickets${query({ event_id: eventId, status, holder_pubkey: holder })}`),
     assignTicket: (ticketId, holderPubkey) =>
       request("POST", `/tickets/${id(ticketId)}/assign`, {
         body: { holder_pubkey: holderPubkey },
