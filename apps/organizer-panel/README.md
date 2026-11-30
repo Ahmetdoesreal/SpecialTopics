@@ -70,6 +70,36 @@ eskiye listeler: anahtar, bilet, txid ve yöntem. "CSV olarak indir" geçmişi
 atamaya geri yüklenebilir (fazladan sütunlar panelin kendi sütunları olduğu için
 kabul edilir). Geçmiş onaylanarak temizlenebilir; zincirdeki atamalar etkilenmez.
 
+## Çift atama koruması ve doğrulama mesajları (PANEL-12)
+
+API aynı bileti iki kez atamaz (`409 ticket_not_unassigned`). Panelin ayrıca
+yakaladığı hata, aynı alıcıya yanlışlıkla **ikinci bir bilet** vermektir:
+aynı QR'ın iki kez okutulması ya da CSV'de aynı satırın iki kez yapıştırılması.
+Bir alıcının iki koltuk alması mümkün olduğundan bu engellenmez; organizatöre
+sorulur.
+
+- **Tekli atama:** "Bilet #N ata" tıklanınca panel önce
+  `GET /tickets?event_id=…&holder_pubkey=…` ile anahtarın bu etkinlikte bileti
+  olup olmadığına bakar. Varsa "Bu anahtar bu etkinlikte zaten Bilet #3
+  sahibi." uyarısı çıkar. Ayrıca kutu işaretlenmeden istek gönderilmez.
+  Kontrol yapılamazsa (ağ hatası) yine sorulur. Anahtar değişince onay sıfırlanır.
+- **Çift tıklama:** istek sürerken ikinci tıklama yeni istek göndermez
+  (React durumu güncellenmeden gelen tıklamalar dahil, eşzamanlı `ref` kilidi).
+- **Toplu atama:** dosyada birden çok satırda geçen anahtarlar ve etkinlikte
+  zaten bileti olan anahtarlar planda "Hazır. Uyarı: …" olarak işaretlenir
+  (`data-state="warning"`). "Uyarılı N satırı da atamak istiyorum." onayı
+  olmadan çalıştırılmaz. Dosya değişince onay sıfırlanır. Atanan satırlar artık
+  uyarı göstermez.
+- **Doğrulama mesajları:** "ata" düğmesi eksik bilgi varken artık sessizce
+  devre dışı kalmaz. Tıklanınca her eksik, kendi alanının altında yazılır:
+  anahtar boş, kısa ("40 karakter var, 66 olmalı"), uzun, içinde boşluk ya da
+  geçersiz karakter var, 02/03 ile başlamıyor; ödeme onayı işaretlenmemiş.
+  Kutuların hatası `aria-describedby` ile bağlıdır (`ConfirmBox`).
+
+Saf yardımcılar `src/assign/duplicates.js` (`ticketsHeldBy`,
+`duplicateWarnings`, `numbersText`) ve `holderKey.js` içinde `keyProblemText`.
+Testler: `tests/panel/doubleAssign.test.jsx`.
+
 ## Gerçek API ve organizatör anahtarı (PANEL-02)
 
 Panel varsayılan olarak `services/api`'ye bağlanır. Geliştirmede Vite, `/api`
