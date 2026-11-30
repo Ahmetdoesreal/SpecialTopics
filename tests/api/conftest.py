@@ -1,8 +1,10 @@
+import os
 import sys
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from hypothesis import HealthCheck, settings
 
 # Contract helpers (openapi_schemas, gate_v1) live in contracts/tests.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "contracts" / "tests"))
@@ -11,6 +13,17 @@ from api_auth import CONFIG, ORGANIZER  # noqa: E402
 from campus_tickets_api import create_app  # noqa: E402
 from campus_tickets_api.auth import ENV_VAR  # noqa: E402
 from campus_tickets_api.events.repository import InMemoryEventRepository  # noqa: E402
+
+# API-09 property tests. "default": a fixed number of random examples, no deadline
+# (TestClient calls vary in speed). "ci": the same examples on every run, no example
+# database, so a red build is reproducible. "thorough": many more, for a local hunt.
+_COMMON = {"deadline": None, "suppress_health_check": [HealthCheck.too_slow]}
+settings.register_profile("default", max_examples=60, **_COMMON)
+settings.register_profile("ci", max_examples=60, derandomize=True, database=None, **_COMMON)
+settings.register_profile("thorough", max_examples=1000, **_COMMON)
+settings.load_profile(
+    os.environ.get("HYPOTHESIS_PROFILE", "ci" if os.environ.get("CI") else "default")
+)
 
 
 def pytest_configure(config):
