@@ -1,4 +1,4 @@
-import { Button, Card } from "@campus-tickets/ui";
+import { Button, Card, Table } from "@campus-tickets/ui";
 import { PHASES, PHASE_LABELS } from "./checkinTiming.js";
 
 const ms = (value) => (value === null ? "—" : `${Math.round(value)} ms`);
@@ -24,8 +24,7 @@ export function TimingCard({ summary, onClear, onExport }) {
               </>
             )}
           </p>
-          <table className="gate__timing">
-            <caption className="gate__sr-only">Aşama süreleri</caption>
+          <Table className="gate__timing" caption="Aşama süreleri" captionHidden numeric stack={false}>
             <thead>
               <tr>
                 <th scope="col">Aşama</th>
@@ -44,7 +43,7 @@ export function TimingCard({ summary, onClear, onExport }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </>
       )}
       <div className="gate__actions">

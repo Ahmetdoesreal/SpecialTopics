@@ -39,15 +39,6 @@
   flex-wrap: wrap;
 }
 
-.gate__sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
 .gate__facts {
   display: grid;
   grid-template-columns: max-content 1fr;
@@ -181,21 +172,8 @@
 }
 
 /* GATE-06: check-in timing */
-.gate__timing {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-
-.gate__timing th,
-.gate__timing td {
-  padding: var(--ct-space-xs, 4px) var(--ct-space-sm);
-  text-align: right;
-  border-bottom: 1px solid var(--ct-color-border, #d0d5dd);
-}
-
-.gate__timing th[scope="row"],
-.gate__timing thead th:first-child {
+/* The timing table is the shared ui Table (numeric columns, MODEL-13). */
+.gate__timing th[scope="row"] {
   text-align: left;
 }
 
