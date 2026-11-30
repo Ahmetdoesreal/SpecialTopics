@@ -184,27 +184,14 @@
   color: var(--ct-color-text-muted);
 }
 
-.wallet__check {
-  display: flex;
-  gap: var(--ct-space-sm);
-  align-items: center;
-  margin-bottom: var(--ct-space-md);
-}
-
-.wallet__check input {
-  width: 1.25rem;
-  height: 1.25rem;
-}
-
 .wallet__stack {
   display: grid;
   gap: var(--ct-space-sm);
   margin-top: var(--ct-space-md);
 }
 
-.wallet__phrase {
+.wallet__phrase .ct-field__control {
   font-family: ui-monospace, monospace;
-  resize: vertical;
 }
 
 /* Ticket states and history (WALLET-05) */

@@ -1,4 +1,4 @@
-import { Button, Card, Notice } from "@campus-tickets/ui";
+import { Button, Card, Notice, TextAreaField } from "@campus-tickets/ui";
 import { useId, useState } from "react";
 import { checkRestorePhrase, restoreErrorText } from "./backup.js";
 import { normalizeMnemonic } from "./keys.js";
@@ -37,35 +37,23 @@ export function RestoreForm({ restore, busy, onCancel }) {
   return (
     <Card title="Kelimelerle geri yükle">
       <form onSubmit={handleSubmit} noValidate aria-label="Kelimelerle geri yükle">
-        <div className={`ct-field${error ? " ct-field--invalid" : ""}`}>
-          <label className="ct-field__label" htmlFor={`${id}-words`}>
-            Kurtarma kelimeleri
-          </label>
-          <textarea
-            id={`${id}-words`}
-            className="ct-field__control wallet__phrase"
-            rows={4}
-            autoComplete="off"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            value={text}
-            aria-invalid={error ? "true" : undefined}
-            aria-describedby={`${id}-hint${error ? ` ${id}-error` : ""}`}
-            onChange={(change) => {
-              setText(change.target.value);
-              setError(null);
-            }}
-          />
-          <p id={`${id}-hint`} className="ct-field__hint">
-            Kâğıttaki kelimeleri sırasıyla, aralarında boşlukla yazın · {count} kelime
-          </p>
-          {error && (
-            <p id={`${id}-error`} className="ct-field__error">
-              {error}
-            </p>
-          )}
-        </div>
+        <TextAreaField
+          id={`${id}-words`}
+          label="Kurtarma kelimeleri"
+          hint={`Kâğıttaki kelimeleri sırasıyla, aralarında boşlukla yazın · ${count} kelime`}
+          error={error ?? undefined}
+          className="wallet__phrase"
+          rows={4}
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          value={text}
+          onChange={(change) => {
+            setText(change.target.value);
+            setError(null);
+          }}
+        />
         <PinFields pair={pair} disabled={busy} />
         <div className="wallet__stack">
           <Button type="submit" size="lg" fullWidth disabled={busy}>

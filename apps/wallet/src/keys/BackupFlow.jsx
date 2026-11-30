@@ -1,4 +1,4 @@
-import { Button, Card, Notice, TextField } from "@campus-tickets/ui";
+import { Button, Card, CheckboxField, Notice, TextField } from "@campus-tickets/ui";
 import { useState } from "react";
 import { challengePassed, checkChallenge, pickChallenge } from "./backup.js";
 
@@ -123,10 +123,11 @@ export function BackupFlow({ reveal, onConfirmed, onClose, quiz = true, random }
         </ol>
         {quiz ? (
           <>
-            <label className="wallet__check">
-              <input type="checkbox" checked={written} onChange={(change) => setWritten(change.target.checked)} />
-              Kelimeleri sırasıyla kâğıda yazdım.
-            </label>
+            <CheckboxField
+              label="Kelimeleri sırasıyla kâğıda yazdım."
+              checked={written}
+              onChange={(change) => setWritten(change.target.checked)}
+            />
             <div className="wallet__stack">
               <Button size="lg" fullWidth disabled={!written} onClick={startQuiz}>
                 Devam
