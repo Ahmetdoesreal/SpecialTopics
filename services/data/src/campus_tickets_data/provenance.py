@@ -236,6 +236,23 @@ class ProvenanceLog:
             )
         return entries
 
+    def held_at(self, mint_outpoint: Outpoint | str, at: datetime) -> HistoryEntry | None:
+        """The ticket's output that was current at ``at`` (API-12: an offline gate entry is
+        checked against the holder at that moment, not the one at sync time).
+
+        An output whose move has no recorded time counts as current from the start. None
+        if the ticket is unknown or had no holder yet at ``at``.
+        """
+        found = None
+        for entry in self.history(mint_outpoint):
+            if entry.at is None or entry.at <= at:
+                found = entry
+            else:
+                break
+        if found is None or found.kind == "mint" or found.holder_pubkey is None:
+            return None
+        return found
+
     def current(self, mint_outpoint: Outpoint | str) -> HistoryEntry | None:
         entries = self.history(mint_outpoint)
         return entries[-1] if entries else None

@@ -71,10 +71,14 @@ class CheckIn:
 
 @dataclass(frozen=True)
 class CheckInResult:
-    """``accepted`` is True only for the call that wrote the check-in."""
+    """``accepted`` is True only for the call that wrote the check-in.
+
+    ``superseded`` (``record_earliest`` only): the later check-in this one replaced.
+    """
 
     accepted: bool
     check_in: CheckIn
+    superseded: CheckIn | None = None
 
 
 class CheckInLog:
@@ -104,11 +108,63 @@ class CheckInLog:
         with self.store.write_lock:  # the holder checked here is the one written (DATA-03)
             return self._record(mint, gate_id, at)
 
-    def _record(self, mint: Outpoint, gate_id: str, at: datetime) -> CheckInResult:
-        current = self.provenance.current(mint)
-        if current is None:
+    def record_earliest(
+        self,
+        mint_outpoint: Outpoint | str,
+        *,
+        gate_id: str,
+        at: datetime,
+        output: Outpoint | str | None = None,
+    ) -> CheckInResult:
+        """Check the ticket in unless it already has an *earlier* check-in (API-12).
+
+        Offline gates send their entries late and in any order; the first entry in
+        time wins. An entry earlier than the stored one replaces it (``accepted`` and
+        ``superseded``); a later or equal one is refused with the stored entry.
+        ``output``: the ticket output shown at the gate (default: the one current at
+        ``at``). Same errors as ``record``.
+        """
+        mint = _outpoint(mint_outpoint)
+        if not isinstance(gate_id, str) or not _GATE_ID.fullmatch(gate_id):
+            raise ValueError(f"gate_id must be a slug, got {gate_id!r}")
+        if not isinstance(at, datetime) or at.tzinfo is None:
+            raise ValueError("check-in time must be a timezone-aware datetime")
+        with self.store.write_lock:
+            existing = self.get(mint)
+            if existing is None:
+                return self._record(mint, gate_id, at, output=output, as_of=True)
+            if existing.at <= at:
+                return CheckInResult(accepted=False, check_in=existing)
+            result = self._record(mint, gate_id, at, output=output, as_of=True, replace=True)
+            return CheckInResult(
+                accepted=result.accepted, check_in=result.check_in, superseded=existing
+            )
+
+    def _shown(self, mint: Outpoint, at: datetime, output: Outpoint | str | None):
+        if self.provenance.current(mint) is None:
             raise UnknownTicketError(f"ticket {mint} is not recorded")
-        if current.kind == "mint" or current.holder_pubkey is None:
+        if output is None:
+            return self.provenance.held_at(mint, at)
+        wanted = _outpoint(output)
+        return next((e for e in self.provenance.history(mint) if e.outpoint == wanted), None)
+
+    def _record(
+        self,
+        mint: Outpoint,
+        gate_id: str,
+        at: datetime,
+        *,
+        output: Outpoint | str | None = None,
+        as_of: bool = False,
+        replace: bool = False,
+    ) -> CheckInResult:
+        if not as_of:  # online: the ticket's current output
+            current = self.provenance.current(mint)
+            if current is None:
+                raise UnknownTicketError(f"ticket {mint} is not recorded")
+        else:
+            current = self._shown(mint, at, output)
+        if current is None or current.kind == "mint" or current.holder_pubkey is None:
             raise TicketNotAssignedError(f"ticket {mint} has no holder yet")
 
         ticket = ticket_iri(mint)
@@ -128,9 +184,12 @@ class CheckInLog:
         graph.add((activity, PROV.endedAtTime, Literal(at.isoformat(), datatype=XSD.dateTime)))
         graph.add((activity, CT.attempt, Literal(token)))
         triples = serialize(graph, "nt")
-        # One update = one transaction: insert only into a still-empty check-in graph.
+        # One update = one transaction: insert only into a still-empty check-in graph,
+        # or (record_earliest) drop the later entry and insert this one together.
+        drop = f"DROP SILENT GRAPH <{activity}> ;\n" if replace else ""
         self.store.update(
             _PREFIXES
+            + drop
             + f"INSERT {{ GRAPH <{activity}> {{\n{triples}}} }}\n"
             + f"WHERE {{ FILTER NOT EXISTS {{ GRAPH <{activity}> {{ ?s ?p ?o }} }} }}"
         )
