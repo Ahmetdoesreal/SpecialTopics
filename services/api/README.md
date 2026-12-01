@@ -356,3 +356,30 @@ completed", "a fourth transfer was refused", "a price equal to the cap was
 accepted". Testlerin hata yakaladığı, kuralları bilerek bozarak denendi:
 tavanı bir artırmak, sayaç sınırını `>` yapmak ve PSBT kilidini kaldırmak. Üçü de
 kırmızıya döner.
+
+## Çevrimdışı girişlerin senkronu (API-12)
+
+Ağ koptuğunda kapı biletleri offline listeyle (gate-message-v1 §8) kabul eder ve girişleri
+kuyruğa yazar. Ağ dönünce kuyruk `POST /gate/sync` ile gönderilir (şema:
+`contracts/schemas/gate-sync*.schema.json`). İstekte en çok 500 giriş olur; her giriş için,
+istekteki sırayla, bir sonuç döner ve yanıtta `summary` sayıları bulunur.
+
+- **Her giriş kendi anına göre denetlenir.** İmza, o anda biletin sahibi olan anahtarla
+  doğrulanır (`provenance.held_at`). Sonradan devredilmiş biletin eski girişi geçerlidir;
+  devirden önce yeni sahibin imzası `not_holder` alır.
+- **İlk giriş kazanır.** Girişler `checked_in_at` sırasıyla işlenir. Daha önce kaydedilmiş
+  (çevrimiçi ya da başka kapıdan gelmiş) bir girişten erken olan çevrimdışı giriş onun
+  yerini alır; sonuçta `superseded` eski kaydı (kapı ve saat) gösterir. Geç kalan giriş
+  `duplicate` olur ve `first_checkin_at`/`first_gate_id` ile ilk girişi adlandırır.
+- **Yeniden göndermek güvenlidir.** Aynı (kapı, nonce) ikinci kez geldiğinde `already_synced`
+  döner, kayıt değişmez. Bir nonce başka bir girişle yeniden kullanılırsa `nonce_reused` olur.
+- **Ret nedenleri:** `unsupported_version`, `malformed`, `wrong_event`, `wrong_gate`,
+  `challenge_expired`, `future_entry`, `nonce_reused`, `not_holder`, `bad_signature`,
+  `ticket_void`. İstek hataları (`too_many`, bozuk gövde, yanlış kapı belirteci) 422/401/403
+  ile tüm isteği reddeder.
+
+| Test | Ne gösterir |
+| --- | --- |
+| `tests/data/test_checkin_earliest.py` | Erken giriş, geliş sırası ne olursa olsun ve yarışlarda geç girişin yerini alır; giriş o anki sahibe göre denetlenir. |
+| `tests/api/test_gate_sync.py` | Kapılar, partiler ve çevrimiçi girişler arasında ilk giriş kazanır; yeniden gönderim, o anki sahip, her ret nedeni ve istek hatası. |
+| `tests/api/test_gate_sync_load.py` | 300 kişi, üç kapı, 40 dakikalık kesinti: kapılar aynı anda senkronlar, sonunda herkesin tek bir girişi, ilk girişinin saatinde vardır; senkron 30 sn'nin altında biter. |
