@@ -17,6 +17,7 @@ from campus_tickets_api.events.repository import InMemoryEventRepository
 from campus_tickets_api.events.router import router as events_router
 from campus_tickets_api.gate.challenges import ChallengeStore, StoredChallenges, lifetime_from_env
 from campus_tickets_api.gate.router import router as gate_router
+from campus_tickets_api.gate.sync import SyncLedger
 from campus_tickets_api.limits import RequestLimits
 from campus_tickets_api.linked_data import router as linked_data_router
 from campus_tickets_api.mint.service import MintService
@@ -85,6 +86,8 @@ def create_app(
     app.state.pending_assignments = PendingAssignments()
     app.state.history_backlog = HistoryBacklog(app.state.provenance)
     app.state.checkins = CheckInLog(store, app.state.provenance)
+    # API-12: (gate, nonce) pairs already turned into check-ins, online or by /gate/sync.
+    app.state.sync_ledger = SyncLedger()
     app.state.chain = chain if chain is not None else chain_from_env()
     app.state.clock = clock
     app.state.tokens = tokens if tokens is not None else TokenRegistry.from_env()

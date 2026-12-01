@@ -44,8 +44,14 @@ def verify_response(
     now: int,
     chain: Any = None,
     checkins: Any = None,
+    ledger: Any = None,
 ) -> dict[str, Any]:
-    """GateVerifyResult for a response whose ``ticket_id`` is a valid outpoint."""
+    """GateVerifyResult for a response whose ``ticket_id`` is a valid outpoint.
+
+    ``ledger`` (API-12): an accepted entry is noted there, so the same response sent
+    again by /gate/sync (a gate that fell back to offline mid-request) is
+    ``already_synced``, not a second entry.
+    """
     ticket_id = response["ticket_id"]
     # 1. version
     if response.get("v") != VERSION or isinstance(response.get("v"), bool):
@@ -79,6 +85,8 @@ def verify_response(
         return _rejected(ticket_id, "bad_signature")
     # 7. first use only
     at = datetime.fromtimestamp(now, UTC)
+    if ledger is not None:
+        ledger.claim(response["gate_id"], response["nonce"], ticket_id, now)
     stored = _record_in_store(checkins, ticket_id, response["gate_id"], at)
     if stored is not None:
         accepted, first_at = stored

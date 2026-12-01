@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import copy
 import threading
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 TICKET_STATUSES = ("unassigned", "assigned", "used", "void")
@@ -92,6 +92,21 @@ class InMemoryTicketRepository:
             ticket["status"] = "used"
             return True, ticket["checked_in_at"]
 
+    def check_in_earliest(self, ticket_id: str, at: datetime) -> tuple[bool, str]:
+        """Keep the earliest check-in time (API-12, offline entries arrive late).
+
+        Returns (this call set the time, the ticket's first check-in time).
+        """
+        stamp = at.astimezone(UTC).isoformat().replace("+00:00", "Z")
+        with self._lock:
+            ticket = self._tickets[ticket_id]
+            current = ticket["checked_in_at"]
+            if current is not None and _instant(current) <= at:
+                return False, current
+            ticket["checked_in_at"] = stamp
+            ticket["status"] = "used"
+            return True, stamp
+
     def update(self, ticket_id: str, **fields: Any) -> Ticket:
         with self._lock:
             if ticket_id not in self._tickets:
@@ -100,3 +115,7 @@ class InMemoryTicketRepository:
                 raise ValueError(f"unknown status {fields['status']!r}")
             self._tickets[ticket_id].update(fields)
             return copy.deepcopy(self._tickets[ticket_id])
+
+
+def _instant(text: str) -> datetime:
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))
