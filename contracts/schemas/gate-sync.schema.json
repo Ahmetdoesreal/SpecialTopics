@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://campus-tickets.example/contracts/gate-sync.schema.json",
+  "title": "GateSyncRequest",
+  "description": "POST /gate/sync body (API-12): check-ins a gate admitted offline (GATE-08), sent when it is back online. Each entry is the wallet's signed response and the gate's time of entry.",
+  "type": "object",
+  "required": ["event_id", "gate_id", "entries"],
+  "properties": {
+    "event_id": { "$ref": "./gate-response.schema.json#/$defs/slug" },
+    "gate_id": { "$ref": "./gate-response.schema.json#/$defs/slug" },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": { "$ref": "#/$defs/GateSyncEntry" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "GateSyncEntry": {
+      "title": "GateSyncEntry",
+      "type": "object",
+      "required": ["response", "checked_in_at"],
+      "properties": {
+        "response": {
+          "description": "The wallet response the gate verified offline. Checked again on the server; a malformed one is a rejected entry, not a failed request.",
+          "type": "object"
+        },
+        "checked_in_at": {
+          "description": "When the gate let the holder in (Unix seconds, the gate's clock). Must lie inside the challenge's validity.",
+          "$ref": "./gate-response.schema.json#/$defs/unixTime"
+        }
+      },
+      "additionalProperties": false
+    },
+    "GateSyncEntryResult": {
+      "title": "GateSyncEntryResult",
+      "type": "object",
+      "required": ["index", "ticket_id", "result"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0, "description": "Position of the entry in the request" },
+        "ticket_id": {
+          "description": "The entry's ticket, or null when the response did not name one",
+          "anyOf": [{ "$ref": "./gate-response.schema.json#/$defs/outpoint" }, { "type": "null" }]
+        },
+        "result": {
+          "description": "accepted: this entry is the ticket's first check-in. duplicate: the ticket was already used earlier (by any gate); the entry is a conflict to look at. already_synced: this very entry was synced (or verified online) before. rejected: the entry does not prove an entry (see reason).",
+          "enum": ["accepted", "duplicate", "already_synced", "rejected"]
+        },
+        "reason": {
+          "enum": ["unsupported_version", "malformed", "wrong_event", "wrong_gate", "challenge_expired", "future_entry", "nonce_reused", "not_holder", "bad_signature", "ticket_void"]
+        },
+        "first_checkin_at": { "type": "string", "format": "date-time", "description": "The ticket's first check-in after this sync" },
+        "first_gate_id": { "$ref": "./gate-response.schema.json#/$defs/slug" },
+        "superseded": {
+          "description": "accepted only: the later check-in this entry replaced (first entry wins)",
+          "type": "object",
+          "required": ["gate_id", "checked_in_at"],
+          "properties": {
+            "gate_id": { "$ref": "./gate-response.schema.json#/$defs/slug" },
+            "checked_in_at": { "type": "string", "format": "date-time" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "GateSyncResult": {
+      "title": "GateSyncResult",
+      "type": "object",
+      "required": ["event_id", "gate_id", "results", "summary"],
+      "properties": {
+        "event_id": { "$ref": "./gate-response.schema.json#/$defs/slug" },
+        "gate_id": { "$ref": "./gate-response.schema.json#/$defs/slug" },
+        "results": { "type": "array", "items": { "$ref": "#/$defs/GateSyncEntryResult" } },
+        "summary": {
+          "type": "object",
+          "required": ["accepted", "duplicate", "already_synced", "rejected"],
+          "properties": {
+            "accepted": { "type": "integer", "minimum": 0 },
+            "duplicate": { "type": "integer", "minimum": 0 },
+            "already_synced": { "type": "integer", "minimum": 0 },
+            "rejected": { "type": "integer", "minimum": 0 }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

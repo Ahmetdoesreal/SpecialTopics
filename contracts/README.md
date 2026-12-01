@@ -8,7 +8,7 @@ dosyalara uyar; bir uyuşmazlık olduğunda bu dizindeki tanım geçerlidir.
 | `openapi.yaml` | `services/api` HTTP uçları (OpenAPI 3.1) |
 | `schemas/error.schema.json` | Hata formatı (RFC 9457 `application/problem+json`) |
 | `gate-message-v1.md` | Domain-separated gate challenge/response mesaj formatı v1 |
-| `schemas/gate-*.schema.json` | Gate challenge, yanıt, doğrulama sonucu ve offline bilet listesi |
+| `schemas/gate-*.schema.json` | Gate challenge, yanıt, doğrulama sonucu, offline bilet listesi ve çevrimdışı girişlerin senkronu (`gate-sync`, API-12) |
 | `bitcoin-params.json` | Çıktı değeri (1000 sat), dust limitleri, CLTV (`event_end_block + 288`), resale kuralları |
 | `test-vectors/` | Diller arası ortak test vektörleri |
 | `test-vectors/wallet-gate-v1.json` | Cüzdanın kendi koduyla imzaladığı gate yanıtları (WALLET-09; `node contracts/tools/gen_wallet_vectors.mjs`); API `tests/api/test_wallet_vectors.py` ile hepsini kabul eder |

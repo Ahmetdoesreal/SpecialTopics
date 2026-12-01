@@ -700,6 +700,38 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  /gate/sync:
+    post:
+      tags: [gate]
+      operationId: syncGateCheckins
+      security: [{ bearerAuth: [] }]
+      x-roles: [gate]
+      summary: Send check-ins a gate admitted offline (first entry wins)
+      description: |
+        A gate that verified wallet responses offline (GATE-08) sends them here
+        once it is back online, up to 500 per request. Each entry is checked
+        again: format, the challenge's validity at `checked_in_at`, the holder
+        of the ticket *at that moment* and the signature. For each ticket the
+        earliest entry in time wins, whatever order the gates sync in: an entry
+        earlier than the stored check-in replaces it (`superseded`), a later one
+        is a `duplicate`. Sending the same entry again is safe (`already_synced`).
+        Results come back in request order.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./schemas/gate-sync.schema.json" }
+      responses:
+        "200":
+          description: One result per entry
+          content:
+            application/json:
+              schema: { $ref: "./schemas/gate-sync.schema.json#/$defs/GateSyncResult" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
   /reports/summary:
     get:
       tags: [reports]
