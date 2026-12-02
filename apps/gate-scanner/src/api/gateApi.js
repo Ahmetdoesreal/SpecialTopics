@@ -71,6 +71,9 @@ export function createGateApi({
       post("/gate/challenge", { event_id: eventId, gate_id: gateId }),
     /** POST /gate/verify -> GateVerifyResult (200). The scanned response is sent as-is. */
     verify: (response) => post("/gate/verify", response),
+    /** POST /gate/sync -> GateSyncResult (200): offline entries, one result per entry (GATE-09). */
+    syncCheckins: ({ eventId, gateId, entries }) =>
+      post("/gate/sync", { event_id: eventId, gate_id: gateId, entries }),
     /** GET /events/{id}/gate-tickets -> GateTicketList for offline verification. */
     getTicketList: (eventId) => get(`/events/${encodeURIComponent(eventId)}/gate-tickets`),
   };
