@@ -211,6 +211,38 @@ kartında "Hatıra" bölümü görünür:
 `tests/wallet/fixtures/souvenir_tx.json` cüzdanın ürettiği deterministik bir işlemdir;
 `tests/api/test_souvenir_wallet_fixture.py` aynı işlemi API'nin kontrolleriyle doğrular.
 
+## Koleksiyonu dışa aktarma ve paylaşma (WALLET-15)
+
+"Geçmiş etkinlikler" bölümünün altında koleksiyon iki yolla cihazdan çıkar
+(`src/collection/`):
+
+- **Koleksiyonu paylaş**: tarayıcının paylaşım menüsü (Web Share). Menü dosya alıyorsa
+  metinle birlikte JSON dosyası da gider; almıyorsa yalnızca metin. Paylaşım menüsü
+  olmayan ya da hata veren tarayıcıda metin panoya kopyalanır. Menüyü kapatmak
+  "iptal edildi" olarak gösterilir.
+- **Dosya olarak indir**: `bilet-koleksiyonu-YYYY-AA-GG.json`.
+
+Paylaşılacak metin düğmelerin üstünde açılıp görülebilir, örneğin:
+
+```text
+Bilet koleksiyonum: 1 etkinliğe katıldım.
+– Caz Gecesi · Mavi Salon · 14 May 2027
+✓ Kış Konseri · Kültür Merkezi · 1 Şub 2027 · hatırası cüzdanımda
+```
+
+JSON biçimi `campus-tickets-collection/v1`: `exported_at`, `attended` ve en yeni
+etkinlik başta olmak üzere `items` (etkinlik kimliği, adı, yeri, başlangıç ve bitiş;
+`attendance` `attended`/`missed`/`void`; `checked_in_at`; `kept_as_souvenir`, yani
+bilet WALLET-14 ile cüzdanın kendi anahtarına alındı mı).
+
+**Gizlilik**: anahtar, sahip pubkey'i, outpoint ve hatıra işlemi hiçbir zaman dışarı
+çıkmaz. Bilet kimlikleri yalnızca "Bilet kimliklerini ekle" işaretlenirse eklenir; bir
+bilet kimliği zincirdeki kayda, oradan da cüzdanın anahtarına götürür. Varsayılan
+kapalıdır.
+
+`tests/wallet/collection.test.jsx` içeriği, gizliliği, paylaşım yollarını (dosyalı,
+yalnızca metin, pano, iptal, hata) ve ekrandaki akışı dener.
+
 ## Karanlık salonda okunabilirlik ve çevrimdışı kullanım (WALLET-06)
 
 **Okunabilirlik.** Kartlar artık saydamlıkla soluklaştırılmıyor: eski 0.7 opaklık

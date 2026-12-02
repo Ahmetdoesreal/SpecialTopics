@@ -105,7 +105,12 @@ describe("ticket list with past events", () => {
     expect(badges[1].querySelector("[aria-hidden]").textContent.trim()).toBe("✓"); // the word is read, not the mark
     expect(within(cards[1]).getByText("Giriş")).toBeTruthy();
     expect(within(cards[0]).queryByText("Giriş")).toBeNull();
-    expect(within(past).queryByRole("button")).toBeNull();
+    for (const card of cards) expect(within(card).queryByRole("button")).toBeNull();
+    // The section's only buttons share the collection (WALLET-15).
+    expect(within(past).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Koleksiyonu paylaş",
+      "Dosya olarak indir",
+    ]);
     expect(within(past).getByText("1 etkinliğe katıldınız.")).toBeTruthy();
   });
 
