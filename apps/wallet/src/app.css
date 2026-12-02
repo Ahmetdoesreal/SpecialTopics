@@ -324,3 +324,16 @@
   word-break: break-all;
   user-select: all;
 }
+
+/* Collection export and share (WALLET-15) */
+.wallet__collection {
+  display: grid;
+  gap: var(--ct-space-sm);
+}
+
+.wallet__collection-preview pre {
+  margin: var(--ct-space-xs, 0.25rem) 0 0;
+  white-space: pre-wrap;
+  font: inherit;
+  color: var(--ct-color-text-muted);
+}

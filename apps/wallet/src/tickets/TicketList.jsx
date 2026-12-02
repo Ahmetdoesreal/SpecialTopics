@@ -4,6 +4,7 @@ import { NetworkError } from "../api/walletApi.js";
 import { SouvenirControl } from "../souvenir/SouvenirControl.jsx";
 import { ticketBlock } from "../transfers/transferRules.js";
 import { ATTENDANCE, attendance, splitTickets } from "./pastTickets.js";
+import { CollectionActions } from "../collection/CollectionActions.jsx";
 import { TicketHistory } from "./TicketHistory.jsx";
 import { TICKET_STATES, ticketState } from "./ticketState.js";
 import { useTickets } from "./useTickets.js";
@@ -237,6 +238,7 @@ export function TicketList({
               />
             ))}
           </ul>
+          <CollectionActions tickets={past} nowMs={nowMs} />
         </section>
       )}
     </section>
