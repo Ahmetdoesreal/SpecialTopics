@@ -188,3 +188,18 @@
 .gate__timing-summary {
   margin: 0 0 var(--ct-space-sm);
 }
+
+/* GATE-09: offline entries the API did not count as first */
+.gate-sync__title {
+  margin: 1rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+.gate-sync__item--duplicate .gate-entries__icon,
+.gate-sync__item--rejected .gate-entries__icon {
+  color: var(--ct-color-danger, #cf222e);
+}
+
+.gate-sync__item--superseded .gate-entries__icon {
+  color: var(--ct-color-success, #1a7f37);
+}

@@ -6,6 +6,7 @@ import { clearEntryLog, loadEntryLog, recordEntry, saveEntryLog } from "../entri
 import { feedbackKind } from "../feedback/feedback.js";
 import { useFeedback } from "../feedback/useFeedback.js";
 import { OfflineListCard, useOfflineList } from "../offline/OfflineList.jsx";
+import { SyncCard, useSyncQueue } from "../offline/SyncCard.jsx";
 import { createLocalChallenge, verifyOffline } from "../offline/verifyOffline.js";
 import { challengeExpired, markAnswered, rememberChallenge, staleReason } from "./challengeHistory.js";
 import { parseGateResponse } from "./parseResponse.js";
@@ -152,6 +153,7 @@ function ChallengeStation({
   feedbackFactory,
   holdMs,
   authProblem,
+  syncOptions,
 }) {
   const online = useChallenge(api, settings, { now });
   const clock = now ?? (() => Date.now());
@@ -160,6 +162,15 @@ function ChallengeStation({
   // challenges and checks answers against the list.
   const serverDown = online.status === "error" && !(online.error instanceof ApiError);
   const offline = serverDown && Boolean(offlineList.meta);
+  // GATE-09: entries let in offline go to POST /gate/sync once the API answers again.
+  const syncQueue = useSyncQueue(api, offlineList.store, {
+    eventId: settings.eventId,
+    gateId: settings.gateId,
+    ready: offlineList.status !== "loading" && offlineList.status !== "error",
+    reachable: online.status === "ready",
+    now: clock,
+    queueOptions: syncOptions,
+  });
   const [localChallenge, setLocalChallenge] = useState(null);
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -233,6 +244,10 @@ function ChallengeStation({
       if (updated !== log) saveEntryLog(storage, settings.eventId, settings.gateId, updated);
       return updated;
     });
+    if (next.offline) syncQueue.refresh();
+    else if ((next.kind === "accepted" || next.kind === "rejected") && syncQueue.summary?.pending > 0) {
+      syncQueue.sync(); // the API answered: send what waits
+    }
   }
 
   /** Online verdict; offline (GATE-08) for a local challenge or when the API is unreachable. */
@@ -398,6 +413,7 @@ function ChallengeStation({
           onExport={() => downloadJson(timing.export(), `kapi-zamanlama-${settings.gateId}.json`)}
         />
       )}
+      <SyncCard {...syncQueue} gateId={settings.gateId} nowMs={clock()} />
       <OfflineListCard {...offlineList} />
     </div>
   );
@@ -416,6 +432,7 @@ export function CheckIn({
   requireToken = false,
   onTokenChange,
   authProblem = null,
+  syncOptions,
 }) {
   const [settings, setSettings] = useState(() => loadSettings(storage));
   const [editing, setEditing] = useState(settings === null || (requireToken && !token));
@@ -452,6 +469,7 @@ export function CheckIn({
       feedbackFactory={feedbackFactory}
       holdMs={holdMs}
       authProblem={authProblem}
+      syncOptions={syncOptions}
     />
   );
 }

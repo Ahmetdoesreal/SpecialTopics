@@ -18,6 +18,7 @@ export function App({
   offlineStore,
   feedbackFactory,
   holdMs,
+  syncOptions,
 }) {
   const [token, setToken] = useState(() => loadToken(storage));
   const [authProblem, setAuthProblem] = useState(null);
@@ -55,6 +56,7 @@ export function App({
           offlineStore={offlineStore}
           feedbackFactory={feedbackFactory}
           holdMs={holdMs}
+          syncOptions={syncOptions}
           token={token}
           requireToken={!givenApi}
           onTokenChange={changeToken}
