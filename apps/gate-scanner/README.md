@@ -76,9 +76,42 @@ Kapı, sunucuya ulaşamadığında cihazdaki bilet listesiyle (GATE-07) çalış
   nonce'ları tutar. İkisi de `add()` ile yazılır; aynı bilet için yarışan iki okumadan yalnızca
   biri kabul edilir, diğeri ilk girişin saatiyle "zaten kullanıldı" görür. Sürüm 1 veritabanı
   listeleri korunarak yükseltilir. `listUsed` çevrimdışı girişleri sunucuya bildirmek için
-  sırayla verir.
+  sırayla verir (gönderim: GATE-09).
 - Sınır: başka bir kapının çevrimdışı girişleri bu cihazda görünmez; bağlantı gelince sunucu
   tek kaynak olur.
+
+## Senkron kuyruğu ve çakışmalar (GATE-09)
+
+Çevrimdışı kabul edilen girişler bağlantı gelince `POST /gate/sync` (API-12) ile sunucuya
+gider (`offline/syncQueue.js`, ekranda `offline/SyncCard.jsx`).
+
+- **Ne saklanır** (IndexedDB sürüm 3): her çevrimdışı girişle cüzdanın imzalı yanıtı,
+  girişin saati (`checked_in_at`, Unix saniye) ve sunucunun cevabı (`outcome`). Sürüm 2'de
+  kaydedilmiş girişlerde imza yoktur; cihazda kalır, "gönderilemiyor" diye sayılır.
+- **Ne zaman gönderilir**: liste deposu açılınca, sunucu yeniden challenge verince (çevrimdışı
+  moddan çıkış), tarayıcı `online` olayında, sunucu bir girişi yanıtladığında bekleyen varsa ve
+  "Şimdi gönder" ile. Aynı anda tek gönderim olur; ikinci çağrı süren gönderime katılır.
+- **Nasıl**: en eski girişten başlayarak en çok 500'lük partiler. Her partinin cevabı
+  girişlerle tek işlemde saklanır; araya giren kopma gönderilmiş partileri kaybetmez.
+- **Ağ kesintisi**: ağ hatası ya da 5xx gönderimi durdurur ve 2, 4, 8 … en çok 60 sn sonra
+  yeniden dener; kartta "Yeniden deneme: N sn sonra" yazar. Cevabı yolda kaybolan parti yeniden
+  gönderilir; sunucu `already_synced` ile biletin ilk girişini bildirir, kapı da kendi girişinin
+  ilk olup olmadığını buradan öğrenir. 401/403 (kapı anahtarı) ve 422 yeniden denenmez:
+  operatör düzeltip "Şimdi gönder"e basar. Cevapta eksik sonuç varsa kalanlar sonra yeniden
+  denenir; sonsuz döngü olmaz.
+- **Çakışmalar**: kart, sunucunun ilk giriş saymadığı girişleri listeler:
+  - **İkinci giriş**: bilet başka bir kapıda (ya da bu kapıda) daha önce girmiş; kapı ve saat
+    yazar.
+  - **Sunucu reddetti**: neden (örneğin bilet o anda bu cüzdanın değildi).
+  - **İlk giriş sayıldı**: bu giriş, başka kapıdaki daha geç bir girişin yerini aldı.
+
+  Sınır: bir kapının girişi sonradan başka kapının daha erken girişiyle değiştirilirse ilk kapı
+  bunu duymaz; olayın tamamı sunucudaki raporlardadır.
+
+| Test | Ne gösterir |
+| --- | --- |
+| `tests/gate/syncQueue.test.js` | Partiler, tek gönderim, kesintide artan bekleme ve hepsinin bir kez gitmesi, partiler arasında kopma, kaybolan cevap ve `already_synced`, 5xx/401/403/422, eksik cevap, iki kapı arasında ilk girişin kazanması. Sahte sunucu API-12 kurallarını uygular. |
+| `tests/gate/syncCard.test.jsx` | Ekranda: çevrimdışı giriş bekler, sunucu dönünce gider; kesinti ve yeniden deneme süresi; reddedilen anahtar; çakışma metni. |
 
 ## Uçtan uca testler (GATE-12)
 
