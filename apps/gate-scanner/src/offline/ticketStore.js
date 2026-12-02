@@ -7,9 +7,18 @@
 //   nonces  [event_id, nonce]     -> { at }                   each answered once
 // Both are written with add(), which fails on an existing key inside the
 // transaction, so two scans racing for one ticket or nonce cannot both win.
+//
+// Version 3 (GATE-09) keeps, with each offline entry, what POST /gate/sync needs
+// and what it answered:
+//   response       the wallet's signed answer, as scanned
+//   checked_in_at  Unix seconds of the entry (the gate's clock)
+//   outcome        null until synced; then { result, reason?, first_checkin_at?,
+//                  first_gate_id?, superseded? } from the API
+// Entries saved by version 2 have no response; they stay on the device and are
+// listed as not sendable.
 
 export const DB_NAME = "campus-tickets-gate";
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 const LISTS = "lists"; // key event_id -> { event_id, generated_at, block_height, downloaded_at, count }
 const TICKETS = "tickets"; // key [event_id, ticket_id]; index by [event_id, outpoint]
 const BY_OUTPOINT = "by_outpoint";
@@ -84,6 +93,12 @@ export async function openTicketStore({
     }
   }
 
+  /** Offline entries of the event, oldest first (to report to the API later). */
+  async function listUsed(eventId) {
+    const all = await run([USED], "readonly", (tx) => promisify(tx.objectStore(USED).getAll(eventRange(eventId))));
+    return all.map(stripEvent).sort((a, b) => a.at.localeCompare(b.at) || a.ticket_id.localeCompare(b.ticket_id));
+  }
+
   return {
     /** Replace the event's list with `list` (already checked); returns its summary. */
     async replaceList(list, downloadedAt = new Date()) {
@@ -129,8 +144,17 @@ export async function openTicketStore({
      * Record an offline entry. { accepted: true, entry } for the first scan of
      * the ticket; { accepted: false, first } with the earlier entry otherwise.
      */
-    async markUsed(eventId, ticketId, { at, gateId }) {
-      const entry = { event_id: eventId, ticket_id: ticketId, at, gate_id: gateId, synced: false };
+    async markUsed(eventId, ticketId, { at, gateId, response = null }) {
+      const entry = {
+        event_id: eventId,
+        ticket_id: ticketId,
+        at,
+        gate_id: gateId,
+        synced: false,
+        response,
+        checked_in_at: Number.isFinite(Date.parse(at)) ? Math.floor(Date.parse(at) / 1000) : null,
+        outcome: null,
+      };
       try {
         await run([USED], "readwrite", (tx) => promisify(tx.objectStore(USED).add(entry)));
         return { accepted: true, entry: stripEvent(entry) };
@@ -147,9 +171,46 @@ export async function openTicketStore({
       return found ? stripEvent(found) : null;
     },
     /** Offline entries of the event, oldest first (to report to the API later). */
-    async listUsed(eventId) {
-      const all = await run([USED], "readonly", (tx) => promisify(tx.objectStore(USED).getAll(eventRange(eventId))));
-      return all.map(stripEvent).sort((a, b) => a.at.localeCompare(b.at) || a.ticket_id.localeCompare(b.ticket_id));
+    listUsed,
+    /** Offline entries not yet synced that can be sent (they carry the signed answer), oldest first. */
+    async pendingEntries(eventId) {
+      const used = await listUsed(eventId);
+      return used.filter((entry) => !entry.synced && entry.response);
+    },
+    /**
+     * Store the API's answers: `outcomes` is [{ ticket_id, nonce, outcome }].
+     * One transaction; an entry whose nonce differs (replaced meanwhile) is left alone.
+     */
+    async recordOutcomes(eventId, outcomes) {
+      return run([USED], "readwrite", async (tx) => {
+        const used = tx.objectStore(USED);
+        let stored = 0;
+        for (const { ticket_id: ticketId, nonce, outcome } of outcomes) {
+          const entry = await promisify(used.get([eventId, ticketId]));
+          if (!entry || entry.response?.nonce !== nonce) continue;
+          await promisify(used.put({ ...entry, synced: true, outcome }));
+          stored += 1;
+        }
+        return stored;
+      });
+    },
+    /** What the sync screen shows: counts and the entries the API did not count as first. */
+    async syncSummary(eventId) {
+      const used = await listUsed(eventId);
+      const summary = { pending: 0, unsendable: 0, synced: 0, conflicts: [] };
+      for (const entry of used) {
+        if (!entry.synced) {
+          if (entry.response) summary.pending += 1;
+          else summary.unsendable += 1;
+          continue;
+        }
+        summary.synced += 1;
+        const result = entry.outcome?.result;
+        if (result === "duplicate" || result === "rejected" || entry.outcome?.superseded) {
+          summary.conflicts.push(entry);
+        }
+      }
+      return summary;
     },
     async countUsed(eventId) {
       return run([USED], "readonly", (tx) => promisify(tx.objectStore(USED).count(eventRange(eventId))));

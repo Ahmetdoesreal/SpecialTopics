@@ -115,7 +115,11 @@ export async function verifyOffline(response, { challenge, store, nowMs, gateId 
   if (!verifySignature(response)) return reject("bad_signature", { ticket_id: response.ticket_id });
 
   const at = new Date(nowMs).toISOString().replace(/\.\d{3}Z$/, "Z");
-  const entry = await store.markUsed(response.event_id, response.ticket_id, { at, gateId: response.gate_id });
+  const entry = await store.markUsed(response.event_id, response.ticket_id, {
+    at,
+    gateId: response.gate_id,
+    response, // kept to send to POST /gate/sync later (GATE-09)
+  });
   if (!entry.accepted) {
     return reject("already_used", { ticket_id: response.ticket_id, first_checkin_at: entry.first.at });
   }
