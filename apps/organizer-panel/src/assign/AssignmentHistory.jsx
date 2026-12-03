@@ -1,6 +1,7 @@
 import { Button, Table } from "@campus-tickets/ui";
 import { useState } from "react";
 import { TxLink } from "../chain/TxLink.jsx";
+import { ConfirmDialog } from "../layout/ConfirmDialog.jsx";
 import { shortKey } from "./holderKey.js";
 import { logCsv } from "./assignLog.js";
 
@@ -58,30 +59,29 @@ export function AssignmentHistory({ entries, explorer, onClear }) {
         <a className="ct-button ct-button--secondary" href={href} download="atama-gecmisi.csv">
           CSV olarak indir
         </a>
-        {confirmClear ? (
-          <>
-            <Button
-              variant="danger"
-              onClick={() => {
-                onClear();
-                setConfirmClear(false);
-              }}
-            >
-              Geçmişi sil
-            </Button>
-            <Button variant="secondary" onClick={() => setConfirmClear(false)}>
-              Vazgeç
-            </Button>
-          </>
-        ) : (
-          <Button variant="secondary" onClick={() => setConfirmClear(true)}>
-            Geçmişi temizle…
-          </Button>
-        )}
+        <Button variant="secondary" onClick={() => setConfirmClear(true)}>
+          Geçmişi temizle…
+        </Button>
       </div>
       <p className="panel__hint">
         {"Geçmiş bu tarayıcıda tutulur ve yalnızca bu panelden yapılan atamaları gösterir; biletin kendisi zincirde ve API'dedir."}
       </p>
+      <ConfirmDialog
+        open={confirmClear}
+        tone="danger"
+        title="Atama geçmişi silinsin mi?"
+        confirmLabel="Geçmişi sil"
+        onCancel={() => setConfirmClear(false)}
+        onConfirm={() => {
+          onClear();
+          setConfirmClear(false);
+        }}
+      >
+        <p>
+          Bu tarayıcıdaki {entries.length} atama kaydı silinecek. Biletler ve zincirdeki atamalar değişmez, ama bu
+          liste geri gelmez. Gerekirse önce CSV olarak indirin.
+        </p>
+      </ConfirmDialog>
     </div>
   );
 }

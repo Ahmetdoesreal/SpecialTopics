@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../api/mockApi.js";
 import { shortKey } from "../assign/holderKey.js";
 import { TxLink } from "../chain/TxLink.jsx";
+import { ConfirmDialog } from "../layout/ConfirmDialog.jsx";
 import { failureNotice } from "../events/serverErrors.js";
 import { formatMoney } from "../events/money.js";
 
@@ -125,34 +126,29 @@ function TransferRow({ transfer, events, explorer, busy, onDecide }) {
           </li>
         ))}
       </ul>
-      {confirming ? (
-        <div className="flagged__actions" role="group" aria-label="Kararı onayla">
-          <span>
-            {confirming === "approve"
-              ? "Kulüp ortak imzayı atıp işlemi yayınlayacak. Bu geri alınamaz."
-              : "Devir iptal edilecek, bilet sahibinde kalacak."}
-          </span>
-          <Button
-            variant={confirming === "approve" ? "primary" : "danger"}
-            disabled={busy}
-            onClick={() => onDecide(transfer, confirming).finally(() => setConfirming(null))}
-          >
-            {confirming === "approve" ? "Onayla ve yayınla" : "Reddet"}
-          </Button>
-          <Button variant="secondary" disabled={busy} onClick={() => setConfirming(null)}>
-            Vazgeç
-          </Button>
-        </div>
-      ) : (
-        <div className="flagged__actions">
-          <Button disabled={busy} onClick={() => setConfirming("approve")}>
-            Onayla…
-          </Button>
-          <Button variant="secondary" disabled={busy} onClick={() => setConfirming("reject")}>
-            Reddet…
-          </Button>
-        </div>
-      )}
+      <div className="flagged__actions">
+        <Button disabled={busy} onClick={() => setConfirming("approve")}>
+          Onayla…
+        </Button>
+        <Button variant="secondary" disabled={busy} onClick={() => setConfirming("reject")}>
+          Reddet…
+        </Button>
+      </div>
+      <ConfirmDialog
+        open={confirming !== null}
+        tone={confirming === "reject" ? "danger" : "primary"}
+        title={confirming === "reject" ? "Devir reddedilsin mi?" : "Devir onaylansın mı?"}
+        confirmLabel={confirming === "reject" ? "Reddet" : "Onayla ve yayınla"}
+        busy={busy}
+        onCancel={() => setConfirming(null)}
+        onConfirm={() => onDecide(transfer, confirming).finally(() => setConfirming(null))}
+      >
+        <p>
+          {confirming === "approve"
+            ? "Kulüp ortak imzayı atıp işlemi yayınlayacak; bilet alıcıya geçecek. Bu geri alınamaz."
+            : "Devir iptal edilecek, bilet sahibinde kalacak. Alıcı yeniden istek göndermek zorunda kalır."}
+        </p>
+      </ConfirmDialog>
     </li>
   );
 }

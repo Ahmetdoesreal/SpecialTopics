@@ -468,3 +468,34 @@
   border-radius: var(--ct-radius-md);
   text-align: center;
 }
+
+/* Confirmation dialogs (PANEL-15) */
+.panel__dialog {
+  max-width: min(32rem, calc(100vw - 2rem));
+  padding: var(--ct-space-lg, 24px);
+  border: 1px solid var(--ct-color-border);
+  border-radius: var(--ct-radius-md, 8px);
+  background: var(--ct-color-surface);
+  color: var(--ct-color-text);
+}
+
+.panel__dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+.panel__dialog--danger {
+  border-top: 4px solid var(--ct-color-danger);
+}
+
+.panel__dialog-title {
+  margin: 0 0 var(--ct-space-sm);
+  font-size: 1.125rem;
+}
+
+.panel__dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ct-space-sm);
+  margin-top: var(--ct-space-md);
+}
