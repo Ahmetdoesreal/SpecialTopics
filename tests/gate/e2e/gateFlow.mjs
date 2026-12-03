@@ -47,12 +47,12 @@ export async function seedTicket(request) {
   return { event, ticket: await assigned.json() };
 }
 
-export async function openGate(context, eventId, { query = "" } = {}) {
+export async function openGate(context, eventId, { query = "", gateId = GATE_ID, token = GATE_TOKEN } = {}) {
   const gate = await context.newPage();
   await gate.goto(`${GATE}/${query}`);
   await gate.getByLabel("Etkinlik kimliği").fill(eventId);
-  await gate.getByLabel("Kapı adı").fill(GATE_ID);
-  await gate.getByLabel("Kapı anahtarı").fill(GATE_TOKEN);
+  await gate.getByLabel("Kapı adı").fill(gateId);
+  await gate.getByLabel("Kapı anahtarı").fill(token);
   await gate.getByRole("button", { name: "Kaydet" }).click();
   await expect(gate.getByLabel("Kapı QR kodu: cüzdanla okutun")).toBeVisible();
   await gate.getByRole("button", { name: "Kamerayı aç" }).click();
