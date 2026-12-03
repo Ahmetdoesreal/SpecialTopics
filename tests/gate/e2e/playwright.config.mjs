@@ -10,6 +10,7 @@ import { API_PORT, CHALLENGE_S, TOKEN_ENTRIES } from "./e2eTokens.mjs";
 
 const ROOT = new URL("../../..", import.meta.url).pathname;
 const API = `http://127.0.0.1:${API_PORT}`;
+const REPORT_DIR = `${ROOT}test-results/gate-e2e`;
 
 export default defineConfig({
   testDir: ".",
@@ -17,8 +18,18 @@ export default defineConfig({
   timeout: 90_000,
   expect: { timeout: 15_000 },
   workers: 1,
-  reporter: [["list"]],
+  // GATE-14: in CI the run also leaves a JUnit file (read by report.mjs for the job
+  // summary) and an HTML report with traces of failed tests, uploaded as an artifact.
+  reporter: process.env.CI
+    ? [
+        ["list"],
+        ["junit", { outputFile: `${REPORT_DIR}/junit.xml` }],
+        ["html", { outputFolder: `${REPORT_DIR}/html`, open: "never" }],
+      ]
+    : [["list"]],
+  outputDir: `${REPORT_DIR}/artifacts`,
   use: {
+    trace: process.env.CI ? "retain-on-failure" : "off",
     channel: "chrome",
     headless: true,
     launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] },
