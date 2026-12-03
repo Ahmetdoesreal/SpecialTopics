@@ -137,6 +137,34 @@ taraf da QR'ları gerçek tarayıcılarıyla okur.
 Portlar 8765, 5174 ve 5175 boş olmalıdır. E2E API'si challenge ömrünü 20 sn'ye
 kısaltır (`CAMPUS_TICKETS_GATE_CHALLENGE_S`); varsayılan 60 sn.
 
+## Çevrimdışı uçtan uca senaryolar ve CI raporu (GATE-14)
+
+`tests/gate/e2e/offline.spec.mjs`, kapı ile API arasındaki ağı Playwright yönlendirmeleriyle
+keser ve geri getirir; API, kapı ve cüzdan gerçektir.
+
+| Senaryo | Beklenen |
+| --- | --- |
+| Kapı listeyi indirir, ağ kesilir, cüzdan kapının kendi QR'ını okur | "Giriş onaylandı." ve "Çevrimdışı doğrulandı"; senkron kartında 1 bekleyen; API'de bilet henüz kullanılmamış |
+| Ağ geri gelir | Giriş `/gate/sync` ile gider; bilet API'de `used`, giriş saati senkronun değil kapının saati |
+| İki kapı (ayrı cihazlar, ayrı anahtarlar) aynı bileti çevrimdışı alır; geç giren kapı önce senkronlar | Erken giriş kazanır: API'deki giriş kuzey kapısının saati; kuzey kapısında "İlk giriş sayıldı: e2e-south kapısındaki … girişinden önce." |
+| Senkronun cevabı yolda kaybolur (API kaydeder, bağlantı döner yolda kopar) | Kartta "Girişler gönderilemedi." ve yeniden deneme süresi; yeniden deneme `already_synced` alır, giriş bir kez sayılır, çakışma yok |
+
+**CI** (`.github/workflows/gate-e2e.yml`): kapı, cüzdan, ui, API, store, sözleşmeler ya da
+bu testler değiştiğinde (ve elle) bütün kapı e2e senaryolarını GitHub runner'ındaki Google
+Chrome ile koşar. `CI` ortamında Playwright ayrıca `test-results/gate-e2e/` altına JUnit
+dosyası, HTML raporu ve başarısız testlerin izlerini (trace) yazar. Yeniden deneme yoktur:
+kararsız bir senaryo kırmızı görünür.
+
+- **Özet**: `tests/gate/e2e/report.mjs` JUnit dosyasını okuyup çalıştırmanın sayfasına
+  (job summary) bir Markdown tablosu yazar: her senaryo, dosyası ve süresi; başarısızların
+  ilk hata satırı. Hiç test koşmadıysa ya da biri başarısızsa adım da kırmızıdır.
+- **Ek**: `gate-e2e-report` artifact'i (14 gün) HTML raporunu ve izleri içerir.
+
+```bash
+CI=1 npm run e2e -w apps/gate-scanner          # yerelde aynı raporlar
+node tests/gate/e2e/report.mjs test-results/gate-e2e/junit.xml
+```
+
 ## Kullanılmış bilet, tekrar nonce, süresi dolmuş challenge (GATE-13)
 
 Kapı her yanıttan sonra ve süresi dolunca yeni QR gösterir; eski bir nonce için
