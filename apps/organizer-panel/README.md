@@ -186,12 +186,47 @@ alıcı anahtarı, işlem kimliği ve bayrakların açıklaması görünür:
 | `bounce_back` | Alıcı bu bileti daha önce tutmuştu |
 | `bulk_buyer` | Alıcının bu etkinlikte zaten 4 ya da daha çok bileti var |
 
-"Onayla…" ve "Reddet…" önce bir onay adımı açar. Onay
+"Onayla…" ve "Reddet…" önce bir onay penceresi açar (PANEL-15). Onay
 (`POST /transfers/{id}/approve`) kulübün ortak imzasıyla işlemi yayınlar ve geri
 alınamaz; ret (`POST /transfers/{id}/reject`) bileti sahibinde bırakır. Başka bir
 organizatör önce karar verdiyse (409), bilet bu arada taşındıysa, kurallar artık
 tutmuyorsa (422) ya da zincir işlemi yapılamadıysa (502, istek bayraklı kalır)
 kart nedenini söyler ve listeyi yeniler.
+
+## İşlem geçmişi ve onay pencereleri (PANEL-15)
+
+**İşlem geçmişi.** Etkinlik detayının altında "İşlem geçmişini göster", etkinliğin
+bütün biletlerinin atama ve devirlerini tek listede gösterir
+(`GET /reports/events/{id}/transfers`, DATA-10; rapor bütün geçmiş deposunu okuduğu
+için yalnızca açılınca ve "Yenile" ile istenir):
+
+- En yeni üstte: zamana, sonra blok yüksekliğine göre. Zamanı henüz olmayan (onay
+  bekleyen) işlem en üsttedir ve "Onay bekliyor" yazar.
+- Satırda zaman, bilet numarası, tür (atama/devir), kimden (atamada "Kulüp") ve kime
+  (kısaltılmış anahtar, tamamı üzerine gelince), fiyat ve explorer bağlantısı.
+- "Tür" süzgeci (tümü, atamalar, devirler), 25'erli sayfalar, görünen satırların CSV'si
+  (en eski üstte; `=`, `+`, `-`, `@` ile başlayan hücreler tablo programında formül
+  olarak çalışmasın diye `'` ile başlar).
+- Etkinlik değişince liste kapanır; önceki etkinliğin geç gelen cevabı gösterilmez.
+- Anahtar reddi ya da sunucu hatası "Tekrar dene" ile birlikte açıklanır.
+
+**Onay pencereleri.** Geri alınamayan işler artık satır içi düğmeler yerine bir onay
+penceresi (`src/layout/ConfirmDialog.jsx`, `<dialog>` + `showModal()`) açar: atama
+geçmişini temizlemek ve bayraklı bir devri onaylamak ya da reddetmek. Pencere:
+
+- başlığı ve açıklamasıyla okunur (`aria-labelledby`, `aria-describedby`); arkadaki
+  sayfa etkisizdir;
+- tehlikeli işlerde odağı "Vazgeç"e, diğerlerinde işin kendisine koyar: hızlıca
+  basılan Enter bir şeyi silmez;
+- Escape ile kapanır, ama istek sürerken kapanmaz ve düğmeleri kilitlidir;
+- kapanınca odağı açan düğmeye geri verir.
+
+Kayıp biletin geçersiz kılınması zaten "kimliği doğruladım" kutusuyla ayrı bir adım
+olduğu için pencere eklenmedi.
+
+`tests/panel/transactionHistory.test.jsx` sıralamayı, süzgeci, sayfalamayı, CSV'yi,
+hata ve geç cevap durumlarını, mock API'nin raporunun sözleşmeye uymasını ve
+pencerelerin odak, Escape ve meşgul davranışını dener.
 
 ## Kayıp bilet (PANEL-14)
 
