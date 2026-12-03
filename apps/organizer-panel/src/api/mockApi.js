@@ -146,6 +146,9 @@ export function createMockApi({
   const jobs = new Map();
   const tickets = new Map(); // id -> Ticket, in mint order
   const transfers = new Map(); // id -> TransferRequest (API-08)
+  const moves = new Map(); // ticket id -> ReportMove[] (DATA-10), for the transfer report
+  const stamp = () => new Date(now()).toISOString().replace(/\.\d{3}Z$/, "Z");
+  const recordMove = (ticketId, move) => moves.set(ticketId, [...(moves.get(ticketId) ?? []), move]);
 
   /** Mint outputs become tickets once the mint confirms (vout = ticket number). */
   function issueTickets(event) {
@@ -330,6 +333,16 @@ export function createMockApi({
         status: "assigned",
         lock_height: lockHeightFor(events.get(ticket.event_id)),
       });
+      recordMove(id, {
+        kind: "assignment",
+        txid: ticket.outpoint.split(":")[0],
+        outpoint: ticket.outpoint,
+        from_pubkey: null,
+        to_pubkey: holderPubkey,
+        at: stamp(),
+        block_height: tipHeight,
+        price: events.get(ticket.event_id)?.price ?? null,
+      });
       return clone(ticket);
     },
 
@@ -369,6 +382,27 @@ export function createMockApi({
       };
     },
 
+    /** GET /reports/events/{id}/transfers: each ticket of the event with its moves (DATA-10). */
+    async getTransferReport(eventId) {
+      await wait(latencyMs);
+      if (!events.has(eventId)) throw problem(404, "not_found", "Not found", `No event with id ${eventId}`);
+      const listed = [...tickets.values()]
+        .filter((t) => t.event_id === eventId)
+        .map((t) => ({
+          ticket_id: t.id,
+          holder_pubkey: t.holder_pubkey,
+          transfer_count: t.transfer_count ?? 0,
+          moves: clone(moves.get(t.id) ?? []),
+        }));
+      return {
+        generated_at: stamp(),
+        event_id: eventId,
+        transferred: listed.filter((t) => t.transfer_count > 0).length,
+        transfers: listed.reduce((sum, t) => sum + t.transfer_count, 0),
+        tickets: listed,
+      };
+    },
+
     async listTransfers({ status } = {}) {
       await wait(latencyMs);
       return {
@@ -388,6 +422,16 @@ export function createMockApi({
           holder_pubkey: transfer.to_pubkey,
           outpoint: `${transfer.txid}:0`,
           transfer_count: (ticket.transfer_count ?? 0) + 1,
+        });
+        recordMove(ticket.id, {
+          kind: "transfer",
+          txid: transfer.txid,
+          outpoint: ticket.outpoint,
+          from_pubkey: transfer.from_pubkey,
+          to_pubkey: transfer.to_pubkey,
+          at: stamp(),
+          block_height: tipHeight,
+          price: transfer.price,
         });
       }
       const at = new Date(now()).toISOString().replace(/\.\d{3}Z$/, "Z");

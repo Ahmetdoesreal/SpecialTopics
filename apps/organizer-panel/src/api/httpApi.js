@@ -169,6 +169,8 @@ export function createHttpApi({
      */
     reissueTicket: (ticketId) => request("POST", `/tickets/${id(ticketId)}/reissue`, { auth: true }),
     /** GET /transfers?status= (API-08, organizer) -> { items: TransferRequest[] }, every page. */
+    /** GET /reports/events/{id}/transfers (DATA-10, organizer): every ticket's moves, for the transaction history (PANEL-15). */
+    getTransferReport: (eventId) => request("GET", `/reports/events/${id(eventId)}/transfers`, { auth: true }),
     listTransfers: ({ status } = {}) => requestAll(`/transfers${query({ status })}`, { auth: true, key: "items" }),
     /** POST /transfers/{id}/approve: co-sign and broadcast a flagged transfer. */
     approveTransfer: (transferId) => request("POST", `/transfers/${id(transferId)}/approve`, { auth: true }),

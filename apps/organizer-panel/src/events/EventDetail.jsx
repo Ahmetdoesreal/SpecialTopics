@@ -8,6 +8,7 @@ import { failureNotice } from "./serverErrors.js";
 import { searchTickets } from "./filters.js";
 import { TICKET_FILTERS, filterTickets, sortTickets, summarizeTickets } from "./ticketSummary.js";
 import { RetryNotice } from "../layout/RetryNotice.jsx";
+import { TransactionHistory } from "../history/TransactionHistory.jsx";
 
 export const TICKET_STATUS_TEXT = Object.freeze({
   unassigned: "Atanmamış",
@@ -225,6 +226,7 @@ export function EventDetail({ api, events, pollMs, explorer }) {
           )}
         </>
       )}
+      {api.getTransferReport && <TransactionHistory api={api} event={event} explorer={explorer} />}
     </div>
   );
 }

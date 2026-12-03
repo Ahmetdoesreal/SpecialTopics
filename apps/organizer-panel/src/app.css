@@ -499,3 +499,15 @@
   gap: var(--ct-space-sm);
   margin-top: var(--ct-space-md);
 }
+
+/* Transaction history (PANEL-15) */
+.panel__txhistory {
+  display: grid;
+  gap: var(--ct-space-sm);
+  margin-top: var(--ct-space-md);
+}
+
+.panel__txhistory h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
