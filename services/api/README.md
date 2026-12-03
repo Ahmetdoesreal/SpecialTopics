@@ -383,3 +383,20 @@ istekteki sırayla, bir sonuç döner ve yanıtta `summary` sayıları bulunur.
 | `tests/data/test_checkin_earliest.py` | Erken giriş, geliş sırası ne olursa olsun ve yarışlarda geç girişin yerini alır; giriş o anki sahibe göre denetlenir. |
 | `tests/api/test_gate_sync.py` | Kapılar, partiler ve çevrimiçi girişler arasında ilk giriş kazanır; yeniden gönderim, o anki sahip, her ret nedeni ve istek hatası. |
 | `tests/api/test_gate_sync_load.py` | 300 kişi, üç kapı, 40 dakikalık kesinti: kapılar aynı anda senkronlar, sonunda herkesin tek bir girişi, ilk girişinin saatinde vardır; senkron 30 sn'nin altında biter. |
+
+## Kapının çevrimdışı bilet listesi (GATE-14)
+
+`GET /events/{id}/gate-tickets` (rol `gate`; her kapı anahtarı indirebilir) kapının
+kesintiden önce indirdiği listedir (`contracts/schemas/gate-ticket-list.schema.json`).
+Sözleşmede vardı ama API'de yoktu; GATE-14'ün çevrimdışı uçtan uca testi bunu yakaladı
+(kapının liste indirmesi o güne kadar yalnızca mock'la denenmişti).
+
+- Yalnızca girebilecek biletler listelenir: atanmış, kullanılmamış, geçersiz değil,
+  hatıraya alınmamış. İndirmeden önce kullanılmış bilet listede olmadığı için çevrimdışı
+  kapı onu tekrar içeri almaz.
+- Her bilet için güncel outpoint, sahip anahtarı ve çıktının witness script'i
+  (kulüp + sahip + CLTV kilidi).
+- `generated_at` API saatidir; `block_height` düğümün ucu, düğüme ulaşılamazsa yazılmaz.
+
+`tests/api/test_gate_ticket_list.py` şemayı, içeriği, dışarıda kalan biletleri, devri,
+düğüm kesintisini ve yetkiyi dener.
