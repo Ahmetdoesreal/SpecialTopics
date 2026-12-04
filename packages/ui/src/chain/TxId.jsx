@@ -27,7 +27,14 @@ export function TxId({ value, href, label = "İşlem", copy = true, className, .
   return (
     <span className={classes} {...rest}>
       {href ? (
-        <a className="ct-txid__hash" href={href} target="_blank" rel="noreferrer" aria-label={`${label} ${value}`}>
+        <a
+          className="ct-txid__hash"
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={value}
+          aria-label={`${label} ${value}`}
+        >
           {short}
         </a>
       ) : (

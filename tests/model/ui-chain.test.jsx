@@ -243,7 +243,8 @@ describe("TxId", () => {
       </>,
     );
     const link = screen.getByRole("link", { name: `İşlem ${TXID}` });
-    expect(link.getAttribute("rel")).toBe("noreferrer");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(link.getAttribute("title")).toBe(TXID);
     expect(container.querySelectorAll(".ct-txid")).toHaveLength(1);
     expect(screen.queryByRole("button")).toBeNull();
     expect(await violations()).toEqual([]);
