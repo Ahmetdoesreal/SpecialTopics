@@ -1,3 +1,4 @@
+import { Check, X } from "lucide-react";
 import { Button, Card } from "@campus-tickets/ui";
 import { useState } from "react";
 import { REASON_TEXT } from "../checkin/parseResponse.js";
@@ -44,7 +45,7 @@ export function EntryCounter({ log, nowMs, onReset }) {
               data-result={entry.result}
             >
               <span className="gate-entries__icon" aria-hidden="true">
-                {entry.result === "accepted" ? "✓" : "✕"}
+                {entry.result === "accepted" ? <Check size={18} strokeWidth={1.75} /> : <X size={18} strokeWidth={1.75} />}
               </span>
               <time dateTime={new Date(entry.at).toISOString()}>{TIME.format(new Date(entry.at))}</time>
               <code title={entry.ticketId ?? undefined}>{shortTicket(entry.ticketId)}</code>

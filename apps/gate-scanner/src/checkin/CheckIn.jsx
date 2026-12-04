@@ -22,6 +22,7 @@ import { maskToken, normalizeToken } from "../auth/gateToken.js";
 import { ApiError, NetworkError } from "../api/gateApi.js";
 import { createCheckinTiming, summarize } from "../timing/checkinTiming.js";
 import { TimingCard } from "../timing/TimingCard.jsx";
+import { checkOnChain } from "../chain/chainCheck.js";
 
 /** What the operator reads when the API refuses the device token (GATE-05). */
 export const AUTH_TEXT = Object.freeze({
@@ -154,6 +155,8 @@ function ChallengeStation({
   holdMs,
   authProblem,
   syncOptions,
+  nodeRest,
+  nodeName,
 }) {
   const online = useChallenge(api, settings, { now });
   const clock = now ?? (() => Date.now());
@@ -202,6 +205,10 @@ function ChallengeStation({
       }
     : online;
   const [result, setResultState] = useState(null);
+  // GATE-15: the gate node's answer about the shown verdict's output, apart from the
+  // verdict so that its arrival neither restarts the hold timer nor moves focus.
+  const [chain, setChain] = useState(null);
+  const chainRun = useRef(0);
   const busy = useRef(false);
   // GATE-13: the last challenges shown here, to tell a replay from an expired QR.
   const history = useRef([]);
@@ -236,6 +243,8 @@ function ChallengeStation({
   }
 
   function setResult(next, handle = null) {
+    chainRun.current += 1;
+    setChain(null);
     if (handle) shown.current = { handle, outcome: next.reason ?? next.kind };
     setResultState(next);
     feedback.play(feedbackKind(next));
@@ -262,6 +271,28 @@ function ChallengeStation({
       if (error instanceof NetworkError && store && offlineList.meta) return local();
       throw error;
     }
+  }
+
+  /**
+   * GATE-15: after an accepted entry, ask this gate's own node about the output the
+   * wallet signed for and add its answer to the verdict on screen. Never blocks or
+   * changes the verdict; with no node configured (tests, a gate without one) it is off.
+   */
+  async function addChainCheck(outpoint) {
+    if (!nodeRest || !outpoint) return;
+    const run = chainRun.current;
+    const update = (next) => {
+      if (chainRun.current === run) setChain(next);
+    };
+    update("checking");
+    let witnessScriptHex = null;
+    try {
+      const ticket = await offlineList.store.current?.findByOutpoint(settings.eventId, outpoint);
+      witnessScriptHex = ticket?.witness_script_hex ?? null;
+    } catch {
+      // No list on this device: the check still says whether the output is unspent.
+    }
+    update(await checkOnChain({ nodeRest, nodeName, outpoint, witnessScriptHex }));
   }
 
   async function handleDecode(text, { frameAt = null } = {}) {
@@ -293,7 +324,7 @@ function ChallengeStation({
       timing.mark(handle, "sent");
       const verdict = await verdictFor(parsed.response);
       timing.mark(handle, "answered");
-      setResult(
+      const shownResult =
         verdict.result === "accepted"
           ? {
               kind: "accepted",
@@ -307,9 +338,9 @@ function ChallengeStation({
               reason: verdict.reason,
               firstCheckinAt: verdict.first_checkin_at,
               offline: Boolean(verdict.offline),
-            },
-        handle,
-      );
+            };
+      setResult(shownResult, handle);
+      if (shownResult.kind === "accepted") addChainCheck(parsed.response.outpoint);
     } catch (error) {
       timing.mark(handle, "answered");
       const auth = error instanceof ApiError && AUTH_TEXT[error.status];
@@ -338,7 +369,7 @@ function ChallengeStation({
           </Notice>
         )}
         {authProblem && challenge.status !== "error" && (
-          <Notice tone="danger" title="Kapı anahtarı reddedildi.">
+          <Notice tone="danger" title="Kapı anahtarı reddedildi">
             {AUTH_TEXT[authProblem]}
           </Notice>
         )}
@@ -395,7 +426,7 @@ function ChallengeStation({
           </Button>
         </div>
       </Card>
-      <ResultScreen result={result} onDismiss={() => setResultState(null)} holdMs={holdMs} />
+      <ResultScreen result={result} chain={chain} onDismiss={() => setResultState(null)} holdMs={holdMs} />
       <CameraGate
         onDecode={handleDecode}
         paused={scannerPaused({ continuous: scan.continuous, showingResult: result !== null })}
@@ -433,6 +464,8 @@ export function CheckIn({
   onTokenChange,
   authProblem = null,
   syncOptions,
+  nodeRest = null,
+  nodeName,
 }) {
   const [settings, setSettings] = useState(() => loadSettings(storage));
   const [editing, setEditing] = useState(settings === null || (requireToken && !token));
@@ -470,6 +503,8 @@ export function CheckIn({
       holdMs={holdMs}
       authProblem={authProblem}
       syncOptions={syncOptions}
+      nodeRest={nodeRest}
+      nodeName={nodeName}
     />
   );
 }

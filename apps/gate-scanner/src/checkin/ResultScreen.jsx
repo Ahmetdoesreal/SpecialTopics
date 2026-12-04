@@ -1,17 +1,42 @@
-import { Button } from "@campus-tickets/ui";
+import { Button, ConfirmationMeter, formatNumber } from "@campus-tickets/ui";
+import { Check, KeyRound, Link2, LoaderCircle, ScanLine, TriangleAlert, Unlink, X } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { CHAIN_TEXT } from "../chain/chainCheck.js";
 import { REASON_TEXT, formatTime } from "./parseResponse.js";
 
 /** How long each verdict stays up; rejections longer, the operator may need to talk. */
 export const HOLD_MS = Object.freeze({ accepted: 2500, rejected: 5000, local: 3000, error: 4000, auth: 6000 });
 
+// GATE-15: sentence case, no trailing periods, lucide marks instead of glyphs.
 const VIEW = {
-  accepted: { tone: "accepted", icon: "✓", title: "Giriş onaylandı." },
-  rejected: { tone: "rejected", icon: "✕", title: "Giriş reddedildi." },
-  local: { tone: "warning", icon: "!", title: "Okunamadı." },
-  error: { tone: "warning", icon: "!", title: "Doğrulanamadı." },
-  auth: { tone: "warning", icon: "!", title: "Kapı anahtarı reddedildi." },
+  accepted: { tone: "accepted", Icon: Check, title: "Giriş onaylandı" },
+  rejected: { tone: "rejected", Icon: X, title: "Giriş reddedildi" },
+  local: { tone: "warning", Icon: ScanLine, title: "Okunamadı" },
+  error: { tone: "warning", Icon: TriangleAlert, title: "Doğrulanamadı" },
+  auth: { tone: "warning", Icon: KeyRound, title: "Kapı anahtarı reddedildi" },
 };
+
+const CHAIN_ICON = { verified: Link2, unspent: Link2, checking: LoaderCircle };
+
+/**
+ * GATE-15: what the gate's own node says about the ticket's output, under the
+ * verdict: checking, verified (block, confirmations) or a warning.
+ */
+export function ChainLine({ chain }) {
+  const state = chain === "checking" ? "checking" : chain.state;
+  const Icon = CHAIN_ICON[state] ?? Unlink;
+  const text = state === "checking" ? "Zincir okunuyor…" : CHAIN_TEXT[state];
+  const where = [chain.node, chain.height ? `blok ${formatNumber(chain.height)}` : null].filter(Boolean);
+  return (
+    <div className="gate-result__chain" data-state={state}>
+      <Icon className="gate-result__chain-icon" size={20} strokeWidth={1.75} aria-hidden="true" />
+      <span>{[text, ...where].join(" · ")}</span>
+      {chain.confirmations !== null && chain.confirmations !== undefined && (
+        <ConfirmationMeter confirmations={chain.confirmations} />
+      )}
+    </div>
+  );
+}
 
 const AUTH_DETAIL = {
   401: "Kapı anahtarı eksik ya da geçersiz. Ayarlardan anahtarı girin.",
@@ -35,7 +60,7 @@ export function resultDetail(result) {
  * Full-screen verdict, readable from a distance: colour, a large symbol and the
  * words all say the same thing. Closes itself after HOLD_MS or on "Devam".
  */
-export function ResultScreen({ result, onDismiss, holdMs = HOLD_MS }) {
+export function ResultScreen({ result, chain = null, onDismiss, holdMs = HOLD_MS }) {
   const dismiss = useRef(onDismiss);
   dismiss.current = onDismiss;
   const button = useRef(null);
@@ -51,12 +76,11 @@ export function ResultScreen({ result, onDismiss, holdMs = HOLD_MS }) {
   const view = VIEW[result.kind];
   return (
     <div className={`gate-result gate-result--${view.tone}`} role="alert" data-kind={result.kind}>
-      <div className="gate-result__icon" aria-hidden="true">
-        {view.icon}
-      </div>
+      <view.Icon className="gate-result__icon" strokeWidth={1.5} aria-hidden="true" data-icon={result.kind} />
       <p className="gate-result__title">{view.title}</p>
       <p className="gate-result__detail">{resultDetail(result)}</p>
       {result.offline && <p className="gate-result__mode">Çevrimdışı doğrulandı (cihazdaki liste)</p>}
+      {chain && <ChainLine chain={chain} />}
       <Button ref={button} variant="secondary" size="lg" onClick={() => dismiss.current()}>
         Devam
       </Button>

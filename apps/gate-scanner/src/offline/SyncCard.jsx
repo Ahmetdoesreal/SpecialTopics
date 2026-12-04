@@ -1,3 +1,4 @@
+import { Check, TriangleAlert } from "lucide-react";
 import { Button, Card, Notice } from "@campus-tickets/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { REASON_TEXT } from "../checkin/parseResponse.js";
@@ -134,7 +135,11 @@ export function SyncCard({ state, summary, sync, gateId, nowMs }) {
                 data-conflict={conflictKind(entry)}
               >
                 <span className="gate-entries__icon" aria-hidden="true">
-                  {conflictKind(entry) === "superseded" ? "✓" : "!"}
+                  {conflictKind(entry) === "superseded" ? (
+                    <Check size={18} strokeWidth={1.75} />
+                  ) : (
+                    <TriangleAlert size={18} strokeWidth={1.75} />
+                  )}
                 </span>
                 <time dateTime={entry.at}>{at(entry.at)}</time>
                 <code title={entry.ticket_id}>{shortTicket(entry.ticket_id)}</code>
