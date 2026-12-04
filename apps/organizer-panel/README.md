@@ -9,6 +9,30 @@ npm run build --workspace @campus-tickets/organizer-panel
 
 Testler `tests/panel/` altındadır.
 
+## Ağ kartı ve geniş ekran düzeni (PANEL-16)
+
+- Sayfanın ilk kartı **Ağ**: API'nin kullandığı düğüm (`GET /chain/status`),
+  ağı, tepe yüksekliği, eş sayısı, mempool ve son sekiz blok. Beş saniyede bir
+  yenilenir.
+- Panel her mint işleminin hangi bloğa girdiğini kulüp düğümünün kendisinden
+  okur (`/node/rest/tx/<txid>.json`; düğüm `-txindex` ile çalışır) ve o bloğu
+  şeritte turuncuyla işaretler (`Mint · <etkinlik>`).
+- bitcoind REST CORS başlığı göndermez, bu yüzden Vite `/node` yolunu düğüme
+  aktarır. Vekil anahtarı `^/node/` düzenli ifadesidir; düz `/node` Vite'ın
+  kendi `/node_modules` isteklerini de yakalardı.
+- İşlem kimlikleri ortak `TxId` ile gösterilir: ilk ve son 8 karakter, kopyalama
+  düğmesi, signet'te explorer bağlantısı.
+- 1024 px ve üstünde bölüm bağlantıları sol kenar çubuğuna geçer; kartlar
+  720 px'lik tek sütun yerine 960 px'e kadar genişler.
+
+Yerel ağla denemek için:
+
+```bash
+uv run python -m campus_tickets_chain.localnet up --block-interval 30
+set -a; . .localnet/api.env; set +a; uv run uvicorn campus_tickets_api.app:app
+npm run dev -w @campus-tickets/organizer-panel
+```
+
 ## Mobil uyum ve erişilebilirlik (PANEL-03)
 
 - **Telefonda tablolar** (`max-width: 600px`): her satır bir karta dönüşür, başlık satırı
@@ -116,6 +140,8 @@ npm run dev --workspace @campus-tickets/organizer-panel
 | --- | --- |
 | `VITE_CAMPUS_TICKETS_API` | API adresi (varsayılan `/api`); `mock` bellek içi mock API'yi kullanır |
 | `CAMPUS_TICKETS_API_URL` | Vite proxy hedefi (varsayılan `http://127.0.0.1:8000`) |
+| `CAMPUS_TICKETS_NODE` | `/node` vekilinin hedefi: kulüp düğümünün REST arayüzü (varsayılan `http://127.0.0.1:18501`, yerel ağın `club` düğümü) |
+| `VITE_NODE_REST` | Düğüm REST kökü, vekil yerine (varsayılan `/node/rest`) |
 
 - **Anahtar**: "Organizatör anahtarı" kartına `token:` satırındaki değer girilir.
   `sessionStorage`'da tutulur; sekme kapanınca silinir. Oluşturma, düzenleme,
