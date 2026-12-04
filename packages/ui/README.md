@@ -28,6 +28,42 @@ Testler `tests/model/` altındadır (MODEL modülü).
 | `VisuallyHidden` | Yalnızca ekran okuyucu için metin |
 | `QrCode`, `QrScanner` | QR gösterme ve kamera ile okuma |
 
+## Görünüm (MODEL-16)
+
+Ürün bir blok gezgini ile kâğıt bilet koçanının arasında durur: kesin, kanıt
+gösteren, sakin. Kurallar ([unslop](https://github.com/heydamir/unslop)
+kontrol listesi ve Bitcoin Design Guide'dan):
+
+- Grafit nötrler (`bg #111112`, `surface #18181a`), ince çizgi kenarlıklar.
+  Tek vurgu rengi Bitcoin turuncusu `chain #f7931a` ve yalnızca zincirle ilgili
+  şeylerde kullanılır (işaretli blok, onay hücreleri, işlem bağlantısı).
+- Birincil düğme koyu zeminde kırık beyaz, üstünde koyu yazı. Yazı ağırlığı
+  400/500; büyük harfli, aralıklı etiket yok; başlık, etiket ve düğmelerde
+  sonda nokta yok.
+- IBM Plex Sans ve IBM Plex Mono (`@fontsource`, uygulamayla birlikte gelir);
+  bütün rakamlar `tabular-nums`. Simgeler `lucide-react`.
+- Tek hareket eğrisi `cubic-bezier(0.22, 1, 0.36, 1)`; yalnızca renk ve
+  `transform` geçişi.
+- Bütün metin çiftleri WCAG AAA (7:1), kenarlık ve odak 3:1
+  (`tests/model/ui-theme.test.js`).
+
+## Zincir bileşenleri (MODEL-16)
+
+| Parça | Ne için |
+| --- | --- |
+| `ConfirmationMeter` | Altı hücre, her blok için bir tane; yanında durum yazıyla: `Zincir okunmadı`, `Blok bekliyor`, `3/6 onay`, `9 onay · kesin` |
+| `TxId` | txid ya da `txid:vout`, ilk ve son 8 karakter; tam değer ekran okuyucuda ve kopyalama düğmesinde (44 px); `href` ile gezgine bağlantı |
+| `BlockStrip` | Son bloklar soldan sağa yeniden eskiye, önde mempool; `marks={{116: "Mint"}}` bloğu vurgular. Telefonda yana kayar, klavyeyle odaklanır |
+| `NodeStatus` | Uygulamanın okuduğu düğüm: ad, ağ, yükseklik, eş sayısı; yanıt yoksa nedeni |
+| `createNodeRest` | bitcoind `-rest` istemcisi: `chainInfo`, `recentBlocks`, `transaction`, `output(outpoint)`. Hata her zaman `NodeError` |
+| `p2wshScriptHex` | Tanık betiğinin P2WSH çıktı betiği (`0020` + sha256); kapı bileti kendi düğümündeki çıktıyla böyle karşılaştırır |
+| `usePolled` | Bir okumayı aralıklarla tekrarlar; okuma başarısız olursa son iyi değeri ve hatayı birlikte verir |
+| `shortHash`, `confirmationState`, `formatAge`, `formatNumber`, `formatSats`, `networkLabel` | Zincir verisinin Türkçe yazımı |
+
+bitcoind REST CORS başlığı göndermez; uygulamalar düğümlerine Vite vekili
+(`/node`) üzerinden ulaşır. Testler: `tests/model/ui-chain.test.jsx` (sahte
+düğümle REST istemcisi, jsdom içinde bileşenler ve axe).
+
 ## Erişilebilirlik ve dört uygulamada ortak kullanım (MODEL-13)
 
 - Panel, kapı tarayıcı, cüzdan ve raporlar düğme, tablo, metin alanı, onay
@@ -36,7 +72,7 @@ Testler `tests/model/` altındadır (MODEL modülü).
   (`tests/model/ui-shared-use.test.js` bunu denetler). Bir erişilebilirlik
   düzeltmesi böylece dört uygulamaya birden gider.
 - Her denetim en az 44 px yüksekliğinde, onay kutuları 24 px. İpucu ve hata
-  metinleri 15 px (karanlık salonda okunur). Klavye odağı 3 px sarı halka.
+  metinleri 15 px (karanlık salonda okunur). Klavye odağı 3 px açık gri halka.
 - `prefers-reduced-motion: reduce`: geçiş ve animasyonlar kapanır (uygulamanın
   eklediği dahil). `forced-colors: active` (Windows yüksek karşıtlık):
   bildirimler çerçeveli kalır, odak halkası sistem vurgu rengini alır.
