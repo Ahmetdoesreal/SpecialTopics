@@ -414,3 +414,44 @@ Testler: `tests/chain/test_confirmations_unit.py` (sahte cüzdan) ve
 `tests/chain/test_confirmations_regtest.py` (takılı mint `prioritisetransaction` ile
 madencinin bloklarından uzak tutulur; elle ve izleyiciyle artırma, yeni txid'deki
 bilet çıktıları, reorg, kulübün imzalayamadığı girdi).
+
+## Yerel merkeziyetsiz ağ (CHAIN-15)
+
+Tek makinede, birbirine P2P ile bağlı dört bağımsız `bitcoind -regtest` düğümü. Her
+düğümün kendi veri dizini, cüzdanı, portları ve rastgele RPC parolası vardır; ortak
+olan tek şey eşler arası bağlantılardır.
+
+| Düğüm | RPC / REST | Görevi |
+| --- | --- | --- |
+| `club` | `127.0.0.1:18501` | Kulübün düğümü; API'nin `club` cüzdanı burada mint ve devir yapar |
+| `gate-north` | `127.0.0.1:18502` | Kuzey kapısının düğümü; kapı bileti API'ye sormadan burada doğrular |
+| `gate-south` | `127.0.0.1:18503` | Güney kapısının düğümü |
+| `campus` | `127.0.0.1:18504` | Kamuya açık düğüm ve madenci; öğrenci cüzdanları buradan okur |
+
+```bash
+uv run python -m campus_tickets_chain.localnet up       # başlat, kulübü fonla, 10 sn'de bir blok
+uv run python -m campus_tickets_chain.localnet status   # her düğümün yüksekliği, eşleri, mempool'u
+uv run python -m campus_tickets_chain.localnet down     # durdur
+```
+
+`up` ilk çalıştırmada 101 blok üretir, kulüp cüzdanını beş çıktıyla fonlar ve
+`.localnet/` altına iki dosya yazar (ikisi de izin 600):
+
+- `localnet.json`: her düğümün portları, kimlik bilgileri ve REST adresi;
+- `api.env`: services/api için `BITCOIND_RPC_URL`, `BITCOIND_RPC_USER`,
+  `BITCOIND_RPC_PASSWORD`, `CLUB_WALLET`, `CLUB_PUBKEY`.
+
+Kulübün gönderdiği bir işlem diğer düğümlerin mempool'una aktarılır, onu onaylayan
+blok `campus` düğümünde üretilip geri yayılır. Her düğüm `-rest -txindex` ile çalışır,
+bu yüzden bir tarayıcı uygulaması (geliştirme vekili üzerinden) blokları, işlemleri ve
+harcanmamış çıktıları doğrudan kendi düğümünden okuyabilir:
+
+```bash
+curl http://127.0.0.1:18502/rest/chaininfo.json
+curl http://127.0.0.1:18502/rest/getutxos/checkmempool/<txid>-<vout>.json
+```
+
+`--block-interval 0` blok üretimini kapatır, `--fresh` dizini silip sıfırdan başlar.
+Testler: `tests/chain/test_localnet_unit.py` ve `tests/chain/test_localnet_regtest.py`
+(dört düğüm birbirini görür; kulübün işlemi aktarılır, başka düğümde mine edilir ve
+kapı düğümünün REST'inden okunur).
