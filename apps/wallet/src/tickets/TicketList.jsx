@@ -6,6 +6,7 @@ import { ticketBlock } from "../transfers/transferRules.js";
 import { ATTENDANCE, attendance, splitTickets } from "./pastTickets.js";
 import { CollectionActions } from "../collection/CollectionActions.jsx";
 import { TicketHistory } from "./TicketHistory.jsx";
+import { TicketProof } from "../chain/TicketProof.jsx";
 import { TICKET_STATES, ticketState } from "./ticketState.js";
 import { useTickets } from "./useTickets.js";
 
@@ -58,10 +59,6 @@ function TicketCard({ ticket, onCheckIn, onTransfer, api, publicKey, nowMs, offl
       ) : (
         <p className="wallet__hint">Etkinlik bilgisi alınamadı.</p>
       )}
-      <p className="wallet__ticket-id">
-        Bilet <code title={ticket.id}>{shortTicketId(ticket.id)}</code>
-        {ticket.transfer_count > 0 && ` · ${ticket.transfer_count} kez devredildi`}
-      </p>
       {onCheckIn && ticket.status === "assigned" && (
         <Button fullWidth onClick={() => onCheckIn(ticket)}>
           Kapıda göster
@@ -73,6 +70,14 @@ function TicketCard({ ticket, onCheckIn, onTransfer, api, publicKey, nowMs, offl
         </Button>
       )}
       {api?.getTicket && <TicketHistory api={api} ticketId={ticket.id} publicKey={publicKey} />}
+      {/* WALLET-16: the stub below the perforation: which output holds the ticket, and its proof. */}
+      <div className="wallet__stub">
+        <p className="wallet__ticket-id">
+          Bilet <code title={ticket.id}>{shortTicketId(ticket.id)}</code>
+          {ticket.transfer_count > 0 && ` · ${ticket.transfer_count} kez devredildi`}
+        </p>
+        {ticket.status === "assigned" && <TicketProof outpoint={ticket.outpoint} />}
+      </div>
     </Card>
   );
 }

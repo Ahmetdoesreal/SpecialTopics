@@ -1,5 +1,5 @@
 .wallet {
-  max-width: 480px;
+  max-width: 560px;
   margin: 0 auto;
   padding: var(--ct-space-md);
   min-height: 100dvh;
@@ -81,7 +81,7 @@
   padding: var(--ct-space-xs) var(--ct-space-sm);
   border-radius: var(--ct-radius-sm);
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 500;
   background: var(--ct-color-surface-raised);
   border: 1px solid var(--ct-color-border);
 }
@@ -113,6 +113,71 @@
   margin: 0;
   font-size: 0.9375rem;
   color: var(--ct-color-text-muted);
+}
+
+/*
+ * WALLET-16: an upcoming ticket reads as a paper stub. A perforation (dashed
+ * line with a notch cut on each side) separates the event from the stub, which
+ * holds the ticket's output and its proof from the wallet's own node.
+ */
+.wallet__ticket {
+  position: relative;
+}
+
+.wallet__stub {
+  position: relative;
+  display: grid;
+  gap: var(--ct-space-sm);
+  margin: var(--ct-space-md) calc(-1 * var(--ct-space-lg)) calc(-1 * var(--ct-space-lg));
+  padding: var(--ct-space-md) var(--ct-space-lg) var(--ct-space-lg);
+  border-top: 2px dashed var(--ct-color-border);
+  border-radius: 0 0 var(--ct-radius-lg) var(--ct-radius-lg);
+  background: var(--ct-color-bg);
+}
+
+.wallet__stub::before,
+.wallet__stub::after {
+  content: "";
+  position: absolute;
+  top: -9px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ct-color-bg);
+  border: 1px solid var(--ct-color-border);
+}
+
+.wallet__stub::before {
+  left: -9px;
+  clip-path: inset(0 0 0 50%);
+}
+
+.wallet__stub::after {
+  right: -9px;
+  clip-path: inset(0 50% 0 0);
+}
+
+.wallet__proof {
+  display: grid;
+  gap: var(--ct-space-xs);
+  justify-items: start;
+}
+
+.wallet__proof-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--ct-color-text-muted);
+}
+
+.wallet__proof-where {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--ct-color-text-muted);
+}
+
+.wallet__proof[data-state="missing"] .wallet__proof-where,
+.wallet__proof[data-state="unreachable"] .wallet__proof-where {
+  color: var(--ct-color-warning);
 }
 
 .wallet__actions {
@@ -251,7 +316,7 @@
 .wallet__countdown {
   margin: 0;
   font-size: 1.5rem;
-  font-weight: 700;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -295,12 +360,12 @@
 }
 
 .wallet__steps li[data-status="current"] {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .wallet__steps li[data-status="failed"] {
   color: var(--ct-color-danger, var(--ct-color-text));
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .wallet__step-mark {
