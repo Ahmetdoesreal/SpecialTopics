@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 
 const require = createRequire(import.meta.url);
 const AXE = require.resolve("axe-core/axe.min.js");
-const SHOTS = ["buttons", "fields", "fields-invalid", "notices", "card", "table", "qr"];
+const SHOTS = ["buttons", "fields", "fields-invalid", "notices", "card", "table", "chain", "qr"];
 const VIEWPORTS = { desktop: { width: 800, height: 900 }, phone: { width: 360, height: 780 } };
 
 async function open(page, viewport) {

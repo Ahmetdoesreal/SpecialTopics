@@ -35,6 +35,9 @@ describe("color tokens", () => {
     ["success", "bg"],
     ["danger", "bg"],
     ["warning", "bg"],
+    ["chain", "bg"],
+    ["chain", "surface"],
+    ["onChain", "chain"],
   ])("%s on %s meets WCAG AAA (7:1)", (fg, bg) => {
     expect(contrast(colors[fg], colors[bg])).toBeGreaterThanOrEqual(7);
   });
