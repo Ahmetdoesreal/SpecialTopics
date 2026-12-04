@@ -1,7 +1,12 @@
 # Local development stack (DATA-12): the API, an Oxigraph SPARQL server and a
 # regtest bitcoind. Everything listens on 127.0.0.1 only.
 #
+#   docker/setup.sh                                          # one command (DATA-14)
 #   docker compose -f docker/docker-compose.yml up -d --build --wait
+#
+# Images are built here, or pulled from a release (DATA-14): set
+# CAMPUS_TICKETS_IMAGES (e.g. ghcr.io/<owner>/campus-tickets) and
+# CAMPUS_TICKETS_VERSION (e.g. 0.2.0); docker/setup.sh --release v0.2.0 does it.
 #
 # v1 note: the API still keeps its data in memory and uses a mock chain; the
 # OXIGRAPH_URL and BITCOIN_RPC_* settings are passed in for the v2 tasks that
@@ -12,7 +17,10 @@ services:
   bitcoind:
     build:
       context: ./bitcoind
-    image: campus-tickets/bitcoind:29.0
+      args:
+        VERSION: ${CAMPUS_TICKETS_VERSION:-0.1.0}
+        REVISION: ${CAMPUS_TICKETS_REVISION:-unknown}
+    image: ${CAMPUS_TICKETS_IMAGES:-campus-tickets}/bitcoind:${CAMPUS_TICKETS_VERSION:-0.1.0}
     # Regtest-only RPC credentials; override via environment, never reuse elsewhere.
     command:
       - -regtest
@@ -26,7 +34,7 @@ services:
       - -rpcpassword=${BITCOIN_RPC_PASSWORD:-regtest}
     ports:
       # Bound to localhost only.
-      - "127.0.0.1:18443:18443"
+      - "127.0.0.1:${CAMPUS_TICKETS_BITCOIND_PORT:-18443}:18443"
     volumes:
       - bitcoind-regtest:/home/bitcoin/.bitcoin
     healthcheck:
@@ -46,7 +54,7 @@ services:
     image: ghcr.io/oxigraph/oxigraph:0.5.8@sha256:ef3daada4e369b98a82f9bb058771e99de0c8f5afd4a9dff899761c31d4cc885
     command: ["serve", "--location", "/data", "--bind", "0.0.0.0:7878"]
     ports:
-      - "127.0.0.1:7878:7878"
+      - "127.0.0.1:${CAMPUS_TICKETS_OXIGRAPH_PORT:-7878}:7878"
     volumes:
       - oxigraph-data:/data
 
@@ -54,7 +62,10 @@ services:
     build:
       context: ..
       dockerfile: docker/data/api.Dockerfile
-    image: campus-tickets/api:0.1.0
+      args:
+        VERSION: ${CAMPUS_TICKETS_VERSION:-0.1.0}
+        REVISION: ${CAMPUS_TICKETS_REVISION:-unknown}
+    image: ${CAMPUS_TICKETS_IMAGES:-campus-tickets}/api:${CAMPUS_TICKETS_VERSION:-0.1.0}
     environment:
       OXIGRAPH_URL: http://oxigraph:7878
       BITCOIN_RPC_URL: http://bitcoind:18443
@@ -65,7 +76,7 @@ services:
       # entries (python -m campus_tickets_api.auth new ...) for anything shared.
       CAMPUS_TICKETS_API_TOKENS: ${CAMPUS_TICKETS_API_TOKENS:-organizer:stack-organizer:887da9009cd2f36b93cdb99490bcd4cbae6048453a791e6d074af01d32467440}
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${CAMPUS_TICKETS_API_PORT:-8000}:8000"
     depends_on:
       bitcoind:
         condition: service_healthy
