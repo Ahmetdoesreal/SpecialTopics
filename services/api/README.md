@@ -151,6 +151,20 @@ kulüp cüzdanı tek başına imzalayıp yayınlar (CHAIN-07), kayıp bilette ye
 | `CLUB_WALLET` | kulüp cüzdanı (varsayılan `club`) |
 | `CLUB_PUBKEY` | kulüp anahtarı (zorunlu; mint çıktıları ve bilet script'i) |
 | `CHAIN_FEE_RATE_SAT_VB`, `CHAIN_MIN_CONFIRMATIONS` | varsayılan 2 ve 1 |
+| `CHAIN_NODE_NAME` | `/chain/status`'ta görünen düğüm adı (varsayılan `club`) |
+
+**Yerel ağ ile.** `uv run python -m campus_tickets_chain.localnet up` dört düğümlü ağı
+başlatır ve bu değişkenleri `.localnet/api.env`'e yazar (CHAIN-15):
+
+```bash
+set -a; . .localnet/api.env; set +a
+uv run uvicorn campus_tickets_api.app:app --port 8000
+```
+
+**Ağ durumu (API-15).** `GET /chain/status` (anahtarsız) API'nin düğümünün ağını,
+yüksekliğini, uç bloğunu, eş sayısını, mempool büyüklüğünü ve son 8 bloğu (en yenisi önce;
+yükseklik, hash, zaman, işlem sayısı) döndürür. Panelin blok şeridi buradan çizilir. Mock
+zincir tek düğüm ve sıfır eş bildirir; düğüm yanıt vermezse `502 chain_error`.
 
 **İdempotent mint.** `POST /events/{id}/mint` isteğe bağlı `Idempotency-Key` başlığı alır
 (1-128 görünür ASCII). Aynı anahtar etkinliğin işini (202) döndürür, 409 değil. Onay beklemesi
