@@ -21,6 +21,8 @@ coverage/
 
 # Bitcoin node data
 docker/**/data/
+# Device tokens written by docker/setup.sh (DATA-14)
+docker/.secrets/
 
 # OS / editor
 .DS_Store
