@@ -1,0 +1,105 @@
+name: Release
+
+# DATA-14: the tagged release pipeline. Pushing a tag vMAJOR.MINOR.PATCH:
+#   1. checks that every Python and npm manifest carries that version;
+#   2. runs the whole CI and the gate e2e scenarios on the tagged commit;
+#   3. builds the api and bitcoind images with OCI labels, tags them VERSION and
+#      MAJOR.MINOR (never latest) and pushes them to ghcr.io/<owner>/campus-tickets;
+#   4. publishes a GitHub release whose notes list the commits since the last tag
+#      by task code, with the image digests.
+# docker/setup.sh --release vX.Y.Z then runs exactly those images.
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+# All actions are pinned to full commit SHAs of releases before the 5 June 2026 cutoff.
+jobs:
+  verify:
+    name: Tag matches the manifests
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - id: check
+        run: echo "version=$(python3 docker/release.py check-tag "$GITHUB_REF_NAME")" >> "$GITHUB_OUTPUT"
+
+  ci:
+    name: CI
+    needs: verify
+    uses: ./.github/workflows/ci.yml
+
+  gate-e2e:
+    name: Gate e2e
+    needs: verify
+    uses: ./.github/workflows/gate-e2e.yml
+
+  images:
+    name: Images
+    needs: [verify, ci, gate-e2e]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Log in to GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build and push
+        run: |
+          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/campus-tickets"
+          declare -A context=([api]=. [bitcoind]=docker/bitcoind)
+          declare -A file=([api]=docker/data/api.Dockerfile [bitcoind]=docker/bitcoind/Dockerfile)
+          echo "## Images $VERSION" >> "$GITHUB_STEP_SUMMARY"
+          python3 docker/release.py tags "$VERSION" "$registry" | while read -r name tags; do
+            args=()
+            for tag in $tags; do args+=(--tag "$tag"); done
+            docker build --file "${file[$name]}" \
+              --build-arg VERSION="$VERSION" --build-arg REVISION="$GITHUB_SHA" \
+              "${args[@]}" "${context[$name]}"
+            for tag in $tags; do docker push --quiet "$tag"; done
+            digest="$(docker inspect --format '{{index .RepoDigests 0}}' "${tags%% *}")"
+            echo "- \`$digest\` ($tags)" | tee -a "$GITHUB_STEP_SUMMARY" >> images.md
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: images
+          path: images.md
+
+  release:
+    name: GitHub release
+    needs: [verify, images]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: images
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 docker/release.py notes "$GITHUB_REF_NAME" > notes.md
+          {
+            echo
+            echo "### Images"
+            echo
+            cat images.md
+            echo
+            echo "Run them: \`docker/setup.sh --release $GITHUB_REF_NAME\`"
+          } >> notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Campus Tickets $GITHUB_REF_NAME" --notes-file notes.md
