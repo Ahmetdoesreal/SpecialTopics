@@ -126,7 +126,13 @@ test("two gates let the same ticket in offline: the earlier entry wins whichever
   await expect(conflict).toContainText(`İlk giriş sayıldı: ${SOUTH_GATE_ID} kapısındaki`);
   const checkedIn = Date.parse((await ticketState(request, ticket.id)).checked_in_at);
   expect(Math.abs(checkedIn - northAt)).toBeLessThan(2_000);
-  await expect(conflict).toContainText(TIME.format(new Date(Math.floor(southAt / 1000) * 1000)).slice(0, 5));
+  // The replaced entry's time is shown to the second; compare it as a time, so a minute boundary
+  // between the click and the reading does not matter.
+  const shown = (await conflict.textContent()).match(/kapısındaki (\d{2}):(\d{2}):(\d{2})/);
+  expect(shown).toBeTruthy();
+  const [h, m, sec] = TIME.format(new Date(southAt)).split(":").map(Number);
+  const diff = (Number(shown[1]) - h) * 3600 + (Number(shown[2]) - m) * 60 + (Number(shown[3]) - sec);
+  expect(Math.abs(((diff + 43_200) % 86_400) - 43_200)).toBeLessThanOrEqual(2);
   await southDevice.close();
 });
 
