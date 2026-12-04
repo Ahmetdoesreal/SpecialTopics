@@ -27,6 +27,7 @@ describe("color tokens", () => {
     ["text", "surfaceRaised"],
     ["textMuted", "bg"],
     ["textMuted", "surface"],
+    ["textMuted", "surfaceRaised"],
     ["onPrimary", "primary"],
     ["onSecondary", "secondary"],
     ["onDanger", "danger"],

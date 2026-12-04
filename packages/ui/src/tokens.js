@@ -13,7 +13,7 @@ export const colors = Object.freeze({
   border: "#2c2c30",
   borderStrong: "#76767d",
   text: "#ededed",
-  textMuted: "#a8a8ae",
+  textMuted: "#b0b0b5",
   primary: "#ededed",
   onPrimary: "#111112",
   secondary: "#222225",
