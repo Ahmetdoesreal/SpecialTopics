@@ -112,7 +112,10 @@ describe("App with the real API", () => {
     render(<App apiUrl="/api" fetch={server.fetch} storage={storage} />);
     await act(async () => {});
     expect(screen.getByText("Organizatör anahtarı gerekli.")).toBeTruthy();
-    expect(server.requests[0]).toMatchObject({ path: "/api/events", method: "GET", auth: undefined });
+    const read = (path) => server.requests.find((r) => r.path === path);
+    expect(read("/api/events")).toMatchObject({ method: "GET", auth: undefined });
+    // PANEL-16: the network card reads the public chain status without the token.
+    expect(read("/api/chain/status")).toMatchObject({ method: "GET", auth: undefined });
 
     typeToken(" organizer-secret ");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Anahtarı kaydet" })));

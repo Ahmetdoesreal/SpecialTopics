@@ -152,7 +152,7 @@ describe("MintPanel", () => {
 
     await advance(STEP + 250);
     expect(bar.getAttribute("value")).toBe("67");
-    const txid = document.querySelector(".panel__txid").getAttribute("title");
+    const txid = document.querySelector(".ct-txid__hash").getAttribute("title");
     expect(txid).toMatch(/^[0-9a-f]{64}$/);
 
     await advance(STEP + 250);

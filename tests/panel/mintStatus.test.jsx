@@ -61,7 +61,7 @@ describe("explorer links", () => {
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toBe("noopener noreferrer");
     expect(link.getAttribute("aria-label")).toContain(TXID);
-    expect(document.querySelector(".panel__txid").getAttribute("title")).toBe(TXID);
+    expect(document.querySelector(".ct-txid__hash").getAttribute("title")).toBe(TXID);
   });
 
   it("shows the id without a link when there is no explorer (regtest)", () => {
