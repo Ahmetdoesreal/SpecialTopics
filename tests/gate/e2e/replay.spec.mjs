@@ -32,7 +32,7 @@ test("an answer shown after its QR expired is refused and the ticket stays unuse
   await expect(wallet.getByText("Kapı QR'ının süresi doldu.")).toBeVisible(); // the wallet hides it
 
   await gate.evaluate((url) => window.__showToCamera(url), `data:image/png;base64,${photo.toString("base64")}`);
-  await expect(gate.getByText("Okunamadı.")).toBeVisible();
+  await expect(gate.getByText("Okunamadı")).toBeVisible();
   await expect(gate.getByText("Süre doldu. Ekrandaki yeni QR'ı okutun.")).toBeVisible();
   await hideQr(gate);
 
@@ -44,14 +44,14 @@ test("an answer shown after its QR expired is refused and the ticket stays unuse
   expect(unused.status).toBe("assigned");
 
   // A fresh answer still gets in.
-  await expect(gate.getByText("Okunamadı.")).toBeHidden({ timeout: 10_000 });
+  await expect(gate.getByText("Okunamadı")).toBeHidden({ timeout: 10_000 });
   await wallet.getByRole("button", { name: "Yeniden okut" }).click();
   await showQr(gate.getByLabel("Kapı QR kodu: cüzdanla okutun"), wallet);
   const fresh = wallet.getByLabel("Giriş yanıtı QR kodu");
   await expect(fresh).toBeVisible();
   await hideQr(wallet);
   await showQr(fresh, gate);
-  await expect(gate.getByText("Giriş onaylandı.")).toBeVisible();
+  await expect(gate.getByText("Giriş onaylandı")).toBeVisible();
 });
 
 test("the API refuses a repeated nonce, and a used ticket on a fresh nonce", async ({ context, request }) => {
@@ -62,7 +62,7 @@ test("the API refuses a repeated nonce, and a used ticket on a fresh nonce", asy
   const answer = await walletAnswers(gate, wallet);
   const signed = await answerPayload(wallet);
   await showQr(answer, gate);
-  await expect(gate.getByText("Giriş onaylandı.")).toBeVisible();
+  await expect(gate.getByText("Giriş onaylandı")).toBeVisible();
   await hideQr(gate);
 
   // The same answer again, past the gate: the nonce was burned by the first entry.
@@ -71,7 +71,7 @@ test("the API refuses a repeated nonce, and a used ticket on a fresh nonce", asy
 
   // A new challenge for the same gate and a valid signature for it would only be
   // refused because the ticket is used; the wallet signs it as at the gate.
-  await expect(gate.getByText("Giriş onaylandı.")).toBeHidden({ timeout: 10_000 });
+  await expect(gate.getByText("Giriş onaylandı")).toBeHidden({ timeout: 10_000 });
   await wallet.getByRole("button", { name: "Yeniden okut" }).click();
   await showQr(gate.getByLabel("Kapı QR kodu: cüzdanla okutun"), wallet);
   await expect(wallet.getByLabel("Giriş yanıtı QR kodu")).toBeVisible();

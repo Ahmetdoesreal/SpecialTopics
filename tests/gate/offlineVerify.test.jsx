@@ -213,7 +213,7 @@ describe("offline mode on the check-in screen", () => {
     show(signed({ ...RESPONSE, nonce: local.nonce, issued_at: local.issued_at, expires_at: local.expires_at }));
     await settle();
     expect(api.verify).not.toHaveBeenCalled();
-    expect(screen.getByText("Giriş onaylandı.")).toBeTruthy();
+    expect(screen.getByText("Giriş onaylandı")).toBeTruthy();
     expect(screen.getByText(/Çevrimdışı doğrulandı/)).toBeTruthy();
   });
 
@@ -223,7 +223,7 @@ describe("offline mode on the check-in screen", () => {
     show(RESPONSE);
     await settle();
     expect(api.verify).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Giriş onaylandı.")).toBeTruthy();
+    expect(screen.getByText("Giriş onaylandı")).toBeTruthy();
     expect(screen.getByText(/Çevrimdışı doğrulandı/)).toBeTruthy();
   });
 });

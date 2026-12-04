@@ -22,7 +22,7 @@ test("a check-in takes less than 2 s from the camera frame to the result", async
 
   const shownAt = Date.now();
   await showQr(answer, gate);
-  await expect(gate.getByText("Giriş onaylandı.")).toBeVisible();
+  await expect(gate.getByText("Giriş onaylandı")).toBeVisible();
   const wallClockMs = Date.now() - shownAt; // includes the fake camera's first frame
 
   await expect.poll(() => gate.evaluate(() => window.campusGateTiming?.records().length ?? 0)).toBe(1);

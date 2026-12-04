@@ -213,7 +213,7 @@ describe("gate app with the real client", () => {
     );
     const { setFrame } = await renderApp({ fetch, storage });
     await scanResponse(setFrame);
-    expect(screen.getByText("Giriş onaylandı.")).toBeTruthy();
+    expect(screen.getByText("Giriş onaylandı")).toBeTruthy();
     expect(screen.getByText(new RegExp(`Giriş saati: ${formatTime(at)}`))).toBeTruthy();
     const verifyCall = fetch.mock.calls.find(([url]) => url.endsWith("/gate/verify"));
     expect(verifyCall[1].headers.Authorization).toBe(`Bearer ${TOKEN}`);
@@ -227,7 +227,7 @@ describe("gate app with the real client", () => {
     const fetch = routedFetch(jsonResponse(403, { status: 403, title: "Forbidden" }));
     const { setFrame } = await renderApp({ fetch, storage });
     await scanResponse(setFrame);
-    expect(screen.getAllByText("Kapı anahtarı reddedildi.").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Kapı anahtarı reddedildi").length).toBeGreaterThan(0);
     expect(screen.getByText(/Anahtar bu kapıya ait değil/)).toBeTruthy();
   });
 

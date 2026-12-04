@@ -18,10 +18,10 @@ test("a valid ticket is let in once, a copy of its answer is refused", async ({ 
   const copy = await answer.screenshot(); // what someone photographing the phone would have
 
   await showQr(answer, gate);
-  await expect(gate.getByText("Giriş onaylandı.")).toBeVisible();
+  await expect(gate.getByText("Giriş onaylandı")).toBeVisible();
   await expect(gate.getByText(`Bilet ${ticket.id.slice(0, 12)}…`, { exact: false })).toBeVisible();
   await hideQr(gate);
-  await expect(gate.getByText("Giriş onaylandı.")).toBeHidden({ timeout: 10_000 });
+  await expect(gate.getByText("Giriş onaylandı")).toBeHidden({ timeout: 10_000 });
 
   const used = await (await request.get(`${API}/tickets/${ticket.id}`)).json();
   expect(used.status).toBe("used");
@@ -35,11 +35,11 @@ test("a valid ticket is let in once, a copy of its answer is refused", async ({ 
   // The gate already shows a new challenge and remembers that this nonce let someone
   // in (GATE-13): the copy is refused as a reused answer before it reaches the server.
   const verdict = gate.getByRole("alert");
-  await expect(verdict.getByText("Giriş reddedildi.")).toBeVisible();
+  await expect(verdict.getByText("Giriş reddedildi")).toBeVisible();
   await expect(verdict.getByText("Bu yanıt zaten kullanıldı. Yeni QR'ı okutun.")).toBeVisible();
   // It counts as a refused entry in the gate's list (GATE-11).
   await expect(gate.getByLabel("Son girişler").getByText("Bu yanıt zaten kullanıldı.", { exact: false })).toBeVisible();
-  await expect(gate.getByText("Giriş onaylandı.")).toBeHidden();
+  await expect(gate.getByText("Giriş onaylandı")).toBeHidden();
 });
 
 test("a fresh answer for a ticket already inside is refused with its first entry time", async ({
@@ -51,9 +51,9 @@ test("a fresh answer for a ticket already inside is refused with its first entry
   const wallet = await openWallet(context);
 
   await showQr(await walletAnswers(gate, wallet), gate);
-  await expect(gate.getByText("Giriş onaylandı.")).toBeVisible();
+  await expect(gate.getByText("Giriş onaylandı")).toBeVisible();
   await hideQr(gate);
-  await expect(gate.getByText("Giriş onaylandı.")).toBeHidden({ timeout: 10_000 });
+  await expect(gate.getByText("Giriş onaylandı")).toBeHidden({ timeout: 10_000 });
 
   // Same holder, the gate's next challenge, a new valid signature: already used.
   await wallet.getByRole("button", { name: "Yeniden okut" }).click();
@@ -62,6 +62,6 @@ test("a fresh answer for a ticket already inside is refused with its first entry
   await expect(second).toBeVisible();
   await hideQr(wallet);
   await showQr(second, gate);
-  await expect(gate.getByText("Giriş reddedildi.")).toBeVisible();
+  await expect(gate.getByText("Giriş reddedildi")).toBeVisible();
   await expect(gate.getByText(/Bu bilet daha önce kullanıldı\. İlk giriş: \d{2}:\d{2}\./)).toBeVisible();
 });

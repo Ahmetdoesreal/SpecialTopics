@@ -216,7 +216,7 @@ describe("timing card", () => {
     show(encodeCompactResponse(RESPONSE));
     await act(() => vi.advanceTimersByTimeAsync(100));
     await act(() => vi.advanceTimersByTimeAsync(50)); // the next paint
-    expect(screen.getByText("Giriş onaylandı.")).toBeTruthy();
+    expect(screen.getByText("Giriş onaylandı")).toBeTruthy();
     expect(screen.getByText(/1 girişin 1 tanesi 2 sn içinde/)).toBeTruthy();
     const table = screen.getByRole("table", { name: "Aşama süreleri" });
     const rows = within(table).getAllByRole("row").map((row) => row.querySelector("th").textContent);

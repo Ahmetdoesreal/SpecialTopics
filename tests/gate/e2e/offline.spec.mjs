@@ -51,11 +51,11 @@ async function walletAnswersAgain(gate, wallet) {
 /** The wallet answers the gate's (local) challenge; the gate lets the holder in offline. */
 async function letInOffline(gate, wallet, { again = false } = {}) {
   await showQr(await (again ? walletAnswersAgain : walletAnswers)(gate, wallet), gate);
-  await expect(gate.getByText("Giriş onaylandı.")).toBeVisible();
+  await expect(gate.getByText("Giriş onaylandı")).toBeVisible();
   await expect(gate.getByText(/Çevrimdışı doğrulandı/)).toBeVisible();
   const at = Date.now();
   await hideQr(gate);
-  await expect(gate.getByText("Giriş onaylandı.")).toBeHidden({ timeout: 10_000 });
+  await expect(gate.getByText("Giriş onaylandı")).toBeHidden({ timeout: 10_000 });
   return at;
 }
 

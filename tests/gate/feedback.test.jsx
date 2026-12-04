@@ -162,15 +162,16 @@ describe("ResultScreen", () => {
   afterEach(() => vi.useRealTimers());
 
   it.each([
-    [{ kind: "accepted", ticketId: TICKET }, "accepted", "✓", "Giriş onaylandı.", "Bilet abababababab…"],
-    [{ kind: "rejected", reason: "not_holder" }, "rejected", "✕", "Giriş reddedildi.", REASON_TEXT.not_holder],
-    [{ kind: "local", reason: "not_json" }, "warning", "!", "Okunamadı.", REASON_TEXT.not_json],
-    [{ kind: "error" }, "warning", "!", "Doğrulanamadı.", "Sunucuya ulaşılamadı. Tekrar okutun."],
+    [{ kind: "accepted", ticketId: TICKET }, "accepted", "lucide-check", "Giriş onaylandı", "Bilet abababababab…"],
+    [{ kind: "rejected", reason: "not_holder" }, "rejected", "lucide-x", "Giriş reddedildi", REASON_TEXT.not_holder],
+    [{ kind: "local", reason: "not_json" }, "warning", "lucide-scan-line", "Okunamadı", REASON_TEXT.not_json],
+    [{ kind: "error" }, "warning", "lucide-triangle-alert", "Doğrulanamadı", "Sunucuya ulaşılamadı. Tekrar okutun."],
   ])("%j: colour, symbol and words agree", (result, tone, icon, title, detail) => {
     render(<ResultScreen result={result} onDismiss={() => {}} />);
     const alert = screen.getByRole("alert");
     expect(alert.className).toContain(`gate-result--${tone}`);
-    expect(alert.querySelector(".gate-result__icon").textContent).toBe(icon);
+    // GATE-15: a lucide mark per verdict instead of a text glyph.
+    expect(alert.querySelector(".gate-result__icon").getAttribute("class")).toContain(icon);
     expect(alert.querySelector(".gate-result__icon").getAttribute("aria-hidden")).toBe("true");
     expect(alert.querySelector(".gate-result__title").textContent).toBe(title);
     expect(alert.querySelector(".gate-result__detail").textContent).toBe(detail);

@@ -132,7 +132,7 @@ describe("gate scenarios", () => {
     expect((await gate.show(RESPONSE)).kind).toBe("accepted");
     const copy = await gate.show(RESPONSE);
     expect(copy.kind).toBe("rejected");
-    expect(copy.text).toContain("Giriş reddedildi.");
+    expect(copy.text).toContain("Giriş reddedildi");
     expect(copy.text).toContain(REASON_TEXT.nonce_reused);
     expect(api.verify).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("entry-count").textContent).toMatch(/1/);

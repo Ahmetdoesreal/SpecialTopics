@@ -198,7 +198,7 @@ describe("check-in screen", () => {
     setFrame(toImageData(qrMatrix(JSON.stringify(RESPONSE))));
     await act(() => vi.advanceTimersByTimeAsync(100));
     expect(api.verify).toHaveBeenCalledWith(RESPONSE);
-    expect(screen.getByText("Giriş onaylandı.")).toBeTruthy();
+    expect(screen.getByText("Giriş onaylandı")).toBeTruthy();
     expect(api.createChallenge).toHaveBeenCalledTimes(2);
   });
 
@@ -235,7 +235,7 @@ describe("check-in screen", () => {
     await openCamera();
     setFrame(toImageData(qrMatrix(JSON.stringify(RESPONSE))));
     await act(() => vi.advanceTimersByTimeAsync(100));
-    expect(screen.getByText("Doğrulanamadı.")).toBeTruthy();
+    expect(screen.getByText("Doğrulanamadı")).toBeTruthy();
   });
 
   it("tells the operator when the event does not exist", async () => {

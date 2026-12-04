@@ -1,0 +1,186 @@
+// @vitest-environment jsdom
+// GATE-15: the gate checks an accepted ticket on its own node. checkOnChain's
+// answers, the line under the verdict, and the whole scan with a fake node.
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { qrMatrix } from "../../packages/ui/src/index.js";
+import { App } from "../../apps/gate-scanner/src/App.jsx";
+import { CHAIN_TEXT, checkOnChain } from "../../apps/gate-scanner/src/chain/chainCheck.js";
+import { ChainLine, ResultScreen } from "../../apps/gate-scanner/src/checkin/ResultScreen.jsx";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const vectors = JSON.parse(readFileSync(resolve(here, "../../contracts/test-vectors/gate-v1.json"), "utf8"));
+const CHALLENGE = vectors.valid[0].challenge;
+const RESPONSE = vectors.valid[0].response;
+const SETTINGS = { eventId: CHALLENGE.event_id, gateId: CHALLENGE.gate_id };
+
+const WITNESS = "63" + "21" + "02".padEnd(66, "c") + "ac" + "68";
+const P2WSH = "0020" + createHash("sha256").update(Buffer.from(WITNESS, "hex")).digest("hex");
+const unspentAt = (scriptHex) => async () => ({
+  unspent: true,
+  tip: 118,
+  height: 116,
+  confirmations: 3,
+  scriptHex,
+  valueSats: 1000,
+});
+
+describe("checkOnChain", () => {
+  const ask = (output, witnessScriptHex = WITNESS) =>
+    checkOnChain({ nodeRest: { output }, nodeName: "gate-north", outpoint: RESPONSE.outpoint, witnessScriptHex });
+
+  it("verifies an unspent output locked to the ticket's witness script", async () => {
+    const output = vi.fn(unspentAt(P2WSH));
+    expect(await ask(output)).toEqual({ state: "verified", node: "gate-north", height: 116, confirmations: 3 });
+    expect(output).toHaveBeenCalledWith(RESPONSE.outpoint);
+  });
+
+  it("says when the output locks to another script", async () => {
+    expect((await ask(unspentAt("0020" + "00".repeat(32)))).state).toBe("mismatch");
+  });
+
+  it("can only say unspent without a witness script on the device", async () => {
+    expect(await ask(unspentAt(P2WSH), null)).toMatchObject({ state: "unspent", height: 116 });
+  });
+
+  it("says when the output is spent or unknown, and when the node does not answer", async () => {
+    expect(await ask(async () => ({ unspent: false, tip: 118 }))).toEqual({
+      state: "missing",
+      node: "gate-north",
+      height: null,
+      confirmations: null,
+    });
+    expect((await ask(async () => Promise.reject(new Error("down")))).state).toBe("unreachable");
+  });
+});
+
+describe("ChainLine", () => {
+  afterEach(cleanup);
+
+  it("names the node and block and shows the confirmations", () => {
+    render(<ChainLine chain={{ state: "verified", node: "gate-north", height: 116, confirmations: 3 }} />);
+    expect(screen.getByText("Zincirde doğrulandı · gate-north · blok 116")).toBeTruthy();
+    expect(screen.getByText("3/6 onay")).toBeTruthy();
+  });
+
+  it("says it is reading, and warns without a meter when the output is missing", () => {
+    const { container, rerender } = render(<ChainLine chain="checking" />);
+    expect(screen.getByText("Zincir okunuyor…")).toBeTruthy();
+    rerender(<ChainLine chain={{ state: "missing", node: "gate-north", height: null, confirmations: null }} />);
+    expect(screen.getByText(`${CHAIN_TEXT.missing} · gate-north`)).toBeTruthy();
+    expect(container.querySelector(".ct-confirm")).toBeNull();
+    expect(container.querySelector(".gate-result__chain").dataset.state).toBe("missing");
+  });
+
+  it("sits under the verdict, which stays the API's", () => {
+    render(
+      <ResultScreen
+        result={{ kind: "accepted", ticketId: RESPONSE.ticket_id }}
+        chain={{ state: "verified", node: "gate-north", height: 116, confirmations: 6 }}
+        onDismiss={() => {}}
+      />,
+    );
+    const alert = screen.getByRole("alert");
+    expect(alert.querySelector(".gate-result__title").textContent).toBe("Giriş onaylandı");
+    expect(alert.querySelector(".gate-result__chain").textContent).toContain("6 onay · kesin");
+  });
+});
+
+function toImageData(matrix, scale = 4, margin = 4) {
+  const size = (matrix.length + 2 * margin) * scale;
+  const data = new Uint8ClampedArray(size * size * 4).fill(255);
+  matrix.forEach((cells, row) =>
+    cells.forEach((dark, col) => {
+      if (!dark) return;
+      for (let dy = 0; dy < scale; dy += 1) {
+        for (let dx = 0; dx < scale; dx += 1) {
+          const i = (((row + margin) * scale + dy) * size + (col + margin) * scale + dx) * 4;
+          data[i] = data[i + 1] = data[i + 2] = 0;
+        }
+      }
+    }),
+  );
+  return { data, width: size, height: size };
+}
+
+function memoryStorage(initial = {}) {
+  const map = new Map(Object.entries(initial));
+  return { getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => map.set(k, v), map };
+}
+
+describe("a scan at a gate with its own node", () => {
+  let clock;
+  let play;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
+    play = vi.spyOn(window.HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    clock = (CHALLENGE.issued_at + 5) * 1000;
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    play.mockRestore();
+  });
+
+  async function scan({ node, verdict = { result: "accepted", ticket_id: RESPONSE.ticket_id } }) {
+    const api = { createChallenge: vi.fn().mockResolvedValue(CHALLENGE), verify: vi.fn().mockResolvedValue(verdict) };
+    const stream = { getTracks: () => [{ stop: vi.fn(), onended: null }] };
+    let frame = null;
+    render(
+      <App
+        api={api}
+        node={node}
+        storage={memoryStorage({ "campus-tickets-gate-settings": JSON.stringify(SETTINGS) })}
+        now={() => clock}
+        mediaDevices={{ getUserMedia: vi.fn().mockResolvedValue(stream) }}
+        secureContext
+        scannerProps={{ capture: () => frame, intervalMs: 100, cooldownMs: 10_000 }}
+      />,
+    );
+    await act(async () => {});
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Kamerayı aç" })));
+    frame = toImageData(qrMatrix(JSON.stringify(RESPONSE)));
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    await act(async () => {});
+    return api;
+  }
+
+  function fakeNode(output) {
+    return {
+      name: "gate-north",
+      rest: {
+        output: vi.fn(output),
+        chainInfo: vi.fn(async () => ({ network: "regtest", height: 118, tip: "t" })),
+      },
+    };
+  }
+
+  it("shows its node in the header and checks the signed outpoint there after an accepted entry", async () => {
+    const node = fakeNode(unspentAt(P2WSH));
+    await scan({ node });
+    expect(document.querySelector(".gate__header .ct-node").textContent).toContain("Kapı düğümü: gate-north");
+    expect(node.rest.output).toHaveBeenCalledWith(RESPONSE.outpoint);
+    expect(screen.getByText("Giriş onaylandı")).toBeTruthy();
+    // No ticket list on this device, so the gate can say only that the output is there.
+    expect(screen.getByText(`${CHAIN_TEXT.unspent} · gate-north · blok 116`)).toBeTruthy();
+  });
+
+  it("does not ask the node about a refused entry", async () => {
+    const node = fakeNode(unspentAt(P2WSH));
+    await scan({ node, verdict: { result: "rejected", ticket_id: RESPONSE.ticket_id, reason: "not_holder" } });
+    expect(screen.getByText("Giriş reddedildi")).toBeTruthy();
+    expect(node.rest.output).not.toHaveBeenCalled();
+    expect(document.querySelector(".gate-result__chain")).toBeNull();
+  });
+
+  it("has no node and no chain line when none is given (a given API, as in tests)", async () => {
+    await scan({ node: undefined });
+    expect(screen.getByText("Giriş onaylandı")).toBeTruthy();
+    expect(document.querySelector(".gate__header .ct-node")).toBeNull();
+    expect(document.querySelector(".gate-result__chain")).toBeNull();
+  });
+});

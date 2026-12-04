@@ -59,7 +59,7 @@ for (const [name, descriptor, camera] of DEVICES) {
 
       const started = Date.now();
       await showQr(answer, gate);
-      await expect(gate.getByText("Giriş onaylandı.")).toBeVisible();
+      await expect(gate.getByText("Giriş onaylandı")).toBeVisible();
       const seconds = (Date.now() - started) / 1000;
       test.info().annotations.push({ type: "scan-to-verdict", description: `${seconds.toFixed(2)} s on ${name}` });
       await hideQr(gate);

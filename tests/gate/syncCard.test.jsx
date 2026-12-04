@@ -108,7 +108,7 @@ describe("sync on the check-in screen", () => {
     frame = toImageData(qrMatrix(JSON.stringify(response)));
     await settle();
     frame = null;
-    expect(screen.getByText("Giriş onaylandı.")).toBeTruthy();
+    expect(screen.getByText("Giriş onaylandı")).toBeTruthy();
     return {
       api,
       response,
