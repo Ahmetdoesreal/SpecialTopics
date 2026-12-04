@@ -1,8 +1,9 @@
-import { Card } from "@campus-tickets/ui";
+import { Card, createNodeRest } from "@campus-tickets/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createHttpApi } from "./api/httpApi.js";
 import { createMockApi } from "./api/mockApi.js";
 import { AssignPanel } from "./assign/AssignPanel.jsx";
+import { NetworkCard } from "./chain/NetworkCard.jsx";
 import { defaultApiUrl, loadToken, saveToken } from "./auth/organizerToken.js";
 import { TokenCard } from "./auth/TokenCard.jsx";
 import { LostTicket } from "./reissue/LostTicket.jsx";
@@ -16,6 +17,7 @@ import { ResaleRuleEditor } from "./resale/ResaleRuleEditor.jsx";
 
 /** The page's cards, in order: id (link target) and the short name in the section bar. */
 export const SECTIONS = [
+  ["ag", "Ağ"],
   ["yeni-etkinlik", "Yeni etkinlik"],
   ["etkinlikler", "Etkinlikler"],
   ["etkinlik-detayi", "Detay"],
@@ -26,7 +28,10 @@ export const SECTIONS = [
   ["kayip-bilet", "Kayıp bilet"],
 ];
 
-/** Skip link and a sticky bar of links to each card (PANEL-03: one long page on a phone). */
+/**
+ * Skip link and links to each card: a sticky bar on a phone (PANEL-03), a sidebar
+ * on a wide screen (PANEL-16).
+ */
 function SectionNav() {
   return (
     <>
@@ -52,7 +57,13 @@ function SectionNav() {
  * Passing `api` skips both (tests). `fetch` and `storage` are for tests too.
  * `explorer`: txid link prefix (default VITE_SIGNET_EXPLORER or mempool.space signet;
  * null for no links).
+ * `nodeRest`: the club node's REST interface (PANEL-16); by default the /node proxy
+ * (VITE_NODE_REST overrides it) with the real API, none with the mock or a given API.
  */
+function defaultNodeRest(env = import.meta.env ?? {}) {
+  return createNodeRest({ baseUrl: env.VITE_NODE_REST || "/node/rest" });
+}
+
 export function App({
   api: givenApi,
   apiUrl = defaultApiUrl(),
@@ -63,6 +74,8 @@ export function App({
   explorer,
   detailPollMs,
   transferPollMs,
+  nodeRest: givenNodeRest,
+  networkPollMs,
 }) {
   const [token, setToken] = useState(() => loadToken(storage));
   const [rejected, setRejected] = useState(false);
@@ -93,12 +106,18 @@ export function App({
     [storage],
   );
 
+  const nodeRest = useMemo(
+    () => givenNodeRest ?? (givenApi || apiUrl === "mock" ? null : defaultNodeRest()),
+    [givenNodeRest, givenApi, apiUrl],
+  );
+
   const events = useEvents(api, { pollMs });
   return (
     <div className="panel">
       <SectionNav />
       <header className="panel__header">
-        <h1>Organizatör Paneli</h1>
+        <h1>Organizatör paneli</h1>
+        <p className="panel__lede">Etkinlik açın, biletleri zincire basın, öğrencilere atayın</p>
       </header>
       <main className="panel__main" id="panel-main" tabIndex={-1}>
         {usesToken && (
@@ -111,6 +130,9 @@ export function App({
             />
           </Card>
         )}
+        <Card title="Ağ" id="ag" className="panel__card--chain">
+          <NetworkCard api={api} events={events.events} nodeRest={nodeRest} pollMs={networkPollMs} />
+        </Card>
         <Card title="Yeni etkinlik" id="yeni-etkinlik">
           <EventForm api={api} onCreated={events.refresh} />
         </Card>

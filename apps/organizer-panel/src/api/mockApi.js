@@ -447,6 +447,20 @@ export function createMockApi({
       return clone(transfer);
     },
 
+    /**
+     * GET /chain/status as the API's MockChain answers it: one node, no peers, a
+     * block every ten minutes. Each mint adds a block, so the strip moves.
+     */
+    async getChainStatus() {
+      await wait(latencyMs);
+      const height = 100 + [...jobs.values()].filter((job) => job.txid).length;
+      const blocks = [];
+      for (let h = height; h > Math.max(height - 8, -1); h -= 1) {
+        blocks.push({ height: h, hash: h.toString(16).padStart(64, "0"), time: 1_700_000_000 + h * 600, tx_count: 1 });
+      }
+      return { network: "mock", node: "mock", height, tip: blocks[0].hash, peers: 0, mempool: 0, blocks };
+    },
+
     /** Mock-only: put a transfer request in (e.g. a flagged one for the review card). */
     addTransfer(transfer) {
       transfers.set(transfer.id, clone(transfer));

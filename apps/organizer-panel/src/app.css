@@ -1,5 +1,5 @@
 .panel {
-  max-width: 720px;
+  max-width: 1360px;
   margin: 0 auto;
   /* Notched phones in landscape: keep content out of the safe-area insets. */
   padding: var(--ct-space-lg) max(var(--ct-space-md), env(safe-area-inset-right))
@@ -16,7 +16,7 @@
   padding: var(--ct-space-sm) var(--ct-space-md);
   border-radius: var(--ct-radius-sm);
   background: var(--ct-color-primary);
-  color: var(--ct-color-on-primary, #fff);
+  color: var(--ct-color-on-primary);
 }
 
 .panel__skip:focus {
@@ -70,9 +70,41 @@
 }
 
 .panel__header h1 {
-  margin: 0 0 var(--ct-space-lg);
+  margin: 0;
   font-size: 1.5rem;
+  font-weight: 500;
 }
+
+.panel__lede {
+  margin: var(--ct-space-xs) 0 var(--ct-space-lg);
+  color: var(--ct-color-text-muted);
+}
+
+/* PANEL-16: the network the panel writes to, first on the page. */
+.panel__network {
+  display: grid;
+  gap: var(--ct-space-md);
+}
+
+.panel__network .ct-node {
+  justify-self: start;
+}
+
+.panel__card--chain {
+  border-color: color-mix(in srgb, var(--ct-color-chain) 35%, var(--ct-color-border));
+}
+
+.panel__tx {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ct-space-sm);
+}
+
+.panel__tx-label {
+  color: var(--ct-color-text-muted);
+}
+
 
 .panel__row {
   display: grid;
@@ -175,7 +207,7 @@
   border-radius: var(--ct-radius-sm);
   background: var(--ct-color-surface-raised);
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -343,7 +375,7 @@
 .panel__tile dd {
   margin: 0;
   font-size: 1.5rem;
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -362,7 +394,7 @@
   gap: 0.75rem;
 }
 .flagged__item {
-  border: 1px solid var(--ct-border, #d0d4dc);
+  border: 1px solid var(--ct-color-border);
   border-radius: 8px;
   padding: 0.75rem;
 }
@@ -374,7 +406,7 @@
 }
 .flagged__meta,
 .flagged__keys {
-  color: var(--ct-muted, #5b6270);
+  color: var(--ct-color-text-muted);
   font-size: 0.9rem;
 }
 .flagged__flags {
@@ -391,7 +423,7 @@
 /* PANEL-11: bulk assignment and assignment history */
 .panel__section {
   margin-top: 1.5rem;
-  border-top: 1px solid var(--ct-border, #d0d4dc);
+  border-top: 1px solid var(--ct-color-border);
   padding-top: 1rem;
 }
 .panel__section h3 {
@@ -400,7 +432,7 @@
 }
 .panel__csv .ct-field__control {
   width: 100%;
-  font-family: ui-monospace, monospace;
+  font-family: var(--ct-font-family-mono);
 }
 .panel__file {
   display: inline-flex;
@@ -411,7 +443,7 @@
 .panel__table tr[data-state="invalid"] td,
 .panel__table tr[data-state="failed"] td,
 .panel__table tr[data-state="unknown"] td {
-  color: var(--ct-danger, #b42318);
+  color: var(--ct-color-danger);
 }
 
 /* Lost ticket: void and reissue (PANEL-14). */
@@ -510,4 +542,56 @@
 .panel__txhistory h3 {
   margin: 0;
   font-size: 1.0625rem;
+}
+
+/*
+ * PANEL-16: on a wide screen the section links become a sidebar and the cards get
+ * a reading width of their own, instead of one narrow column in the middle.
+ */
+@media (min-width: 1024px) {
+  .panel {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 960px);
+    grid-template-areas:
+      "nav header"
+      "nav main";
+    column-gap: var(--ct-space-xl);
+    justify-content: center;
+    align-items: start;
+  }
+
+  .panel__header {
+    grid-area: header;
+  }
+
+  .panel__main {
+    grid-area: main;
+  }
+
+  .panel__nav {
+    grid-area: nav;
+    top: var(--ct-space-lg);
+    margin: 0;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .panel__nav ul {
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .panel__nav a {
+    width: 100%;
+    color: var(--ct-color-text-muted);
+  }
+
+  .panel__nav a:hover,
+  .panel__nav a:focus-visible {
+    color: var(--ct-color-text);
+  }
+
+  .panel__main > .ct-card {
+    scroll-margin-top: var(--ct-space-lg);
+  }
 }
