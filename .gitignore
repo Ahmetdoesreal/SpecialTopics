@@ -21,6 +21,8 @@ coverage/
 
 # Bitcoin node data
 docker/**/data/
+# Local decentralized regtest network (CHAIN-15)
+.localnet/
 # Device tokens written by docker/setup.sh (DATA-14)
 docker/.secrets/
 
