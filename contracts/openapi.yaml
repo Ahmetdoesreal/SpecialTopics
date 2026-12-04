@@ -45,6 +45,7 @@ tags:
   - name: tickets
   - name: gate
   - name: reports
+  - name: chain
 
 paths:
   /events:
@@ -650,6 +651,23 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  /chain/status:
+    get:
+      tags: [chain]
+      operationId: getChainStatus
+      summary: Network, tip, peers, mempool and recent blocks of the API's node
+      description: >
+        Public chain data from the node the API uses (API-15): which node it is, the
+        network, the tip, its peer count, the mempool size and the last blocks, newest
+        first. The organizer panel draws its block strip from it.
+      responses:
+        "200":
+          description: Node status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChainStatus" }
+        "502": { $ref: "#/components/responses/ChainError" }
+
   /gate/challenge:
     post:
       tags: [gate]
@@ -1038,6 +1056,29 @@ components:
                 message: resale_cap must not exceed price
 
   schemas:
+    ChainStatus:
+      type: object
+      additionalProperties: false
+      required: [network, node, height, tip, peers, mempool, blocks]
+      properties:
+        network: { type: string, description: "regtest, signet, main ... or mock" }
+        node: { type: string, description: Name of the API's node, like club }
+        height: { type: integer, minimum: 0 }
+        tip: { type: string, description: Best block hash }
+        peers: { type: integer, minimum: 0 }
+        mempool: { type: integer, minimum: 0, description: Transactions waiting in the node's mempool }
+        blocks:
+          type: array
+          description: Recent blocks, newest first
+          items:
+            type: object
+            additionalProperties: false
+            required: [height, hash, time, tx_count]
+            properties:
+              height: { type: integer, minimum: 0 }
+              hash: { type: string }
+              time: { type: integer, description: Block time, Unix seconds }
+              tx_count: { type: integer, minimum: 1 }
     Slug:
       type: string
       pattern: "^[A-Za-z0-9_-]{1,64}$"

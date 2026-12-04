@@ -13,8 +13,11 @@ from campus_tickets_chain.psbt import PsbtError, Tx
 from coincurve import PrivateKey
 
 from campus_tickets_api.chain.client import (
+    RECENT_BLOCKS,
+    BlockSummary,
     ChainError,
     MintedOutputs,
+    NetworkStatus,
     PendingMove,
     Reissued,
     TransferPsbt,
@@ -63,6 +66,14 @@ class MockChain:
 
     def tip_height(self) -> int:
         return self.height
+
+    def network_status(self) -> NetworkStatus:
+        """A stand-in network: one node, no peers; recent blocks are made up from the height."""
+        blocks = tuple(
+            BlockSummary(height, _txid("block", str(height)), 1_700_000_000 + height * 600, 1)
+            for height in range(self.height, max(self.height - RECENT_BLOCKS, -1), -1)
+        )
+        return NetworkStatus("mock", "mock", self.height, blocks[0].hash, 0, 0, blocks)
 
     def mint(self, event_id: str, count: int) -> MintedOutputs:
         if count < 1:

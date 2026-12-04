@@ -96,12 +96,41 @@ PSBT_REFUSALS = frozenset(
 )
 
 
+@dataclass(frozen=True)
+class BlockSummary:
+    """One recent block as the panel's block strip shows it (API-15)."""
+
+    height: int
+    hash: str
+    time: int
+    tx_count: int
+
+
+@dataclass(frozen=True)
+class NetworkStatus:
+    """What the API's node sees of the network (API-15): ``GET /chain/status``."""
+
+    network: str
+    node: str
+    height: int
+    tip: str
+    peers: int
+    mempool: int
+    blocks: tuple[BlockSummary, ...]
+
+
+RECENT_BLOCKS = 8
+
+
 class ChainClient(Protocol):
     club_pubkey: str
     """The club's compressed public key (hex): the co-signer of every ticket script."""
 
     def tip_height(self) -> int:
         """Current best block height."""
+
+    def network_status(self) -> NetworkStatus:
+        """Network, tip, peers, mempool size and the last few blocks of the API's node."""
 
     def mint(self, event_id: str, count: int) -> MintedOutputs:
         """Broadcast one P2WPKH(club) output per ticket; raises ChainError."""

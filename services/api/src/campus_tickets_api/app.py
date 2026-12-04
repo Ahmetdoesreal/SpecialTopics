@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from campus_tickets_api import problems
 from campus_tickets_api.auth import TokenRegistry
 from campus_tickets_api.chain import ChainClient, chain_from_env
+from campus_tickets_api.chain.status_route import router as chain_status_router
 from campus_tickets_api.events.oxigraph_repository import OxigraphEventRepository
 from campus_tickets_api.events.repository import InMemoryEventRepository
 from campus_tickets_api.events.router import router as events_router
@@ -123,6 +124,7 @@ def create_app(
     app.include_router(gate_ticket_list_router)
     app.include_router(linked_data_router)
     app.include_router(reports_router)
+    app.include_router(chain_status_router)
     return app
 
 

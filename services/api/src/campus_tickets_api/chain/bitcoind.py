@@ -49,9 +49,12 @@ from campus_tickets_chain.ticket_script import TicketScript
 from campus_tickets_chain.tx import TICKET_OUTPUT_VALUE_SAT
 
 from campus_tickets_api.chain.client import (
+    RECENT_BLOCKS,
+    BlockSummary,
     ChainClient,
     ChainError,
     MintedOutputs,
+    NetworkStatus,
     PendingMove,
     Reissued,
     TransferPsbt,
@@ -83,8 +86,10 @@ class BitcoindChain:
         lookup: Any = None,
         signer: ClubSigner | None = None,
         retry: RetryPolicy | None = None,
+        node_name: str = "club",
     ) -> None:
         self.wallet = wallet
+        self.node_name = node_name
         # Gate lookups need a short timeout; the wallet client waits for funding/signing.
         self.lookup = lookup if lookup is not None else wallet
         self.club_pubkey = club_pubkey.lower()
@@ -153,6 +158,28 @@ class BitcoindChain:
             return int(self._read("getblockcount"))
         except _FAILURES as exc:
             raise ChainError(f"cannot read the chain tip: {exc}") from exc
+
+    def network_status(self) -> NetworkStatus:
+        try:
+            info = self._read("getblockchaininfo")
+            height = int(info["blocks"])
+            blocks = []
+            for h in range(height, max(height - RECENT_BLOCKS, -1), -1):
+                header = self._read("getblockheader", self._read("getblockhash", h))
+                blocks.append(
+                    BlockSummary(h, header["hash"], int(header["time"]), int(header["nTx"]))
+                )
+            return NetworkStatus(
+                network=str(info["chain"]),
+                node=self.node_name,
+                height=height,
+                tip=str(info["bestblockhash"]),
+                peers=int(self._read("getconnectioncount")),
+                mempool=int(self._read("getmempoolinfo")["size"]),
+                blocks=tuple(blocks),
+            )
+        except (*_FAILURES, KeyError, ValueError) as exc:
+            raise ChainError(f"cannot read the network status: {exc}") from exc
 
     def mint(self, event_id: str, count: int) -> MintedOutputs:
         try:
@@ -398,4 +425,5 @@ def chain_from_env(environ: Mapping[str, str] | None = None) -> ChainClient:
         fee_rate_sat_vb=Decimal(env.get("CHAIN_FEE_RATE_SAT_VB", "2")),
         min_confirmations=int(env.get("CHAIN_MIN_CONFIRMATIONS", "1")),
         retry=RetryPolicy(attempts=int(env.get("BITCOIND_ATTEMPTS", "3"))),
+        node_name=env.get("CHAIN_NODE_NAME", "club"),
     )

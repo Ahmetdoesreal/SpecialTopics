@@ -17,6 +17,7 @@ PUBLIC = {
     "submitTransferPsbt",
     "getTicketSouvenir",
     "releaseTicketSouvenir",
+    "getChainStatus",
 }
 
 
