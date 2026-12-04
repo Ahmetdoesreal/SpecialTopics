@@ -10,6 +10,33 @@ npm run build --workspace @campus-tickets/gate-scanner
 
 Testler `tests/gate/` altındadır.
 
+## Kendi düğümünde zincir kontrolü (GATE-15)
+
+Kapı bir girişi onayladıktan sonra, cüzdanın imzaladığı çıktıyı (`outpoint`)
+API'ye sormadan **kendi bitcoind düğümünde** de okur. Bunun için REST
+`getutxos` kullanır. Sonuç, kararın altında koyu bir şeritte görünür:
+
+| Durum | Anlamı |
+| --- | --- |
+| `Zincirde doğrulandı · gate-north · blok 116` + onay ölçeri | Çıktı harcanmamış ve biletin tanık betiğine kilitli (`0020` + sha256, cihazdaki bilet listesinden) |
+| `Çıktı zincirde, harcanmamış` | Cihazda liste yok, betik karşılaştırılamadı |
+| `Zincirdeki çıktı bu bilete ait değil` | Çıktı başka bir betiğe kilitli |
+| `Çıktı bu düğümde yok ya da harcanmış` | Düğüm bu çıktıyı tanımıyor |
+| `Kapı düğümüne ulaşılamadı` | Düğüm yanıt vermedi |
+
+Karar yine API'nindir. Bu satır yalnızca başka bir düğümün de aynı şeyi
+görüp görmediğini söyler, girişi bekletmez. Başlıkta kapının düğümü ve tepe
+yüksekliği görünür.
+
+| Ortam değişkeni | Ne için |
+| --- | --- |
+| `CAMPUS_TICKETS_NODE` | `/node` vekilinin hedefi (varsayılan `http://127.0.0.1:18502`, yerel ağın `gate-north` düğümü) |
+| `VITE_NODE_NAME` | Ekranda düğümün adı (varsayılan `gate-north`, başka bir hedefte `kapı düğümü`) |
+| `VITE_NODE_REST` | Vekil yerine doğrudan REST kökü |
+
+Karar ekranları cümle düzeninde ve sonda noktasızdır (`Giriş onaylandı`). Ağırlık
+500, simgeler lucide'dir (onay, çarpı, tarama, uyarı, anahtar).
+
 ## Sürekli tarama, düşük ışık ve fener (GATE-02)
 
 - **Sürekli tarama** (varsayılan): kamera her sonuçtan sonra okumaya devam eder; sıradaki
