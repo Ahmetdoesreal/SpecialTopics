@@ -19,7 +19,10 @@
     "react-dom": "19.1.0"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "5.2.7",
+    "@fontsource/ibm-plex-sans": "5.2.8",
     "jsqr": "1.4.0",
+    "lucide-react": "1.17.0",
     "qrcode-generator": "2.0.4"
   }
 }

@@ -1,34 +1,46 @@
-/* Dark theme for the campus ticket apps. Mirrors src/tokens.js (checked by tests). */
+/* Dark theme for the campus ticket apps. Mirrors src/tokens.js (checked by tests).
+   MODEL-16: graphite surfaces, IBM Plex Sans for the interface and Plex Mono for
+   chain data (txids, heights, counts), one accent (Bitcoin orange) for the chain. */
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --ct-color-bg: #0b0d12;
-  --ct-color-surface: #151922;
-  --ct-color-surface-raised: #1d2230;
-  --ct-color-border: #2a3142;
-  --ct-color-border-strong: #6b7590;
-  --ct-color-text: #f2f4f8;
-  --ct-color-text-muted: #a7b0c0;
-  --ct-color-primary: #7aa2ff;
-  --ct-color-on-primary: #0b0d12;
-  --ct-color-secondary: #2a3142;
-  --ct-color-on-secondary: #f2f4f8;
-  --ct-color-danger: #ff6b6b;
-  --ct-color-on-danger: #0b0d12;
-  --ct-color-success: #3ddc84;
-  --ct-color-on-success: #0b0d12;
+  --ct-color-bg: #111112;
+  --ct-color-surface: #18181a;
+  --ct-color-surface-raised: #222225;
+  --ct-color-border: #2c2c30;
+  --ct-color-border-strong: #76767d;
+  --ct-color-text: #ededed;
+  --ct-color-text-muted: #a8a8ae;
+  --ct-color-primary: #ededed;
+  --ct-color-on-primary: #111112;
+  --ct-color-secondary: #222225;
+  --ct-color-on-secondary: #ededed;
+  --ct-color-danger: #ff7a70;
+  --ct-color-on-danger: #111112;
+  --ct-color-success: #4fd08f;
+  --ct-color-on-success: #111112;
   --ct-color-warning: #ffc857;
-  --ct-color-on-warning: #0b0d12;
-  --ct-color-focus: #ffd166;
+  --ct-color-on-warning: #111112;
+  --ct-color-focus: #f2f2f2;
+  --ct-color-chain: #f7931a;
+  --ct-color-on-chain: #111112;
   --ct-radius-sm: 6px;
   --ct-radius-md: 10px;
-  --ct-radius-lg: 16px;
+  --ct-radius-lg: 14px;
   --ct-space-xs: 4px;
   --ct-space-sm: 8px;
   --ct-space-md: 16px;
   --ct-space-lg: 24px;
   --ct-space-xl: 32px;
-  --ct-font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ct-font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ct-font-family-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --ct-font-size-small: 13px;
   --ct-font-size-base: 16px;
   --ct-font-size-large: 20px;
 }
@@ -40,6 +52,23 @@ body {
   font-family: var(--ct-font-family);
   font-size: var(--ct-font-size-base);
   line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+code,
+kbd,
+samp {
+  font-family: var(--ct-font-family-mono);
+  font-size: 0.9375em;
 }
 
 :focus-visible {

@@ -1,34 +1,42 @@
 // Dark theme design tokens. Single source of truth: theme.css mirrors these
 // values as CSS custom properties (--ct-<kebab-name>), checked by tests.
 // Tuned for dark venues: every text pairing meets WCAG AAA (7:1).
+//
+// MODEL-16 direction: graphite neutrals for every surface, an off-white primary
+// action, and one accent, Bitcoin orange (`chain`), kept for things that live on
+// the chain (blocks, transactions, confirmations, the node you are on).
 
 export const colors = Object.freeze({
-  bg: "#0b0d12",
-  surface: "#151922",
-  surfaceRaised: "#1d2230",
-  border: "#2a3142",
-  borderStrong: "#6b7590",
-  text: "#f2f4f8",
-  textMuted: "#a7b0c0",
-  primary: "#7aa2ff",
-  onPrimary: "#0b0d12",
-  secondary: "#2a3142",
-  onSecondary: "#f2f4f8",
-  danger: "#ff6b6b",
-  onDanger: "#0b0d12",
-  success: "#3ddc84",
-  onSuccess: "#0b0d12",
+  bg: "#111112",
+  surface: "#18181a",
+  surfaceRaised: "#222225",
+  border: "#2c2c30",
+  borderStrong: "#76767d",
+  text: "#ededed",
+  textMuted: "#a8a8ae",
+  primary: "#ededed",
+  onPrimary: "#111112",
+  secondary: "#222225",
+  onSecondary: "#ededed",
+  danger: "#ff7a70",
+  onDanger: "#111112",
+  success: "#4fd08f",
+  onSuccess: "#111112",
   warning: "#ffc857",
-  onWarning: "#0b0d12",
-  focus: "#ffd166",
+  onWarning: "#111112",
+  focus: "#f2f2f2",
+  chain: "#f7931a",
+  onChain: "#111112",
 });
 
-export const radii = Object.freeze({ sm: "6px", md: "10px", lg: "16px" });
+export const radii = Object.freeze({ sm: "6px", md: "10px", lg: "14px" });
 
 export const space = Object.freeze({ xs: "4px", sm: "8px", md: "16px", lg: "24px", xl: "32px" });
 
 export const font = Object.freeze({
-  family: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+  family: '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+  familyMono: '"IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace',
+  sizeSmall: "13px",
   sizeBase: "16px",
   sizeLarge: "20px",
 });
