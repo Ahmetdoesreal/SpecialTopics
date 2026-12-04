@@ -7,6 +7,23 @@ shows tickets and signs gate challenges.
 > holder's PIN (`WALLET-03`), but this is still a test wallet: use it **only on
 > signet** and never import a phrase that controls real bitcoin.
 
+## Bilet koçanı ve zincirdeki kanıt (WALLET-16)
+
+Yaklaşan her bilet kâğıt bir koçan gibi görünür. Kesik çizginin altında biletin
+çıktısı (`txid:vout`, kopyalanabilir) ve **zincirdeki kanıtı** yer alır. Kanıt
+API'den değil, cüzdanın kendi bitcoind düğümünden okunur (REST `getutxos`, 15
+saniyede bir). Gösterdiği şeyler: çıktının girdiği blok, altı hücrelik onay
+ölçeri (`4/6 onay`, `7 onay · kesin`) ya da düğüm çıktıyı tanımıyorsa veya
+yanıt vermiyorsa bir uyarı.
+
+| Ortam değişkeni | Ne için |
+| --- | --- |
+| `CAMPUS_TICKETS_NODE` | `/node` vekilinin hedefi (varsayılan `http://127.0.0.1:18504`, yerel ağın `campus` düğümü) |
+| `VITE_NODE_NAME` | Ekranda düğümün adı (varsayılan `campus`) |
+| `VITE_NODE_REST` | Vekil yerine doğrudan REST kökü |
+
+Testlerde (`api` verilince) düğüm yoktur; koçan yine çıktıyı gösterir.
+
 ## Keys (WALLET-01)
 
 - A 12-word BIP39 recovery phrase (128-bit entropy, English wordlist) is
