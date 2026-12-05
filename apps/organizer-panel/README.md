@@ -328,3 +328,21 @@ süzgeçler ve arama korunur.
 
 Kod: `src/events/filters.js`, `EventList.jsx`, `EventDetail.jsx`. Testler:
 `tests/panel/filters.test.jsx`.
+
+## Ağ uzlaşısı ve düzen düzeltmeleri (PANEL-17)
+
+"Ağ" kartı artık API düğümünün eşlerini de gösteriyor: her düğüm, o düğümle
+eşitlediği son blok ve kulüp düğümüyle aynı uçta olup olmadığı ("aynı uçta",
+"N blok geride", "eşitleniyor"). Üstteki özet "3/4 düğüm aynı blokta · 118" der.
+Veri `GET /chain/status` yanıtındaki `peer_tips` alanından gelir (API-16); yerel
+ağda her düğüm adını user agent yorumunda taşır (CHAIN-16). Aynı düğüme giden iki
+bağlantı (giden ve gelen) bir kez sayılır. Eşi olmayan mock zincirde bölüm görünmez.
+
+Demo karelerinden çıkan düzeltmeler:
+
+- Bir alanın yanındaki "Yenile" butonu satırın yüksekliğine uzamıyor; alanın
+  tabanına hizalanıyor.
+- CSV kutusu kenarlıklarıyla birlikte sütuna sığıyor (`box-sizing`).
+- Dosya seçici butonu ikincil buton gibi görünüyor.
+- Mint adımları numara ve ✓ yerine, biten adımda dolan bir noktayla gösteriliyor;
+  ekran okuyucu "Tamamlandı:" önekini duyar.
