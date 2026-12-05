@@ -100,8 +100,16 @@ describe("createNodeRest", () => {
   it("reads the network and tip from chaininfo", async () => {
     const { fetch, calls } = fakeNode({ "chaininfo.json": { chain: "regtest", blocks: 118, bestblockhash: "tip" } });
     const node = createNodeRest({ baseUrl: "/node/rest/", fetch });
-    expect(await node.chainInfo()).toEqual({ network: "regtest", height: 118, tip: "tip" });
+    expect(await node.chainInfo()).toEqual({ network: "regtest", height: 118, tip: "tip", headers: 118, tipTime: null });
     expect(calls).toEqual(["/node/rest/chaininfo.json"]);
+  });
+
+  it("reads the known headers and the tip's time when the node gives them", async () => {
+    const { fetch } = fakeNode({
+      "chaininfo.json": { chain: "signet", blocks: 100, headers: 120, bestblockhash: "tip", time: 1_700_000_000 },
+    });
+    const info = await createNodeRest({ baseUrl: "/node/rest", fetch }).chainInfo();
+    expect(info).toMatchObject({ height: 100, headers: 120, tipTime: 1_700_000_000 });
   });
 
   it("walks the headers forward from n-1 below the tip and lists them newest first", async () => {

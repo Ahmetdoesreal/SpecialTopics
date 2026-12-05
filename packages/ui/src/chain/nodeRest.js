@@ -41,7 +41,14 @@ export function createNodeRest({ baseUrl = "/node/rest", fetch: fetchImpl = glob
 
   async function chainInfo() {
     const info = await get("chaininfo.json");
-    return { network: info.chain, height: info.blocks, tip: info.bestblockhash };
+    return {
+      network: info.chain,
+      height: info.blocks,
+      tip: info.bestblockhash,
+      // MODEL-17: how far the node is behind the headers it knows, and when its tip was mined.
+      headers: info.headers ?? info.blocks,
+      tipTime: info.time ?? null,
+    };
   }
 
   /** The last `count` blocks, newest first: height, hash, time, tx_count. */
