@@ -90,6 +90,7 @@
   justify-self: start;
 }
 
+
 .panel__card--chain {
   border-color: color-mix(in srgb, var(--ct-color-chain) 35%, var(--ct-color-border));
 }
@@ -542,6 +543,74 @@
 .panel__txhistory h3 {
   margin: 0;
   font-size: 1.0625rem;
+}
+
+/*
+ * PANEL-17: spacing found in the demo frames. A button beside a field sits on the
+ * field's baseline at its own height, instead of stretching to the row's height.
+ */
+.panel__row {
+  align-items: end;
+}
+
+.panel__row > .ct-button,
+.panel__events-toolbar > .ct-button {
+  justify-self: start;
+  margin-bottom: var(--ct-space-md); /* the field's own bottom margin */
+}
+
+.panel__events-toolbar .ct-field {
+  margin-bottom: 0;
+}
+
+.panel__events-toolbar > .ct-button {
+  margin-bottom: 0;
+}
+
+/* A control as wide as its column, borders included: the CSV box no longer overhangs. */
+.panel .ct-field__control {
+  box-sizing: border-box;
+}
+
+.panel__file input::file-selector-button {
+  min-height: 36px;
+  margin-right: var(--ct-space-sm);
+  padding: 0 var(--ct-space-md);
+  border: 1px solid var(--ct-color-border-strong);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-color-secondary);
+  color: var(--ct-color-on-secondary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* Mint stages: one dot per step, filled when done, instead of a number and a tick. */
+.panel__stages {
+  display: grid;
+  gap: var(--ct-space-xs);
+  padding-left: 0;
+  list-style: none;
+}
+
+.panel__stages li {
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-sm);
+}
+
+.panel__stages li::before {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.panel__stages li[data-done="true"]::before {
+  border-color: var(--ct-color-success);
+  background: var(--ct-color-success);
 }
 
 /*

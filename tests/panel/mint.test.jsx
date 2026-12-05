@@ -148,7 +148,12 @@ describe("MintPanel", () => {
     await act(async () => fireEvent.click(startButton()));
     const bar = screen.getByLabelText("Mint ilerlemesi");
     expect(bar.getAttribute("value")).toBe("33");
-    expect(screen.getByText("İstek alındı")).toBeTruthy();
+    expect(screen.getByText("İstek alındı", { selector: "p" })).toBeTruthy();
+    // PANEL-17: each stage is a dot; a finished one says so to a screen reader.
+    const stages = [...document.querySelectorAll(".panel__stages li")];
+    expect(stages.map((li) => li.dataset.done)).toEqual(["true", "false", "false"]);
+    expect(stages[0].textContent).toBe("Tamamlandı: İstek alındı");
+    expect(document.querySelector(".panel__stages").textContent).not.toContain("✓");
 
     await advance(STEP + 250);
     expect(bar.getAttribute("value")).toBe("67");

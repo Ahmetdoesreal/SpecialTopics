@@ -137,7 +137,7 @@ export function MintPanel({
                 const done = MINT_STAGES.indexOf(step) <= MINT_STAGES.indexOf(stage);
                 return (
                   <li key={step} data-done={done}>
-                    {done ? "✓ " : ""}
+                    {done && <span className="panel__sr-only">Tamamlandı: </span>}
                     {STAGE_LABELS[step]}
                   </li>
                 );
