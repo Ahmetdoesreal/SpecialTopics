@@ -447,8 +447,30 @@
   min-height: 44px;
   display: flex;
   align-items: center;
+  gap: var(--ct-space-sm);
   cursor: pointer;
   color: var(--ct-color-text);
+  font-weight: 500;
+  list-style: none;
+}
+
+.wallet__verify summary::-webkit-details-marker {
+  display: none;
+}
+
+/* display: flex drops the native triangle; a chevron says it opens. */
+.wallet__verify summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wallet__verify[open] summary::before {
+  transform: rotate(45deg);
 }
 
 .wallet__verify[open] {
