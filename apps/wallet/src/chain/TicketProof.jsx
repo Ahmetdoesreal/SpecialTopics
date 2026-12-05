@@ -1,5 +1,5 @@
-import { ConfirmationMeter, TxId, createNodeRest, formatNumber, usePolled } from "@campus-tickets/ui";
-import { createContext, useContext } from "react";
+import { Button, ConfirmationMeter, TxId, createNodeRest, formatNumber, usePolled } from "@campus-tickets/ui";
+import { createContext, useContext, useState } from "react";
 
 export const PROOF_POLL_MS = 15_000;
 
@@ -25,6 +25,64 @@ export function proofText(output, error, nodeName) {
   return `${nodeName} düğümünde · blok ${formatNumber(output.height)}`;
 }
 
+/** `bitcoin-cli gettxout <txid> <vout>`: the same question, asked of any node by hand. */
+export function verifyCommand(outpoint) {
+  const [txid, vout] = String(outpoint).split(":");
+  return `bitcoin-cli gettxout ${txid} ${vout ?? 0}`;
+}
+
+/** What the output's script says about who can spend it. */
+export function scriptKind(scriptHex = "") {
+  if (/^0020[0-9a-f]{64}$/.test(scriptHex)) return "P2WSH: sizin anahtarınız ve kulübün anahtarı birlikte";
+  if (/^0014[0-9a-f]{40}$/.test(scriptHex)) return "P2WPKH: tek anahtar";
+  return "Bilinmeyen betik";
+}
+
+/**
+ * WALLET-17: check the proof yourself. The output's script and value as the node
+ * gave them, and the command that asks any other node the same question.
+ */
+function VerifyYourself({ outpoint, output }) {
+  const [copied, setCopied] = useState(false);
+  const command = verifyCommand(outpoint);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(command);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+  return (
+    <details className="wallet__verify">
+      <summary>Kendin doğrula</summary>
+      <dl className="wallet__verify-facts">
+        {output?.scriptHex && (
+          <>
+            <dt>Kilit</dt>
+            <dd>{scriptKind(output.scriptHex)}</dd>
+            <dt>Betik</dt>
+            <dd>
+              <code className="wallet__verify-code">{output.scriptHex}</code>
+            </dd>
+          </>
+        )}
+        {Number.isFinite(output?.valueSats) && (
+          <>
+            <dt>Değer</dt>
+            <dd>{formatNumber(output.valueSats)} sat</dd>
+          </>
+        )}
+      </dl>
+      <p className="wallet__hint">Başka bir düğümde de aynı çıktıyı sorabilirsiniz:</p>
+      <code className="wallet__verify-code wallet__verify-command">{command}</code>
+      <Button variant="secondary" onClick={copy}>
+        {copied ? "Kopyalandı" : "Komutu kopyala"}
+      </Button>
+    </details>
+  );
+}
+
 /**
  * The ticket's proof (WALLET-16): the output that holds it, read straight from
  * the wallet's own node, not from the API. Where it is (block) and how deep
@@ -47,6 +105,7 @@ export function TicketProof({ outpoint, pollMs = PROOF_POLL_MS }) {
         <>
           {confirmations !== null && <ConfirmationMeter confirmations={confirmations} />}
           <p className="wallet__proof-where">{proofText(output, proof.error, node.name)}</p>
+          {output?.unspent && <VerifyYourself outpoint={outpoint} output={output} />}
         </>
       )}
     </div>

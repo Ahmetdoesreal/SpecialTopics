@@ -436,3 +436,56 @@
 .wallet form .wallet__stack {
   margin-top: 0;
 }
+
+/* WALLET-17: "check it yourself" under the proof. */
+.wallet__verify {
+  justify-self: stretch;
+  font-size: 0.9375rem;
+}
+
+.wallet__verify summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--ct-color-text);
+}
+
+.wallet__verify[open] {
+  display: grid;
+  gap: var(--ct-space-sm);
+}
+
+.wallet__verify-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--ct-space-xs) var(--ct-space-sm);
+  margin: 0;
+}
+
+.wallet__verify-facts dt {
+  color: var(--ct-color-text-muted);
+}
+
+.wallet__verify-facts dd {
+  margin: 0;
+}
+
+.wallet__verify-code {
+  font-family: var(--ct-font-family-mono);
+  font-size: 0.9375rem;
+  word-break: break-all;
+}
+
+.wallet__verify-command {
+  display: block;
+  padding: var(--ct-space-sm);
+  border: 1px solid var(--ct-color-border);
+  border-radius: var(--ct-radius-sm);
+  background: var(--ct-color-surface);
+  user-select: all;
+}
+
+.wallet__verify .ct-button {
+  justify-self: start;
+}
