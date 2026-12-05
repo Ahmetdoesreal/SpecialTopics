@@ -306,3 +306,19 @@ raporu teste ekler. Gerçek kapıda bunlara kameranın kare aralığı (30 fps'd
 `gettxout` en çok 0,8 sn ile sınırlıdır (API-11).
 
 Testler: `tests/gate/timing.test.jsx`, `tests/gate/compactAnswer.test.jsx`.
+
+## Düğüm sağlığı ve kontrol ızgarası (GATE-16)
+
+Kapı, kendi düğümünün yanıtına güvenebilir mi diye bakar (`chain/nodeHealth.js`):
+
+| Durum | Ne zaman | Başlıktaki uyarı |
+| --- | --- | --- |
+| `syncing` | düğüm bildiği başlıklardan geride (`headers > blocks`) | Kapı düğümü eşitleniyor · Blok 100 / 120 |
+| `stale` | en yeni blok 60 dakikadan eski (`STALE_TIP_MS`) | Kapı düğümü geride olabilir · Son blok 75 dk önce |
+| `ok` | ikisi de değil | uyarı yok |
+
+Geride kalan bir düğüm, o arada harcanmış bir bileti hâlâ harcanmamış görür; uyarı
+bu yüzden düğüm rozetinin altında, sayfanın üstünde durur.
+
+Kontrol butonları ("Yeni QR", "Ayarlar", ses, titreşim, tarama, zamanlama) artık
+eşit genişlikte bir ızgarada; açık bir anahtar solunda yeşil bir çizgiyle görünür.
