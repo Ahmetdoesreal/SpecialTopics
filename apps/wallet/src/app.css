@@ -402,3 +402,37 @@
   font: inherit;
   color: var(--ct-color-text-muted);
 }
+
+/*
+ * WALLET-17: one rhythm inside every card. The demo frames showed a hint glued to
+ * the field under it, a notice glued to the button above it and ticket buttons
+ * touching; the card body now spaces its parts itself, and parts drop their own
+ * outer margins so the space is never doubled.
+ */
+.wallet .ct-card__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ct-space-md);
+}
+
+.wallet .ct-card__body > :not(.wallet__stub) {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.wallet .ct-card__body > .wallet__badge {
+  justify-self: start;
+}
+
+.wallet .ct-card__body > .wallet__badge + .wallet__badge--souvenir {
+  margin-left: 0;
+}
+
+.wallet .ct-card__body > .wallet__stub {
+  margin-top: 0;
+}
+
+/* The last field of a form sits one gap above the buttons, as the body does. */
+.wallet form .wallet__stack {
+  margin-top: 0;
+}

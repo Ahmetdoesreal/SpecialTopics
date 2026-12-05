@@ -220,22 +220,24 @@ export function WalletSetup({
           açın; sorun sürerse sayfayı yenileyin.
         </Notice>
       )}
-      <Button
-        size="lg"
-        fullWidth
-        onClick={() => setChoosingPin(true)}
-        disabled={wallet.status === "error"}
-      >
-        Cüzdan oluştur
-      </Button>
-      <Button
-        variant="secondary"
-        fullWidth
-        onClick={() => setRestoring(true)}
-        disabled={wallet.status === "error"}
-      >
-        Kelimelerle geri yükle
-      </Button>
+      <div className="wallet__stack">
+        <Button
+          size="lg"
+          fullWidth
+          onClick={() => setChoosingPin(true)}
+          disabled={wallet.status === "error"}
+        >
+          Cüzdan oluştur
+        </Button>
+        <Button
+          variant="secondary"
+          fullWidth
+          onClick={() => setRestoring(true)}
+          disabled={wallet.status === "error"}
+        >
+          Kelimelerle geri yükle
+        </Button>
+      </div>
     </Card>
   );
 }

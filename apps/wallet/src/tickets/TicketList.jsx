@@ -59,17 +59,19 @@ function TicketCard({ ticket, onCheckIn, onTransfer, api, publicKey, nowMs, offl
       ) : (
         <p className="wallet__hint">Etkinlik bilgisi alınamadı.</p>
       )}
-      {onCheckIn && ticket.status === "assigned" && (
-        <Button fullWidth onClick={() => onCheckIn(ticket)}>
-          Kapıda göster
-        </Button>
-      )}
-      {onTransfer && ticketBlock(ticket, event) === null && (
-        <Button variant="secondary" fullWidth onClick={() => onTransfer(ticket)} disabled={offline}>
-          {offline ? "Devret (bağlantı gerekli)" : "Devret"}
-        </Button>
-      )}
-      {api?.getTicket && <TicketHistory api={api} ticketId={ticket.id} publicKey={publicKey} />}
+      <div className="wallet__stack">
+        {onCheckIn && ticket.status === "assigned" && (
+          <Button fullWidth onClick={() => onCheckIn(ticket)}>
+            Kapıda göster
+          </Button>
+        )}
+        {onTransfer && ticketBlock(ticket, event) === null && (
+          <Button variant="secondary" fullWidth onClick={() => onTransfer(ticket)} disabled={offline}>
+            {offline ? "Devret (bağlantı gerekli)" : "Devret"}
+          </Button>
+        )}
+        {api?.getTicket && <TicketHistory api={api} ticketId={ticket.id} publicKey={publicKey} />}
+      </div>
       {/* WALLET-16: the stub below the perforation: which output holds the ticket, and its proof. */}
       <div className="wallet__stub">
         <p className="wallet__ticket-id">
