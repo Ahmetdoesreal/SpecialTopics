@@ -89,10 +89,17 @@
   margin-bottom: var(--ct-space-md);
 }
 
+/* GATE-16: the controls form an even grid instead of a ragged wrap of widths;
+   a switched-on toggle shows it with a filled edge, not only in its label. */
 .gate__actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: var(--ct-space-sm);
-  flex-wrap: wrap;
+}
+
+.gate__actions .ct-button[aria-pressed="true"] {
+  border-color: var(--ct-color-text-muted);
+  box-shadow: inset 3px 0 0 var(--ct-color-success);
 }
 
 .gate__facts {
