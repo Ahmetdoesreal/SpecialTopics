@@ -5,6 +5,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMockApi } from "../../apps/organizer-panel/src/api/mockApi.js";
 import { mintTags, NetworkCard } from "../../apps/organizer-panel/src/chain/NetworkCard.jsx";
+import { consensus, PeerConsensus } from "../../apps/organizer-panel/src/chain/PeerConsensus.jsx";
 
 afterEach(cleanup);
 
@@ -93,5 +94,66 @@ describe("NetworkCard", () => {
     render(<NetworkCard api={api} events={[]} pollMs={0} />);
     await settle();
     expect(screen.getByText("Test zinciri")).toBeTruthy();
+  });
+});
+
+// PANEL-17: the network's agreement on the tip, from the API node's peer list.
+const peer = (name, height, extra = {}) => ({
+  name,
+  address: `127.0.0.1:${name.length}`,
+  agent: `/Satoshi:29.0.0(${name})/`,
+  height,
+  inbound: false,
+  ping_ms: 2,
+  ...extra,
+});
+
+describe("consensus", () => {
+  it("counts each node once and says how far behind the API node it is", () => {
+    const { nodes, agreeing } = consensus({
+      ...STATUS,
+      peer_tips: [
+        peer("gate-north", 118),
+        peer("gate-north", 117, { inbound: true }),
+        peer("campus", 116),
+        peer("gate-south", -1, { ping_ms: null }),
+      ],
+    });
+    expect(nodes.map((n) => [n.name, n.height, n.lag])).toEqual([
+      ["club", 118, 0],
+      ["campus", 116, 2],
+      ["gate-north", 118, 0],
+      ["gate-south", -1, null],
+    ]);
+    expect(agreeing).toBe(2);
+  });
+
+  it("has nothing to say without a status or without peers", () => {
+    expect(consensus(null)).toEqual({ nodes: [], agreeing: 0 });
+    expect(consensus(STATUS).nodes).toHaveLength(1);
+  });
+});
+
+describe("PeerConsensus", () => {
+  it("lists every node with its block and whether it agrees", () => {
+    render(<PeerConsensus status={{ ...STATUS, peer_tips: [peer("gate-north", 118), peer("campus", 115)] }} />);
+    const region = screen.getByRole("region", { name: "Ağ uzlaşısı" });
+    expect(region.textContent).toContain("2/3 düğüm aynı blokta · 118");
+    const rows = within(region).getAllByRole("listitem");
+    expect(rows.map((r) => r.dataset.state)).toEqual(["agree", "behind", "agree"]);
+    expect(rows[0].textContent).toContain("API düğümü");
+    expect(rows[1].textContent).toContain("3 blok geride");
+  });
+
+  it("is left out when the node has no peers (the mock chain)", () => {
+    const { container } = render(<PeerConsensus status={STATUS} />);
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("shows in the network card under the node chip", async () => {
+    const api = { getChainStatus: async () => ({ ...STATUS, peer_tips: [peer("campus", 118)] }) };
+    render(<NetworkCard api={api} events={[]} pollMs={0} nowMs={1000 * 1000} />);
+    await settle();
+    expect(screen.getByRole("region", { name: "Ağ uzlaşısı" }).textContent).toContain("2/2");
   });
 });

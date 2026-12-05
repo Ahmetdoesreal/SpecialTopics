@@ -1,5 +1,6 @@
 import { BlockStrip, Notice, NodeStatus, usePolled } from "@campus-tickets/ui";
 import { useMemo, useRef } from "react";
+import { PeerConsensus } from "./PeerConsensus.jsx";
 
 export const NETWORK_POLL_MS = 5000;
 
@@ -51,6 +52,7 @@ export function NetworkCard({ api, events, nodeRest = null, pollMs = NETWORK_POL
   return (
     <div className="panel__network">
       <NodeStatus status={data} error={error} title="API düğümü" />
+      {data && <PeerConsensus status={data} />}
       {data && (
         <BlockStrip
           blocks={data.blocks}

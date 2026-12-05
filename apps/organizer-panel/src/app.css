@@ -90,6 +90,93 @@
   justify-self: start;
 }
 
+/* PANEL-17: one row per node of the network, with the block it is at. */
+.panel__consensus {
+  display: grid;
+  gap: var(--ct-space-sm);
+}
+
+.panel__consensus-summary {
+  margin: 0;
+  color: var(--ct-color-text-muted);
+}
+
+.panel__consensus-summary strong {
+  color: var(--ct-color-text);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel__consensus-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--ct-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel__peer {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 2px var(--ct-space-sm);
+  padding: var(--ct-space-sm) var(--ct-space-md);
+  border: 1px solid var(--ct-color-border);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-color-surface-raised);
+  font-size: 0.9375rem;
+}
+
+.panel__peer-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ct-color-success);
+}
+
+.panel__peer[data-state="behind"] .panel__peer-dot {
+  background: var(--ct-color-warning);
+}
+
+.panel__peer[data-state="syncing"] .panel__peer-dot {
+  background: var(--ct-color-text-muted);
+}
+
+.panel__peer-name {
+  font-family: var(--ct-font-family-mono);
+  color: var(--ct-color-text);
+}
+
+.panel__peer-self {
+  color: var(--ct-color-chain);
+  font-size: 0.8125rem;
+}
+
+.panel__peer-height,
+.panel__peer-state,
+.panel__peer-ping {
+  grid-column: 2 / -1;
+  color: var(--ct-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.panel__peer-height {
+  grid-column: 2;
+}
+
+.panel__peer-state {
+  grid-column: 3;
+  text-align: right;
+}
+
+.panel__peer[data-state="behind"] .panel__peer-state {
+  color: var(--ct-color-warning);
+}
+
+.panel__peer-ping {
+  grid-column: 2 / -1;
+}
 
 .panel__card--chain {
   border-color: color-mix(in srgb, var(--ct-color-chain) 35%, var(--ct-color-border));
