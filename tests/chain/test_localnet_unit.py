@@ -26,6 +26,12 @@ def test_each_node_links_to_every_other_node_and_serves_rest():
     assert f"-bind=127.0.0.1:{nodes[0].p2p_port}" in args
 
 
+def test_each_node_names_its_role_in_its_user_agent():
+    nodes = localnet.plan(localnet.DEFAULT_DIR)
+    for node in nodes:
+        assert f"-uacomment={node.name}" in localnet.bitcoind_args(node, nodes)
+
+
 def test_config_round_trips_and_is_private(tmp_path):
     nodes = localnet.plan(tmp_path, ("club", "campus"))
     localnet.write_config(

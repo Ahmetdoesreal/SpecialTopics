@@ -118,6 +118,9 @@ def bitcoind_args(node: NodeSpec, peers: Sequence[NodeSpec]) -> list[str]:
         "-discover=0",
         "-fallbackfee=0.0002",
         "-printtoconsole=0",
+        # CHAIN-16: the role in the user agent ("/Satoshi:29.0.0(gate-north)/"), so a
+        # peer list can say which node is which without a lookup table.
+        f"-uacomment={node.name}",
         *[f"-addnode={peer.p2p_address}" for peer in peers if peer.name != node.name],
     ]
 
