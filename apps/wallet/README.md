@@ -314,3 +314,16 @@ Testler: `tests/wallet/offline.test.jsx`, `tests/wallet/darkHall.test.jsx`.
 Kod: `src/transfers/incoming.js`, `src/transfers/ReceiveTransfer.jsx`. Testler:
 `tests/wallet/receiveTransfer.test.jsx`. Mock API (`confirm`, `decide`) işlemin
 onaylanmasını ve bayraklı devrin kararını sunucu olmadan canlandırır.
+
+## Kendin doğrula ve kart aralıkları (WALLET-17)
+
+Biletin "Zincirdeki kanıt" bölümünün altında açılır bir "Kendin doğrula" var:
+çıktının betiği ve kilit türü (P2WSH: sahibin ve kulübün anahtarı birlikte),
+değeri (sat) ve aynı soruyu başka bir düğüme sormak için kopyalanabilir
+`bitcoin-cli gettxout <txid> <vout>` komutu. Düğüm çıktıyı bilmiyorsa
+gösterilmez.
+
+Kart içi aralıklar artık tek kuraldan geliyor: kart gövdesi parçalarını 16 px
+aralıkla diziyor, parçalar kendi dış boşluklarını bırakıyor. Böylece ipucu metni
+altındaki alana, uyarı üstündeki butona yapışmıyor. Bilet kartındaki "Kapıda
+göster", "Devret" ve "Geçmişi göster" butonları 8 px aralıklı bir yığında.
