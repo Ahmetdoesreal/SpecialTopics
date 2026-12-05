@@ -414,3 +414,11 @@ Sözleşmede vardı ama API'de yoktu; GATE-14'ün çevrimdışı uçtan uca test
 
 `tests/api/test_gate_ticket_list.py` şemayı, içeriği, dışarıda kalan biletleri, devri,
 düğüm kesintisini ve yetkiyi dener.
+
+## Eşlerin uçları (API-16)
+
+`GET /chain/status` yanıtında `peer_tips` alanı var: API düğümünün her eşi için
+`name` (yerel ağda user agent yorumundaki rol, örn. `gate-north`; yoksa adres),
+`address`, `agent`, `height` (o eşle eşitlenen son blok, henüz yoksa -1),
+`inbound` ve `ping_ms`. Panel bununla ağın aynı uçta olup olmadığını gösterir.
+Mock zincirin eşi yoktur, liste boş döner.
