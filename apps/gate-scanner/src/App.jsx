@@ -1,7 +1,8 @@
-import { NodeStatus, createNodeRest, usePolled } from "@campus-tickets/ui";
+import { NodeStatus, Notice, createNodeRest, usePolled } from "@campus-tickets/ui";
 import { useMemo, useRef, useState } from "react";
 import { createGateApi } from "./api/gateApi.js";
 import { loadToken, saveToken } from "./auth/gateToken.js";
+import { nodeHealth } from "./chain/nodeHealth.js";
 import { CheckIn } from "./checkin/CheckIn.jsx";
 
 export const NODE_POLL_MS = 10_000;
@@ -15,15 +16,24 @@ export function defaultNode(env = import.meta.env ?? {}) {
 }
 
 /** Which node this gate checks tickets on, and its tip (GATE-15). */
-function GateNode({ node }) {
+function GateNode({ node, now }) {
   const info = usePolled(() => node.rest.chainInfo(), NODE_POLL_MS, [node]);
   const status = info.data ? { node: node.name, network: info.data.network, height: info.data.height } : null;
+  // GATE-16: a node behind the network would call a spent ticket unspent; say so.
+  const health = nodeHealth(info.data, (now ?? Date.now)());
   return (
-    <NodeStatus
-      status={status ?? (info.error ? { node: node.name } : null)}
-      error={info.error ? "Düğüm yanıt vermiyor" : null}
-      title="Kapı düğümü"
-    />
+    <>
+      <NodeStatus
+        status={status ?? (info.error ? { node: node.name } : null)}
+        error={info.error ? "Düğüm yanıt vermiyor" : null}
+        title="Kapı düğümü"
+      />
+      {health && health.state !== "ok" && (
+        <Notice tone="warning" title={health.title} className="gate__node-health">
+          {health.text}
+        </Notice>
+      )}
+    </>
   );
 }
 
@@ -78,7 +88,7 @@ export function App({
     <div className="gate">
       <header className="gate__header">
         <h1>Kapı tarayıcı</h1>
-        {node && <GateNode node={node} />}
+        {node && <GateNode node={node} now={now} />}
       </header>
       <main className="gate__main">
         <CheckIn

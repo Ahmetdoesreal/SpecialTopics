@@ -15,6 +15,11 @@
   margin: 0 0 var(--ct-space-md);
 }
 
+/* GATE-16: the node health warning takes the header's full width, under the chip. */
+.gate__node-health {
+  flex-basis: 100%;
+}
+
 .gate__header h1 {
   margin: 0;
   font-size: 1.25rem;
