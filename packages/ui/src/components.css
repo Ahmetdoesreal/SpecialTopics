@@ -22,10 +22,17 @@
   transform: scale(0.98);
 }
 
+/* MODEL-17: a large button is taller, not louder: at 20 px its label outweighed
+   the card title and the secondary button stacked under it. */
 .ct-button--lg {
-  min-height: 56px;
+  min-height: 52px;
   padding: 0 var(--ct-space-lg);
-  font-size: var(--ct-font-size-large);
+  font-size: 17px;
+}
+
+/* A link styled as a button (a download, say) reads as a button, not as a link. */
+a.ct-button {
+  text-decoration: none;
 }
 
 .ct-button--full {
