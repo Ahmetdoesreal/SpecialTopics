@@ -64,6 +64,14 @@ bitcoind REST CORS başlığı göndermez; uygulamalar düğümlerine Vite vekil
 (`/node`) üzerinden ulaşır. Testler: `tests/model/ui-chain.test.jsx` (sahte
 düğümle REST istemcisi, jsdom içinde bileşenler ve axe).
 
+## Büyük buton ve düğüm bilgisi (MODEL-17)
+
+- `size="lg"` buton daha uzun (52 px) ama yazısı yalnızca 17 px; 20 px'lik etiket kart
+  başlığını ve altındaki ikincil butonu bastırıyordu.
+- Buton gibi biçimlenmiş bağlantıların (`a.ct-button`, örn. CSV indirme) altı çizili değil.
+- `nodeRest.chainInfo()` artık `headers` (düğümün bildiği başlık sayısı) ve `tipTime`
+  (uç bloğun zamanı, Unix saniye) da döndürür; kapının düğüm sağlığı bunları kullanır.
+
 ## Erişilebilirlik ve dört uygulamada ortak kullanım (MODEL-13)
 
 - Panel, kapı tarayıcı, cüzdan ve raporlar düğme, tablo, metin alanı, onay
