@@ -98,8 +98,13 @@
    a switched-on toggle shows it with a filled edge, not only in its label. */
 .gate__actions {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
   gap: var(--ct-space-sm);
+}
+
+/* A control's label stays on one line ("Kamerayı kapat" broke in two). */
+.gate__actions .ct-button {
+  white-space: nowrap;
 }
 
 .gate__actions .ct-button[aria-pressed="true"] {
