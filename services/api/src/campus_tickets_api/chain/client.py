@@ -107,6 +107,32 @@ class BlockSummary:
 
 
 @dataclass(frozen=True)
+class PeerTip:
+    """One peer of the API's node and the last block it shares with it (API-16).
+
+    ``name`` is the role from the peer's user agent comment (``gate-north``), or
+    its address when the peer gives none.
+    """
+
+    name: str
+    address: str
+    agent: str
+    height: int
+    inbound: bool
+    ping_ms: int | None
+
+
+def peer_name(subver: str, address: str) -> str:
+    """The role a localnet node puts in its user agent: ``/Satoshi:29.0.0(gate-north)/``."""
+    start, end = subver.rfind("("), subver.rfind(")")
+    if 0 <= start < end:
+        comment = subver[start + 1 : end].split(";")[0].strip()
+        if comment:
+            return comment
+    return address
+
+
+@dataclass(frozen=True)
 class NetworkStatus:
     """What the API's node sees of the network (API-15): ``GET /chain/status``."""
 
@@ -117,6 +143,7 @@ class NetworkStatus:
     peers: int
     mempool: int
     blocks: tuple[BlockSummary, ...]
+    peer_tips: tuple[PeerTip, ...] = ()
 
 
 RECENT_BLOCKS = 8

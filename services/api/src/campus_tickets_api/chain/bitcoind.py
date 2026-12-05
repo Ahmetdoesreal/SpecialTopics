@@ -55,9 +55,11 @@ from campus_tickets_api.chain.client import (
     ChainError,
     MintedOutputs,
     NetworkStatus,
+    PeerTip,
     PendingMove,
     Reissued,
     TransferPsbt,
+    peer_name,
 )
 from campus_tickets_api.chain.mock import MockChain
 from campus_tickets_api.retry import RetryPolicy
@@ -177,9 +179,28 @@ class BitcoindChain:
                 peers=int(self._read("getconnectioncount")),
                 mempool=int(self._read("getmempoolinfo")["size"]),
                 blocks=tuple(blocks),
+                peer_tips=self._peer_tips(),
             )
         except (*_FAILURES, KeyError, ValueError) as exc:
             raise ChainError(f"cannot read the network status: {exc}") from exc
+
+    def _peer_tips(self) -> tuple[PeerTip, ...]:
+        """Each peer and the height it has synced with this node (API-16), by name."""
+        tips = []
+        for peer in self._read("getpeerinfo"):
+            address = str(peer.get("addr", ""))
+            ping = peer.get("pingtime")
+            tips.append(
+                PeerTip(
+                    name=peer_name(str(peer.get("subver", "")), address),
+                    address=address,
+                    agent=str(peer.get("subver", "")),
+                    height=int(peer.get("synced_blocks", -1)),
+                    inbound=bool(peer.get("inbound", False)),
+                    ping_ms=None if ping is None else round(float(ping) * 1000),
+                )
+            )
+        return tuple(sorted(tips, key=lambda tip: tip.name))
 
     def mint(self, event_id: str, count: int) -> MintedOutputs:
         try:

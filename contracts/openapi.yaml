@@ -1079,6 +1079,22 @@ components:
               hash: { type: string }
               time: { type: integer, description: Block time, Unix seconds }
               tx_count: { type: integer, minimum: 1 }
+        peer_tips:
+          type: array
+          description: >-
+            Each peer of the node and the last block it has synced with it (API-16).
+            A peer at the node's height agrees on the tip; a lower one is catching up.
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, address, agent, height, inbound, ping_ms]
+            properties:
+              name: { type: string, description: "Role from the peer's user agent comment (gate-north), else its address" }
+              address: { type: string }
+              agent: { type: string, description: "User agent, like /Satoshi:29.0.0(gate-north)/" }
+              height: { type: integer, minimum: -1, description: "Last block synced with the node; -1 if none yet" }
+              inbound: { type: boolean }
+              ping_ms: { type: [integer, "null"], minimum: 0 }
     Slug:
       type: string
       pattern: "^[A-Za-z0-9_-]{1,64}$"
