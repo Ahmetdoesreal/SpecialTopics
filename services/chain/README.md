@@ -455,3 +455,9 @@ curl http://127.0.0.1:18502/rest/getutxos/checkmempool/<txid>-<vout>.json
 Testler: `tests/chain/test_localnet_unit.py` ve `tests/chain/test_localnet_regtest.py`
 (dört düğüm birbirini görür; kulübün işlemi aktarılır, başka düğümde mine edilir ve
 kapı düğümünün REST'inden okunur).
+
+### Düğüm adları (CHAIN-16)
+
+Her yerel düğüm `-uacomment=<rol>` ile başlar; user agent'ı
+`/Satoshi:29.0.0(gate-north)/` olur. Böylece bir düğümün eş listesi, ayrı bir
+tablo olmadan hangi eşin hangi rol olduğunu söyler (API-16).
