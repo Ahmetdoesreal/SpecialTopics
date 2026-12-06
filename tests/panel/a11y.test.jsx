@@ -25,7 +25,9 @@ function chooseEvent(region, label) {
   fireEvent.change(select, { target: { value: option.value } });
 }
 
-describe("axe finds nothing", () => {
+// The whole panel rendered and scanned by axe: up to ~5 s each on a slow machine,
+// so they get more than vitest's 5 s default.
+describe("axe finds nothing", { timeout: 15_000 }, () => {
   it("on an empty panel", async () => {
     render(<App api={createMockApi()} {...QUIET} />);
     await settle();

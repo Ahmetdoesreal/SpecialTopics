@@ -200,7 +200,9 @@ describe("MintPanel", () => {
 });
 
 describe("App", () => {
-  it("shows the event's status badge and updates it while minting", async () => {
+  // The whole panel, every poll stepped through fake timers: ~5 s of CPU on its own,
+  // so it gets more than vitest's 5 s default.
+  it("shows the event's status badge and updates it while minting", { timeout: 15_000 }, async () => {
     const api = createMockApi({ mintStepMs: STEP });
     const event = await api.createEvent(INPUT);
     api.createEvent = vi.fn().mockResolvedValue(event);
