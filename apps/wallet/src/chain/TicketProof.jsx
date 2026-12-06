@@ -1,4 +1,12 @@
-import { Button, ConfirmationMeter, TxId, createNodeRest, formatNumber, usePolled } from "@campus-tickets/ui";
+import {
+  Button,
+  ConfirmationMeter,
+  TxId,
+  createNodeRest,
+  formatNumber,
+  proveInclusion,
+  usePolled,
+} from "@campus-tickets/ui";
 import { createContext, useContext, useState } from "react";
 
 export const PROOF_POLL_MS = 15_000;
@@ -39,11 +47,51 @@ export function scriptKind(scriptHex = "") {
 }
 
 /**
+ * WALLET-18: the ticket's transaction, proved into its block on this device. The
+ * wallet reads the block's txids and header root from its node, recomputes the
+ * Merkle root and the transaction's own path to it, and needs both to match.
+ */
+export async function merkleProof(rest, outpoint, height) {
+  const [txid] = String(outpoint).split(":");
+  const block = await rest.block(height);
+  return { ...(await proveInclusion({ txid, txids: block.txids, root: block.merkleroot })), height: block.height };
+}
+
+/** What the Merkle check says. */
+export function merkleText(proof, error) {
+  if (error) return "Blok düğümden okunamadı";
+  if (!proof) return "Merkle kanıtı hesaplanıyor…";
+  const block = `blok ${formatNumber(proof.height)}`;
+  if (proof.state === "absent") return `İşlem ${block} içinde bulunamadı`;
+  if (proof.state === "mismatch") return `${block} işlemleri başlıktaki Merkle köküne uymuyor`;
+  const steps = proof.depth === 0 ? "bloktaki tek işlem" : `${proof.depth} adımlık Merkle yolu`;
+  return `İşlem ${block} başlığına bağlı: ${steps}, ${formatNumber(proof.txCount)} işlem arasından`;
+}
+
+function MerkleProof({ outpoint, height }) {
+  const node = useContext(WalletNode);
+  const proof = usePolled(() => merkleProof(node.rest, outpoint, height), 0, [node, outpoint, height]);
+  const state = proof.error ? "unreachable" : (proof.data?.state ?? "checking");
+  return (
+    <div className="wallet__merkle" data-state={state} role="status">
+      <p className="wallet__merkle-text">{merkleText(proof.data, proof.error)}</p>
+      {proof.data?.state === "included" && (
+        <p className="wallet__hint">
+          Merkle kökü bu cihazda hesaplandı: <code className="wallet__verify-code">{proof.data.root}</code>
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
  * WALLET-17: check the proof yourself. The output's script and value as the node
  * gave them, and the command that asks any other node the same question.
  */
 function VerifyYourself({ outpoint, output }) {
   const [copied, setCopied] = useState(false);
+  // WALLET-18: the block is read only once the holder opens the check.
+  const [open, setOpen] = useState(false);
   const command = verifyCommand(outpoint);
   async function copy() {
     try {
@@ -54,8 +102,11 @@ function VerifyYourself({ outpoint, output }) {
     }
   }
   return (
-    <details className="wallet__verify">
+    <details className="wallet__verify" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>Kendin doğrula</summary>
+      {open && output.height !== null && output.height !== undefined && (
+        <MerkleProof outpoint={outpoint} height={output.height} />
+      )}
       <dl className="wallet__verify-facts">
         {output?.scriptHex && (
           <>

@@ -508,6 +508,32 @@
   user-select: all;
 }
 
+/* WALLET-18: the Merkle proof computed on this device. */
+.wallet__merkle {
+  display: grid;
+  gap: var(--ct-space-xs);
+  padding: var(--ct-space-sm);
+  border-left: 3px solid var(--ct-color-border-strong);
+}
+
+.wallet__merkle[data-state="included"] {
+  border-left-color: var(--ct-color-success);
+}
+
+.wallet__merkle[data-state="absent"],
+.wallet__merkle[data-state="mismatch"],
+.wallet__merkle[data-state="unreachable"] {
+  border-left-color: var(--ct-color-warning);
+}
+
+.wallet__merkle p {
+  margin: 0;
+}
+
+.wallet__merkle-text {
+  color: var(--ct-color-text);
+}
+
 .wallet__verify .ct-button {
   justify-self: start;
 }
