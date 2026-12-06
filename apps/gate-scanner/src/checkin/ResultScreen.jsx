@@ -1,11 +1,19 @@
 import { Button, ConfirmationMeter, formatNumber } from "@campus-tickets/ui";
 import { Check, KeyRound, Link2, LoaderCircle, ScanLine, TriangleAlert, Unlink, X } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { CHAIN_TEXT } from "../chain/chainCheck.js";
+import { CHAIN_TEXT, peerText } from "../chain/chainCheck.js";
 import { REASON_TEXT, formatTime } from "./parseResponse.js";
 
 /** How long each verdict stays up; rejections longer, the operator may need to talk. */
 export const HOLD_MS = Object.freeze({ accepted: 2500, rejected: 5000, local: 3000, error: 4000, auth: 6000 });
+
+/**
+ * GATE-17: the chain line arrives after the verdict (two nodes are asked). The
+ * screen stays up until it has been readable for CHAIN_HOLD_MS, but never more
+ * than CHAIN_WAIT_MAX_MS past its own hold while the nodes are still answering.
+ */
+export const CHAIN_HOLD_MS = 2000;
+export const CHAIN_WAIT_MAX_MS = 4000;
 
 // GATE-15: sentence case, no trailing periods, lucide marks instead of glyphs.
 const VIEW = {
@@ -33,6 +41,11 @@ export function ChainLine({ chain }) {
       <span>{[text, ...where].join(" · ")}</span>
       {chain.confirmations !== null && chain.confirmations !== undefined && (
         <ConfirmationMeter confirmations={chain.confirmations} />
+      )}
+      {chain.peer && (
+        <span className="gate-result__peer" data-agrees={chain.peer.agrees}>
+          {peerText(chain.peer)}
+        </span>
       )}
     </div>
   );
@@ -64,13 +77,36 @@ export function ResultScreen({ result, chain = null, onDismiss, holdMs = HOLD_MS
   const dismiss = useRef(onDismiss);
   dismiss.current = onDismiss;
   const button = useRef(null);
+  // Both must be done before the screen closes by itself: its own hold, and the
+  // chain line's reading time (done at once when there is no chain line).
+  const done = useRef({ hold: false, chain: true });
 
   useEffect(() => {
     if (!result) return undefined;
     button.current?.focus();
-    const timer = setTimeout(() => dismiss.current(), holdMs[result.kind] ?? 3000);
-    return () => clearTimeout(timer);
+    const hold = holdMs[result.kind] ?? 3000;
+    done.current = { hold: false, chain: true };
+    const timer = setTimeout(() => {
+      done.current.hold = true;
+      if (done.current.chain) dismiss.current();
+    }, hold);
+    const cap = setTimeout(() => dismiss.current(), hold + CHAIN_WAIT_MAX_MS);
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(cap);
+    };
   }, [result, holdMs]);
+
+  useEffect(() => {
+    if (!result || !chain) return undefined;
+    done.current.chain = false;
+    if (chain === "checking") return undefined;
+    const timer = setTimeout(() => {
+      done.current.chain = true;
+      if (done.current.hold) dismiss.current();
+    }, CHAIN_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [result, chain]);
 
   if (!result) return null;
   const view = VIEW[result.kind];

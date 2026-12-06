@@ -15,8 +15,20 @@ export function defaultNode(env = import.meta.env ?? {}) {
   };
 }
 
+/**
+ * GATE-17: the second node a ticket is also checked on (VITE_PEER_REST, by default
+ * the /peer proxy to gate-south). VITE_PEER_REST=off for none.
+ */
+export function defaultPeer(env = import.meta.env ?? {}) {
+  if (env.VITE_PEER_REST === "off") return null;
+  return {
+    rest: createNodeRest({ baseUrl: env.VITE_PEER_REST || "/peer/rest" }),
+    name: env.VITE_PEER_NAME || "ikinci düğüm",
+  };
+}
+
 /** Which node this gate checks tickets on, and its tip (GATE-15). */
-function GateNode({ node, now }) {
+function GateNode({ node, now, title = "Kapı düğümü" }) {
   const info = usePolled(() => node.rest.chainInfo(), NODE_POLL_MS, [node]);
   const status = info.data ? { node: node.name, network: info.data.network, height: info.data.height } : null;
   // GATE-16: a node behind the network would call a spent ticket unspent; say so.
@@ -26,7 +38,7 @@ function GateNode({ node, now }) {
       <NodeStatus
         status={status ?? (info.error ? { node: node.name } : null)}
         error={info.error ? "Düğüm yanıt vermiyor" : null}
-        title="Kapı düğümü"
+        title={title}
       />
       {health && health.state !== "ok" && (
         <Notice tone="warning" title={health.title} className="gate__node-health">
@@ -42,6 +54,7 @@ function GateNode({ node, now }) {
  * Passing `api` (tests) skips the token: whatever the given client does is used.
  * GATE-15: `node` ({rest, name}) is the gate's own bitcoind; by default the /node
  * proxy with the real API and none with a given API. Pass `node={null}` for none.
+ * GATE-17: `peer` ({rest, name}) is the second node, under the same rules.
  */
 export function App({
   api: givenApi,
@@ -56,10 +69,16 @@ export function App({
   holdMs,
   syncOptions,
   node: givenNode,
+  peer: givenPeer,
 }) {
   const node = useMemo(
     () => (givenNode !== undefined ? givenNode : givenApi ? null : defaultNode()),
     [givenNode, givenApi],
+  );
+  // GATE-17: a second node only alongside the gate's own.
+  const peer = useMemo(
+    () => (!node ? null : givenPeer !== undefined ? givenPeer : givenApi ? null : defaultPeer()),
+    [node, givenPeer, givenApi],
   );
   const [token, setToken] = useState(() => loadToken(storage));
   const [authProblem, setAuthProblem] = useState(null);
@@ -89,6 +108,7 @@ export function App({
       <header className="gate__header">
         <h1>Kapı tarayıcı</h1>
         {node && <GateNode node={node} now={now} />}
+        {peer && <GateNode node={peer} now={now} title="İkinci düğüm" />}
       </header>
       <main className="gate__main">
         <CheckIn
@@ -106,6 +126,7 @@ export function App({
           cameraProps={{ mediaDevices, secureContext, scannerProps }}
           nodeRest={node?.rest ?? null}
           nodeName={node?.name}
+          peerNode={peer}
         />
       </main>
     </div>

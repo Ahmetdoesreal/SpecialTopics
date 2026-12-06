@@ -22,7 +22,7 @@ import { maskToken, normalizeToken } from "../auth/gateToken.js";
 import { ApiError, NetworkError } from "../api/gateApi.js";
 import { createCheckinTiming, summarize } from "../timing/checkinTiming.js";
 import { TimingCard } from "../timing/TimingCard.jsx";
-import { checkOnChain } from "../chain/chainCheck.js";
+import { checkWithPeer } from "../chain/chainCheck.js";
 
 /** What the operator reads when the API refuses the device token (GATE-05). */
 export const AUTH_TEXT = Object.freeze({
@@ -157,6 +157,7 @@ function ChallengeStation({
   syncOptions,
   nodeRest,
   nodeName,
+  peerNode = null,
 }) {
   const online = useChallenge(api, settings, { now });
   const clock = now ?? (() => Date.now());
@@ -292,7 +293,7 @@ function ChallengeStation({
     } catch {
       // No list on this device: the check still says whether the output is unspent.
     }
-    update(await checkOnChain({ nodeRest, nodeName, outpoint, witnessScriptHex }));
+    update(await checkWithPeer({ nodeRest, nodeName, peer: peerNode, outpoint, witnessScriptHex }));
   }
 
   async function handleDecode(text, { frameAt = null } = {}) {
@@ -466,6 +467,7 @@ export function CheckIn({
   syncOptions,
   nodeRest = null,
   nodeName,
+  peerNode = null,
 }) {
   const [settings, setSettings] = useState(() => loadSettings(storage));
   const [editing, setEditing] = useState(settings === null || (requireToken && !token));
@@ -505,6 +507,7 @@ export function CheckIn({
       syncOptions={syncOptions}
       nodeRest={nodeRest}
       nodeName={nodeName}
+      peerNode={peerNode}
     />
   );
 }

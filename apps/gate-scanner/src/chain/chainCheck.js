@@ -39,3 +39,33 @@ export const CHAIN_TEXT = Object.freeze({
   missing: "Çıktı bu düğümde yok ya da harcanmış",
   unreachable: "Kapı düğümüne ulaşılamadı",
 });
+
+/**
+ * GATE-17: a second opinion. The same check on a second node (another gate's, by
+ * default gate-south), at the same time, so one node that is behind, forked or
+ * lying cannot alone tell the gate a ticket is on the chain. The gate's own node
+ * stays the main answer; `peer` says whether the second one agrees.
+ */
+export async function checkWithPeer({ nodeRest, nodeName, peer = null, outpoint, witnessScriptHex = null }) {
+  const [own, other] = await Promise.all([
+    checkOnChain({ nodeRest, nodeName, outpoint, witnessScriptHex }),
+    peer ? checkOnChain({ nodeRest: peer.rest, nodeName: peer.name, outpoint, witnessScriptHex }) : null,
+  ]);
+  if (!other) return own;
+  return { ...own, peer: { node: other.node, state: other.state, height: other.height, agrees: agreement(own, other) } };
+}
+
+/** `agree`, `disagree`, or `unknown` when either node did not answer. */
+export function agreement(own, other) {
+  if (own.state === "unreachable" || other.state === "unreachable") return "unknown";
+  return own.state === other.state ? "agree" : "disagree";
+}
+
+/** The second node's line under the chain check. */
+export function peerText(peer) {
+  const who = `İkinci düğüm ${peer.node}`;
+  if (peer.state === "unreachable") return `${who}: ulaşılamadı`;
+  if (peer.agrees === "agree") return `${who}: aynı cevap · 2/2 düğüm`;
+  if (peer.agrees === "unknown") return `${who}: ${CHAIN_TEXT[peer.state]}`;
+  return `${who}: farklı cevap · ${CHAIN_TEXT[peer.state]}`;
+}

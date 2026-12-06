@@ -8,9 +8,20 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { qrMatrix } from "../../packages/ui/src/index.js";
-import { App } from "../../apps/gate-scanner/src/App.jsx";
-import { CHAIN_TEXT, checkOnChain } from "../../apps/gate-scanner/src/chain/chainCheck.js";
-import { ChainLine, ResultScreen } from "../../apps/gate-scanner/src/checkin/ResultScreen.jsx";
+import { App, defaultPeer } from "../../apps/gate-scanner/src/App.jsx";
+import {
+  CHAIN_TEXT,
+  agreement,
+  checkOnChain,
+  checkWithPeer,
+  peerText,
+} from "../../apps/gate-scanner/src/chain/chainCheck.js";
+import {
+  CHAIN_HOLD_MS,
+  CHAIN_WAIT_MAX_MS,
+  ChainLine,
+  ResultScreen,
+} from "../../apps/gate-scanner/src/checkin/ResultScreen.jsx";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const vectors = JSON.parse(readFileSync(resolve(here, "../../contracts/test-vectors/gate-v1.json"), "utf8"));
@@ -126,7 +137,7 @@ describe("a scan at a gate with its own node", () => {
     play.mockRestore();
   });
 
-  async function scan({ node, verdict = { result: "accepted", ticket_id: RESPONSE.ticket_id } }) {
+  async function scan({ node, peer, verdict = { result: "accepted", ticket_id: RESPONSE.ticket_id } }) {
     const api = { createChallenge: vi.fn().mockResolvedValue(CHALLENGE), verify: vi.fn().mockResolvedValue(verdict) };
     const stream = { getTracks: () => [{ stop: vi.fn(), onended: null }] };
     let frame = null;
@@ -134,6 +145,7 @@ describe("a scan at a gate with its own node", () => {
       <App
         api={api}
         node={node}
+        peer={peer}
         storage={memoryStorage({ "campus-tickets-gate-settings": JSON.stringify(SETTINGS) })}
         now={() => clock}
         mediaDevices={{ getUserMedia: vi.fn().mockResolvedValue(stream) }}
@@ -149,9 +161,9 @@ describe("a scan at a gate with its own node", () => {
     return api;
   }
 
-  function fakeNode(output) {
+  function fakeNode(output, name = "gate-north") {
     return {
-      name: "gate-north",
+      name,
       rest: {
         output: vi.fn(output),
         chainInfo: vi.fn(async () => ({ network: "regtest", height: 118, tip: "t" })),
@@ -182,5 +194,112 @@ describe("a scan at a gate with its own node", () => {
     expect(screen.getByText("Giriş onaylandı")).toBeTruthy();
     expect(document.querySelector(".gate__header .ct-node")).toBeNull();
     expect(document.querySelector(".gate-result__chain")).toBeNull();
+  });
+
+  // GATE-17: the same outpoint, asked of a second node at the same time.
+  it("asks the second node too and says it agrees, with both nodes in the header", async () => {
+    const node = fakeNode(unspentAt(P2WSH));
+    const peer = fakeNode(unspentAt(P2WSH), "gate-south");
+    await scan({ node, peer });
+    const chips = [...document.querySelectorAll(".gate__header .ct-node")].map((n) => n.textContent);
+    expect(chips[0]).toContain("Kapı düğümü: gate-north");
+    expect(chips[1]).toContain("İkinci düğüm: gate-south");
+    expect(peer.rest.output).toHaveBeenCalledWith(RESPONSE.outpoint);
+    const line = document.querySelector(".gate-result__peer");
+    expect(line.textContent).toBe("İkinci düğüm gate-south: aynı cevap · 2/2 düğüm");
+    expect(line.dataset.agrees).toBe("agree");
+  });
+
+  it("warns when the second node says the output is gone", async () => {
+    const node = fakeNode(unspentAt(P2WSH));
+    const peer = fakeNode(async () => ({ unspent: false, tip: 119 }), "gate-south");
+    await scan({ node, peer });
+    expect(screen.getByText("Giriş onaylandı")).toBeTruthy();
+    const line = document.querySelector(".gate-result__peer");
+    expect(line.dataset.agrees).toBe("disagree");
+    expect(line.textContent).toBe(`İkinci düğüm gate-south: farklı cevap · ${CHAIN_TEXT.missing}`);
+  });
+});
+
+describe("checkWithPeer", () => {
+  const own = { rest: { output: unspentAt(P2WSH) } };
+  const ask = (peer) =>
+    checkWithPeer({
+      nodeRest: own.rest,
+      nodeName: "gate-north",
+      peer,
+      outpoint: RESPONSE.outpoint,
+      witnessScriptHex: WITNESS,
+    });
+
+  it("is the plain check without a second node", async () => {
+    expect(await ask(null)).toEqual({ state: "verified", node: "gate-north", height: 116, confirmations: 3 });
+  });
+
+  it("adds the second node's answer and whether it agrees", async () => {
+    const agreeing = await ask({ name: "gate-south", rest: { output: unspentAt(P2WSH) } });
+    expect(agreeing.state).toBe("verified");
+    expect(agreeing.peer).toEqual({ node: "gate-south", state: "verified", height: 116, agrees: "agree" });
+    const down = await ask({ name: "gate-south", rest: { output: async () => Promise.reject(new Error("x")) } });
+    expect(down.peer).toMatchObject({ state: "unreachable", agrees: "unknown" });
+    expect(peerText(down.peer)).toBe("İkinci düğüm gate-south: ulaşılamadı");
+    const other = await ask({ name: "gate-south", rest: { output: unspentAt("0020" + "ff".repeat(32)) } });
+    expect(other.peer.agrees).toBe("disagree");
+    expect(peerText(other.peer)).toBe(`İkinci düğüm gate-south: farklı cevap · ${CHAIN_TEXT.mismatch}`);
+  });
+
+  it("only compares two answers", () => {
+    expect(agreement({ state: "unreachable" }, { state: "verified" })).toBe("unknown");
+    expect(peerText({ node: "s", state: "verified", agrees: "unknown" })).toBe(`İkinci düğüm s: ${CHAIN_TEXT.verified}`);
+    expect(agreement({ state: "missing" }, { state: "missing" })).toBe("agree");
+  });
+});
+
+describe("defaultPeer", () => {
+  it("is the /peer proxy by default, a given REST root when set, and none when off", () => {
+    expect(defaultPeer({}).name).toBe("ikinci düğüm");
+    expect(defaultPeer({ VITE_PEER_NAME: "gate-south" }).name).toBe("gate-south");
+    expect(typeof defaultPeer({ VITE_PEER_REST: "http://127.0.0.1:18503/rest" }).rest.output).toBe("function");
+    expect(defaultPeer({ VITE_PEER_REST: "off" })).toBeNull();
+  });
+});
+
+// GATE-17: the chain line comes after the verdict; the screen waits until it is read.
+describe("ResultScreen hold with a chain line", () => {
+  const RESULT = { kind: "accepted", ticketId: RESPONSE.ticket_id };
+  const SETTLED = { state: "verified", node: "gate-north", height: 116, confirmations: 6 };
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it("closes on its own hold without a chain line", () => {
+    const onDismiss = vi.fn();
+    render(<ResultScreen result={RESULT} onDismiss={onDismiss} holdMs={{ accepted: 1000 }} />);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays up until a late chain answer has been shown for CHAIN_HOLD_MS", () => {
+    const onDismiss = vi.fn();
+    const props = { result: RESULT, onDismiss, holdMs: { accepted: 1000 } };
+    const { rerender } = render(<ResultScreen {...props} chain="checking" />);
+    act(() => vi.advanceTimersByTime(1500));
+    expect(onDismiss).not.toHaveBeenCalled();
+    rerender(<ResultScreen {...props} chain={SETTLED} />);
+    act(() => vi.advanceTimersByTime(CHAIN_HOLD_MS - 1));
+    expect(onDismiss).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not wait for nodes that never answer past the cap", () => {
+    const onDismiss = vi.fn();
+    render(<ResultScreen result={RESULT} chain="checking" onDismiss={onDismiss} holdMs={{ accepted: 1000 }} />);
+    act(() => vi.advanceTimersByTime(1000 + CHAIN_WAIT_MAX_MS - 1));
+    expect(onDismiss).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 });

@@ -44,6 +44,22 @@
   font-size: 1rem;
 }
 
+/* GATE-17: the second node's answer, on its own line under the chain check. */
+.gate-result__peer {
+  flex-basis: 100%;
+  color: var(--ct-color-text-muted);
+  font-size: 0.9375rem;
+}
+
+.gate-result__peer[data-agrees="agree"] {
+  color: var(--ct-color-text);
+}
+
+.gate-result__peer[data-agrees="disagree"] {
+  color: var(--ct-color-warning);
+  font-weight: 500;
+}
+
 .gate-result__chain-icon {
   flex: none;
   color: var(--ct-color-chain);
