@@ -110,3 +110,26 @@ Temel görüntüler platforma göre ayrıdır (`-linux.png`), çünkü yazı tip
 başka işletim sisteminde farklı çizilir. Bir görüntü bilerek değiştiyse farkı
 inceleyip `--update-snapshots` ile yenileyin ve PNG'leri değişiklikle birlikte
 commit edin.
+
+## Merkle kanıtı ve seçilebilir blok şeridi (MODEL-18)
+
+`chain/merkle.js`, bir bloğun işlemlerinin başlığındaki Merkle köküne bağlı
+olduğunu tarayıcıda, Web Crypto ile (çift SHA-256) denetler:
+
+| İşlev | Ne yapar |
+| --- | --- |
+| `merkleRoot(txids)` | İşlem kimliklerinden kökü hesaplar; tek kalan hash kendisiyle eşlenir |
+| `merkleBranch(txids, index)` | Bir işlemin köke giden yolu: her seviyedeki kardeş hash |
+| `rootFromBranch(txid, index, branch)` | Yalnızca o yoldan ulaşılan kök (hafif bir istemcinin elindeki) |
+| `proveInclusion({txid, txids, root})` | `included`, `absent` ya da `mismatch`; yolun derinliği ve işlem sayısıyla |
+
+Kimlikler bitcoind'nin gösterdiği gibi (ters bayt sırası) alınır ve verilir.
+Testler mainnet'in 100000. bloğuyla (4 işlem) ve genesis bloğuyla doğrular.
+Yerel ağın gerçek bloklarında (tek ve çift sayıda işlemli) da denendi.
+
+`createNodeRest().block(heightOrHash)` bir bloğu işlem ayrıntısı olmadan okur
+(`/rest/block/notxdetails/<hash>.json`): `{height, hash, time, merkleroot, txids, previous}`.
+
+`BlockStrip`'e `onSelect(block)` verilirse her blok bir buton olur.
+`selected` yüksekliğindeki blok basılı görünür (`aria-pressed`, koyu çerçeve).
+`onSelect` verilmezse şerit eskisi gibi düz bir listedir.
