@@ -447,6 +447,51 @@ a.ct-txid__hash {
   box-shadow: inset 0 0 0 1px var(--ct-color-chain), inset 0 3px 0 var(--ct-color-chain);
 }
 
+/* MODEL-18: a block that opens its transactions. The button is the whole tile. */
+.ct-blocks__item--selectable {
+  padding: 0;
+}
+
+.ct-blocks__item--marked.ct-blocks__item--selectable:hover {
+  box-shadow: inset 0 0 0 1px var(--ct-color-chain), inset 0 4px 0 var(--ct-color-chain);
+}
+
+.ct-blocks__select {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  min-height: inherit;
+  margin: 0;
+  padding: var(--ct-space-sm) 10px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ct-blocks__item--selectable:hover {
+  box-shadow: inset 0 0 0 1px var(--ct-color-border-strong), inset 0 3px 0 var(--ct-color-border-strong);
+}
+
+.ct-blocks__select:focus-visible {
+  outline: 2px solid var(--ct-color-focus);
+  outline-offset: 2px;
+}
+
+.ct-blocks__item--selected,
+.ct-blocks__item--selected:hover {
+  box-shadow: inset 0 0 0 2px var(--ct-color-text), inset 0 4px 0 var(--ct-color-text);
+}
+
+.ct-blocks__item--marked.ct-blocks__item--selected {
+  box-shadow: inset 0 0 0 2px var(--ct-color-text), inset 0 5px 0 var(--ct-color-chain);
+}
+
 .ct-blocks__height {
   font-family: var(--ct-font-family-mono);
   font-size: 15px;

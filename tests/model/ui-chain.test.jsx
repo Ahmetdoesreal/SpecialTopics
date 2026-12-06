@@ -20,8 +20,12 @@ import {
   formatAge,
   formatNumber,
   formatSats,
+  merkleBranch,
+  merkleRoot,
   networkLabel,
   p2wshScriptHex,
+  proveInclusion,
+  rootFromBranch,
   shortHash,
   usePolled,
 } from "../../packages/ui/src/index.js";
@@ -359,5 +363,108 @@ describe("usePolled", () => {
     second.unmount();
     await act(async () => vi.advanceTimersByTime(5000));
     expect(polled).toHaveBeenCalledTimes(1);
+  });
+});
+
+// MODEL-18: a block's transactions, its Merkle root and a txid's path to it.
+describe("merkle", () => {
+  // Mainnet block 100000: four transactions and the root its header carries.
+  const block100000 = {
+    txids: [
+      "8c14f0db3df150123e6f3dbbf30f8b955a8249b62ac1d1ff16284aefa3d06d87",
+      "fff2525b8931402dd09222c50775608f75787bd2b87e56995a7bdd30f79702c4",
+      "6359f0868171b1d194cbee1af2f16ea598ae8fad666d9b012c8ed2b79a236ec4",
+      "e9a66845e05d5abc0ad04ec80f774a7e585c6e8db975962d069a522137b80c1d",
+    ],
+    root: "f3e94742aca4b5ef85488dc37c06c3282295ffec960994b2c0d5ac2a25a95766",
+  };
+  const genesis = "4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b";
+
+  it("recomputes the header's root from the txids, also for a block of one", async () => {
+    if (!globalThis.crypto?.subtle) vi.stubGlobal("crypto", webcrypto);
+    expect(await merkleRoot(block100000.txids)).toBe(block100000.root);
+    expect(await merkleRoot([genesis])).toBe(genesis);
+  });
+
+  it("pairs the last txid of an odd level with itself", async () => {
+    const three = block100000.txids.slice(0, 3);
+    const withCopy = [...three, three[2]];
+    expect(await merkleRoot(three)).toBe(await merkleRoot(withCopy));
+  });
+
+  it("reaches the same root from every txid's own branch", async () => {
+    for (let i = 0; i < 4; i += 1) {
+      const branch = await merkleBranch(block100000.txids, i);
+      expect(branch).toHaveLength(2);
+      expect(await rootFromBranch(block100000.txids[i], i, branch)).toBe(block100000.root);
+    }
+    // A branch used from the wrong position does not reach it.
+    const branch = await merkleBranch(block100000.txids, 1);
+    expect(await rootFromBranch(block100000.txids[1], 0, branch)).not.toBe(block100000.root);
+  });
+
+  it("proves a txid included, absent, or the block not holding together", async () => {
+    const { txids, root } = block100000;
+    expect(await proveInclusion({ txid: txids[2], txids, root })).toEqual({
+      state: "included",
+      index: 2,
+      depth: 2,
+      txCount: 4,
+      root,
+    });
+    expect((await proveInclusion({ txid: genesis, txids, root })).state).toBe("absent");
+    const bad = await proveInclusion({ txid: txids[2], txids: [...txids].reverse(), root });
+    expect(bad.state).toBe("mismatch");
+    expect(bad.root).not.toBe(root);
+  });
+
+  it("refuses an empty block, a non-txid and an index outside the block", async () => {
+    await expect(merkleRoot([])).rejects.toThrow();
+    await expect(merkleRoot(["zz"])).rejects.toThrow();
+    await expect(merkleBranch(block100000.txids, 4)).rejects.toThrow();
+  });
+
+  it("reads a block by height or hash from the node", async () => {
+    const node = fakeNode({
+      "blockhashbyheight/108.json": { blockhash: "h108" },
+      "block/notxdetails/h108.json": {
+        height: 108,
+        hash: "h108",
+        time: 1700,
+        merkleroot: "r",
+        tx: ["a", "b"],
+        previousblockhash: "h107",
+      },
+    });
+    const rest = createNodeRest({ baseUrl: "/node/rest", fetch: node.fetch });
+    const expected = { height: 108, hash: "h108", time: 1700, merkleroot: "r", txids: ["a", "b"], previous: "h107" };
+    expect(await rest.block(108)).toEqual(expected);
+    expect(await rest.block("h108")).toEqual(expected);
+    expect(node.calls.filter((url) => url.includes("blockhashbyheight"))).toHaveLength(1);
+  });
+});
+
+describe("BlockStrip with onSelect", () => {
+  const blocks = [
+    { height: 118, hash: "h118", time: 960, tx_count: 1 },
+    { height: 117, hash: "h117", time: 400, tx_count: 3 },
+  ];
+
+  it("makes every block a button, pressed when selected, and hands back the block", async () => {
+    const onSelect = vi.fn();
+    render(<BlockStrip blocks={blocks} marks={{ 117: "Mint" }} onSelect={onSelect} selected={117} nowMs={1e6} />);
+    const buttons = screen.getAllByRole("button");
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].getAttribute("aria-pressed")).toBe("false");
+    expect(buttons[1].getAttribute("aria-pressed")).toBe("true");
+    expect(buttons[1].closest("li").classList.contains("ct-blocks__item--selected")).toBe(true);
+    fireEvent.click(buttons[0]);
+    expect(onSelect).toHaveBeenCalledWith(blocks[0]);
+    expect(await violations()).toEqual([]);
+  });
+
+  it("has no buttons without onSelect", () => {
+    render(<BlockStrip blocks={blocks} selected={117} />);
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 });

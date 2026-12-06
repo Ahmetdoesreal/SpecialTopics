@@ -95,7 +95,25 @@ export function createNodeRest({ baseUrl = "/node/rest", fetch: fetchImpl = glob
     };
   }
 
-  return { chainInfo, recentBlocks, transaction, output };
+  /**
+   * MODEL-18: one block by height or hash, without its transactions' details:
+   * `{height, hash, time, merkleroot, txids, previous}`. Enough to recompute the
+   * Merkle root and to prove a txid is in the block (see merkle.js).
+   */
+  async function block(at) {
+    const hash = typeof at === "number" ? (await get(`blockhashbyheight/${at}.json`)).blockhash : at;
+    const b = await get(`block/notxdetails/${hash}.json`);
+    return {
+      height: b.height,
+      hash: b.hash,
+      time: b.time,
+      merkleroot: b.merkleroot,
+      txids: b.tx ?? [],
+      previous: b.previousblockhash ?? null,
+    };
+  }
+
+  return { chainInfo, recentBlocks, transaction, output, block };
 }
 
 const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");

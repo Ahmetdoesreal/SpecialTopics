@@ -4,8 +4,21 @@ import { formatAge, formatNumber } from "./format.js";
  * The last blocks of the chain, newest on the left, with the mempool waiting in
  * front of them (MODEL-16 moment). `marks` maps a block height to a short tag,
  * like "Mint" or "Atama", and gives that block the chain accent.
+ *
+ * MODEL-18: with `onSelect(block)` every block is a button (pressed when its
+ * height is `selected`), so an app can open the block's transactions.
  */
-export function BlockStrip({ blocks = [], mempool, marks = {}, nowMs, label = "Son bloklar", className, ...rest }) {
+export function BlockStrip({
+  blocks = [],
+  mempool,
+  marks = {},
+  nowMs,
+  label = "Son bloklar",
+  onSelect,
+  selected = null,
+  className,
+  ...rest
+}) {
   const classes = ["ct-blocks", className].filter(Boolean).join(" ");
   const now = nowMs ?? Date.now();
   return (
@@ -20,12 +33,8 @@ export function BlockStrip({ blocks = [], mempool, marks = {}, nowMs, label = "S
       )}
       {blocks.map((block) => {
         const mark = marks[block.height];
-        return (
-          <li
-            key={block.hash}
-            className={["ct-blocks__item", mark && "ct-blocks__item--marked"].filter(Boolean).join(" ")}
-            title={block.hash}
-          >
+        const body = (
+          <>
             <span className="ct-blocks__height">
               <span className="ct-visually-hidden">Blok </span>
               {formatNumber(block.height)}
@@ -33,6 +42,28 @@ export function BlockStrip({ blocks = [], mempool, marks = {}, nowMs, label = "S
             <span className="ct-blocks__meta">{formatNumber(block.tx_count)} işlem</span>
             <span className="ct-blocks__meta">{formatAge(block.time, now)} önce</span>
             {mark && <span className="ct-blocks__mark">{mark}</span>}
+          </>
+        );
+        const classes = [
+          "ct-blocks__item",
+          mark && "ct-blocks__item--marked",
+          onSelect && "ct-blocks__item--selectable",
+          onSelect && selected === block.height && "ct-blocks__item--selected",
+        ];
+        return (
+          <li key={block.hash} className={classes.filter(Boolean).join(" ")} title={block.hash}>
+            {onSelect ? (
+              <button
+                type="button"
+                className="ct-blocks__select"
+                aria-pressed={selected === block.height}
+                onClick={() => onSelect(block)}
+              >
+                {body}
+              </button>
+            ) : (
+              body
+            )}
           </li>
         );
       })}
