@@ -346,3 +346,17 @@ Demo karelerinden çıkan düzeltmeler:
 - Dosya seçici butonu ikincil buton gibi görünüyor.
 - Mint adımları numara ve ✓ yerine, biten adımda dolan bir noktayla gösteriliyor;
   ekran okuyucu "Tamamlandı:" önekini duyar.
+
+## Bloğun içi (PANEL-18)
+
+"Ağ" kartındaki blok şeridinde her blok tıklanabilir. Tıklanan blok kulüp
+düğümünün REST arayüzünden okunur ve altında açılır:
+
+- Hash, önceki bloğun hash'i, zamanı ve Merkle kökü.
+- Bloktaki her işlem. İlki "Coinbase · blok ödülü", mint işlemleri
+  "Mint · etkinlik adı" etiketiyle ve turuncu bir kenarla gösterilir.
+- Panelin işlemlerden yeniden hesapladığı kök. Başlıkla aynıysa "Kök panelde
+  N işlemden yeniden hesaplandı, başlıkla aynı" yazar, değilse uyarır.
+
+Aynı bloğa yeniden tıklamak ya da "Kapat" bölümü kapatır. Kulüp düğümüne
+bağlantı yoksa (`nodeRest` verilmediyse) bloklar tıklanmaz.
