@@ -322,3 +322,32 @@ bu yüzden düğüm rozetinin altında, sayfanın üstünde durur.
 
 Kontrol butonları ("Yeni QR", "Ayarlar", ses, titreşim, tarama, zamanlama) artık
 eşit genişlikte bir ızgarada; açık bir anahtar solunda yeşil bir çizgiyle görünür.
+
+## İkinci düğüm (GATE-17)
+
+Kapı, onaylanan bir biletin çıktısını aynı anda **iki düğümde** okur: kendi
+düğümü (`gate-north`) ve ikinci bir düğüm (varsayılan olarak `gate-south`).
+Böylece geride kalmış, çatallanmış ya da yanlış yanıt veren tek bir düğüm,
+kapıya tek başına "bilet zincirde" diyemez. Kararın altındaki zincir şeridine
+bir satır eklenir:
+
+| Satır | Anlamı |
+| --- | --- |
+| `İkinci düğüm gate-south: aynı cevap · 2/2 düğüm` | İki düğüm aynı durumu gördü |
+| `İkinci düğüm gate-south: farklı cevap · Çıktı bu düğümde yok ya da harcanmış` | Düğümler ayrıştı; satır uyarı renginde |
+| `İkinci düğüm gate-south: ulaşılamadı` | İkinci düğüm yanıt vermedi |
+
+Karar yine API'nindir. Başlıkta ikinci düğümün rozeti de görünür ("İkinci düğüm"),
+düğüm sağlığı uyarıları (GATE-16) onun için de çalışır.
+
+| Ortam değişkeni | Ne için |
+| --- | --- |
+| `CAMPUS_TICKETS_PEER_NODE` | `/peer` vekilinin hedefi (varsayılan `http://127.0.0.1:18503`). `CAMPUS_TICKETS_NODE` verilip bu verilmezse ikinci düğüm yoktur |
+| `VITE_PEER_NAME` | Ekranda ikinci düğümün adı (varsayılan `gate-south`) |
+| `VITE_PEER_REST` | Vekil yerine doğrudan REST kökü; `off` ikinci düğümü kapatır |
+
+Zincir satırı karardan sonra gelir: iki düğüm sorulur ve demo kayıtlarında cevap
+yaklaşık 1 sn sürdü. Bu yüzden onay ekranı artık kendi süresi (2,5 sn) dolsa da
+zincir cevabı en az 2 sn okunabilir kalana kadar açık durur (`CHAIN_HOLD_MS`).
+Düğümler hiç cevap vermezse ekran en fazla 4 sn daha bekler (`CHAIN_WAIT_MAX_MS`).
+"Devam" her zaman hemen kapatır.
