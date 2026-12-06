@@ -327,3 +327,20 @@ Kart içi aralıklar artık tek kuraldan geliyor: kart gövdesi parçalarını 1
 aralıkla diziyor, parçalar kendi dış boşluklarını bırakıyor. Böylece ipucu metni
 altındaki alana, uyarı üstündeki butona yapışmıyor. Bilet kartındaki "Kapıda
 göster", "Devret" ve "Geçmişi göster" butonları 8 px aralıklı bir yığında.
+
+## Merkle kanıtı (WALLET-18)
+
+"Kendin doğrula" açıldığında cüzdan, bileti taşıyan işlemin bloğunu kendi
+düğümünden okur: işlem kimlikleri ve başlıktaki Merkle kökü. Kökü bu cihazda
+yeniden hesaplar, işlemin köke giden yolunu ayrıca çıkarır ve ikisinin de
+başlıkla aynı olmasını ister:
+
+| Durum | Metin |
+| --- | --- |
+| `included` | İşlem blok 108 başlığına bağlı: 3 adımlık Merkle yolu, 6 işlem arasından |
+| `absent` | İşlem blok 108 içinde bulunamadı |
+| `mismatch` | blok 108 işlemleri başlıktaki Merkle köküne uymuyor |
+| düğüm yanıt vermedi | Blok düğümden okunamadı |
+
+Hesaplanan kök de gösterilir. Blok yalnızca bölüm açılınca okunur. Mempool'daki
+(henüz blokta olmayan) bir bilet için bu adım atlanır.
