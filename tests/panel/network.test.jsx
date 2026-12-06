@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 // PANEL-16: the network card. The API node's chip and last blocks, the mint blocks
 // found on the club node and marked, and what it says when the node is down.
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMockApi } from "../../apps/organizer-panel/src/api/mockApi.js";
+import { merkleRoot } from "../../packages/ui/src/index.js";
+import { readBlock, txTag } from "../../apps/organizer-panel/src/chain/BlockDetail.jsx";
 import { mintTags, NetworkCard } from "../../apps/organizer-panel/src/chain/NetworkCard.jsx";
 import { consensus, PeerConsensus } from "../../apps/organizer-panel/src/chain/PeerConsensus.jsx";
 
@@ -155,5 +157,82 @@ describe("PeerConsensus", () => {
     render(<NetworkCard api={api} events={[]} pollMs={0} nowMs={1000 * 1000} />);
     await settle();
     expect(screen.getByRole("region", { name: "Ağ uzlaşısı" }).textContent).toContain("2/2");
+  });
+});
+
+// PANEL-18: a block opened from the strip, read from the club node.
+describe("BlockDetail", () => {
+  const COINBASE = "c0".repeat(32);
+
+  async function nodeWith(txids, extra = {}) {
+    const root = await merkleRoot(txids);
+    return {
+      transaction: vi.fn(async (txid) => ({ txid, height: 116, blockhash: block(116).hash })),
+      block: vi.fn(async (height) => ({
+        height,
+        hash: block(height).hash,
+        time: 600,
+        merkleroot: root,
+        txids,
+        previous: block(height - 1).hash,
+        ...extra,
+      })),
+    };
+  }
+
+  it("tags the coinbase and mints and checks the root it recomputes", async () => {
+    expect(txTag(COINBASE, 0, {})).toBe("Coinbase · blok ödülü");
+    expect(txTag(MINT, 1, { [MINT]: "Mint · Bahar" })).toBe("Mint · Bahar");
+    expect(txTag(MINT, 1, {})).toBeNull();
+    const good = await nodeWith([COINBASE, MINT]);
+    expect((await readBlock(good, 116)).rootMatches).toBe(true);
+    const forged = await nodeWith([COINBASE, MINT], { merkleroot: "00".repeat(32) });
+    expect((await readBlock(forged, 116)).rootMatches).toBe(false);
+  });
+
+  it("opens a block from the strip with its transactions and closes it again", async () => {
+    const api = { getChainStatus: async () => STATUS };
+    const nodeRest = await nodeWith([COINBASE, MINT]);
+    render(
+      <NetworkCard
+        api={api}
+        events={[{ name: "Bahar Şenliği", mint_txid: MINT }]}
+        nodeRest={nodeRest}
+        pollMs={0}
+        nowMs={1000 * 1000}
+      />,
+    );
+    await settle();
+    const strip = screen.getByRole("list", { name: "club düğümünün son blokları" });
+    const buttons = within(strip).getAllByRole("button");
+    expect(buttons).toHaveLength(3);
+    fireEvent.click(buttons[2]);
+    await settle();
+    expect(nodeRest.block).toHaveBeenCalledWith(116);
+    const detail = screen.getByRole("region", { name: "Blok 116" });
+    // The root is hashed with Web Crypto, which may take longer than a few ticks.
+    expect((await within(detail).findByRole("status")).textContent).toBe(
+      "Kök panelde 2 işlemden yeniden hesaplandı, başlıkla aynı",
+    );
+    const txs = within(within(detail).getByRole("list", { name: "Blok 116 işlemleri" })).getAllByRole("listitem");
+    expect(txs[0].textContent).toContain("Coinbase · blok ödülü");
+    expect(txs[1].textContent).toContain("Mint · Bahar Şenliği");
+    expect(txs[1].dataset.tagged).toBe("true");
+    expect(buttons[2].getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(within(detail).getByRole("button", { name: "Kapat" }));
+    expect(screen.queryByRole("region", { name: "Blok 116" })).toBeNull();
+  });
+
+  it("says when the block cannot be read, and offers no buttons without a node", async () => {
+    const api = { getChainStatus: async () => STATUS };
+    const nodeRest = { transaction: vi.fn(async () => ({ height: null })), block: vi.fn(async () => Promise.reject(new Error("404"))) };
+    render(<NetworkCard api={api} events={[]} nodeRest={nodeRest} pollMs={0} />);
+    await settle();
+    fireEvent.click(within(screen.getByRole("list", { name: "club düğümünün son blokları" })).getAllByRole("button")[0]);
+    expect(await screen.findByText("Blok kulüp düğümünden okunamadı")).toBeTruthy();
+    cleanup();
+    render(<NetworkCard api={api} events={[]} pollMs={0} />);
+    await settle();
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 });

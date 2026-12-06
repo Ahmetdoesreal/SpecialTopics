@@ -90,6 +90,84 @@
   justify-self: start;
 }
 
+/* PANEL-18: a block opened from the strip, with its transactions. */
+.panel__block {
+  display: grid;
+  gap: var(--ct-space-sm);
+  padding: var(--ct-space-md);
+  border: 1px solid var(--ct-color-border);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-color-surface-raised);
+}
+
+.panel__block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ct-space-sm);
+}
+
+.panel__block-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel__block-note {
+  margin: 0;
+  color: var(--ct-color-text-muted);
+}
+
+.panel__block-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--ct-space-xs) var(--ct-space-md);
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.panel__block-facts dt {
+  color: var(--ct-color-text-muted);
+}
+
+.panel__block-facts dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.panel__block-facts code {
+  font-family: var(--ct-font-family-mono);
+  word-break: break-all;
+}
+
+.panel__block-root {
+  margin: 0;
+  padding-left: var(--ct-space-sm);
+  border-left: 3px solid var(--ct-color-success);
+}
+
+.panel__block-root[data-state="mismatch"] {
+  border-left-color: var(--ct-color-warning);
+}
+
+.panel__block-txs {
+  display: grid;
+  gap: var(--ct-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel__block-txs li {
+  padding: var(--ct-space-xs) var(--ct-space-sm);
+  border-radius: var(--ct-radius-sm);
+}
+
+.panel__block-txs li[data-tagged="true"] {
+  box-shadow: inset 3px 0 0 var(--ct-color-chain);
+}
+
 /* PANEL-17: one row per node of the network, with the block it is at. */
 .panel__consensus {
   display: grid;

@@ -1,5 +1,6 @@
 import { BlockStrip, Notice, NodeStatus, usePolled } from "@campus-tickets/ui";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
+import { BlockDetail } from "./BlockDetail.jsx";
 import { PeerConsensus } from "./PeerConsensus.jsx";
 
 export const NETWORK_POLL_MS = 5000;
@@ -24,6 +25,8 @@ export function NetworkCard({ api, events, nodeRest = null, pollMs = NETWORK_POL
   const tags = useMemo(() => mintTags(events), [events]);
   const key = Object.keys(tags).sort().join(",");
   const heights = useRef(new Map());
+  // PANEL-18: the block opened from the strip (only with a node to read it from).
+  const [opened, setOpened] = useState(null);
 
   const marked = usePolled(
     async () => {
@@ -60,6 +63,17 @@ export function NetworkCard({ api, events, nodeRest = null, pollMs = NETWORK_POL
           marks={marked.data ?? {}}
           nowMs={nowMs}
           label={`${data.node} düğümünün son blokları`}
+          onSelect={nodeRest ? (b) => setOpened(opened === b.height ? null : b.height) : undefined}
+          selected={opened}
+        />
+      )}
+      {nodeRest && opened !== null && (
+        <BlockDetail
+          nodeRest={nodeRest}
+          height={opened}
+          tags={tags}
+          nowMs={nowMs}
+          onClose={() => setOpened(null)}
         />
       )}
       {status.error && !data && (
