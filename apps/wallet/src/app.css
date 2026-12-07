@@ -522,6 +522,7 @@
 
 .wallet__merkle[data-state="absent"],
 .wallet__merkle[data-state="mismatch"],
+.wallet__merkle[data-state="bad-header"],
 .wallet__merkle[data-state="unreachable"] {
   border-left-color: var(--ct-color-warning);
 }

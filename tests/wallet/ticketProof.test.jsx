@@ -4,10 +4,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { merkleRoot } from "../../packages/ui/src/index.js";
+import { headerHash, meetsTarget, merkleRoot } from "../../packages/ui/src/index.js";
 import {
   TicketProof,
   WalletNode,
+  headerProof,
+  headerText,
   merkleProof,
   merkleText,
   proofText,
@@ -20,8 +22,8 @@ afterEach(cleanup);
 const OUTPOINT = `${"cd".repeat(32)}:1`;
 const MINED = { unspent: true, tip: 118, height: 116, confirmations: 3, scriptHex: "0020ab", valueSats: 1000 };
 
-function renderProof(output, name = "campus", block = undefined) {
-  const node = output === null ? null : { name, rest: { output: vi.fn(output), block: vi.fn(block) } };
+function renderProof(output, name = "campus", block = undefined, extra = {}) {
+  const node = output === null ? null : { name, rest: { output: vi.fn(output), block: vi.fn(block), ...extra } };
   render(
     <WalletNode.Provider value={node}>
       <TicketProof outpoint={OUTPOINT} pollMs={0} />
@@ -177,5 +179,93 @@ describe("Merkle proof", () => {
     await settle();
     expect(node.rest.block).not.toHaveBeenCalled();
     expect(details.querySelector(".wallet__merkle")).toBeNull();
+  });
+});
+
+// WALLET-19: the headers from the ticket's block to the tip, re-hashed on the device.
+describe("header chain", () => {
+  const TXID = "cd".repeat(32);
+
+  /** Regtest-style headers on top of each other, each with a nonce that meets its target. */
+  async function chain(fromHeight, roots) {
+    const headers = [];
+    let previous = "00".repeat(32);
+    for (const [i, merkleroot] of roots.entries()) {
+      const fields = { height: fromHeight + i, version: 536870912, previous, merkleroot, time: 1796746192 + i, bits: "207fffff" };
+      let nonce = 0;
+      let hash = await headerHash({ ...fields, nonce });
+      while (!meetsTarget(hash, fields.bits)) hash = await headerHash({ ...fields, nonce: ++nonce });
+      headers.push({ ...fields, nonce, hash });
+      previous = hash;
+    }
+    return headers;
+  }
+
+  function restWith(headers, tip) {
+    return {
+      chainInfo: vi.fn(async () => ({ height: tip })),
+      headers: vi.fn(async (from, count) => headers.filter((h) => h.height >= from).slice(0, count)),
+    };
+  }
+
+  it("re-hashes every header from the block to the tip", async () => {
+    const root = await merkleRoot([TXID]);
+    const headers = await chain(116, [root, "11".repeat(32), "22".repeat(32)]);
+    const rest = restWith(headers, 118);
+    const check = await headerProof(rest, 116, root);
+    expect(rest.headers).toHaveBeenCalledWith(116, 3);
+    expect(check).toEqual({ state: "valid", count: 3, failedAt: null, from: 116 });
+    expect(headerText(check)).toBe(
+      "Blok 116 ve üstündeki 2 blok bu cihazda hashlendi: hepsi iş kanıtını taşıyor ve birbirine bağlı",
+    );
+    expect(headerText({ state: "valid", count: 1, from: 116 })).toBe(
+      "Blok 116 başlığı bu cihazda hashlendi ve iş kanıtını taşıyor",
+    );
+  });
+
+  it("caps the headers it reads and refuses a chain that does not hold", async () => {
+    const root = await merkleRoot([TXID]);
+    const headers = await chain(116, [root, "11".repeat(32)]);
+    const capped = restWith(headers, 116 + 500);
+    await headerProof(capped, 116, root);
+    expect(capped.headers).toHaveBeenCalledWith(116, 100);
+
+    const edited = [headers[0], { ...headers[1], merkleroot: "33".repeat(32) }];
+    const bad = await headerProof(restWith(edited, 117), 116, root);
+    expect(bad).toMatchObject({ state: "bad-hash", failedAt: 117 });
+    expect(headerText(bad)).toBe("Blok 117 başlığı bildirilen hash'e uymuyor");
+
+    const other = await headerProof(restWith(headers, 117), 116, "44".repeat(32));
+    expect(other.state).toBe("other-block");
+    expect(headerText(other)).toBe("Blok 116 başlığı Merkle kanıtındaki bloğa uymuyor");
+    expect(headerText({ state: "bad-work", failedAt: 5 })).toBe("Blok 5 hash'i hedefin üstünde: iş kanıtı yok");
+    expect(headerText({ state: "broken-link", failedAt: 5 })).toBe("Blok 5 bir önceki bloğa bağlanmıyor");
+    expect(headerText(undefined, new Error("down"))).toBe("Başlıklar düğümden okunamadı");
+    expect(headerText(undefined)).toBe("Başlıklar bu cihazda hashleniyor…");
+  });
+
+  it("shows the header check under the Merkle proof, and warns when it fails", async () => {
+    const root = await merkleRoot([TXID]);
+    const headers = await chain(116, [root, "11".repeat(32), "22".repeat(32)]);
+    const block = { ...headers[0], txids: [TXID] };
+    renderProof(async () => MINED, "campus", async () => block, restWith(headers, 118));
+    await settle();
+    const details = document.querySelector(".wallet__verify");
+    details.open = true;
+    fireEvent(details, new Event("toggle"));
+    const line = () => details.querySelector("[data-headers]");
+    await waitFor(() => expect(line()?.dataset.headers).toBe("valid"));
+    expect(line().textContent).toContain("üstündeki 2 blok");
+    expect(details.querySelector(".wallet__merkle").dataset.state).toBe("included");
+    cleanup();
+
+    const broken = [headers[0], headers[1], { ...headers[2], previous: headers[0].hash }];
+    renderProof(async () => MINED, "campus", async () => block, restWith(broken, 118));
+    await settle();
+    const again = document.querySelector(".wallet__verify");
+    again.open = true;
+    fireEvent(again, new Event("toggle"));
+    await waitFor(() => expect(again.querySelector(".wallet__merkle").dataset.state).toBe("bad-header"));
+    expect(again.querySelector("[data-headers]").textContent).toBe("Blok 118 bir önceki bloğa bağlanmıyor");
   });
 });
