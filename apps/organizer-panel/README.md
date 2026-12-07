@@ -369,3 +369,22 @@ denetler. Kökün altında ikinci bir satır çıkar: "Başlık panelde hashlend
 207fffff hedefinin altında · nonce 2". Tutmazsa "Başlık alanları bildirilen
 hash'e uymuyor" ya da "Hash hedefin üstünde: iş kanıtı yok" yazar ve uyarı
 rengine döner. Bilgi listesinde "Hedef (bits)" ve nonce da gösterilir.
+
+## Zincir dalları (PANEL-20)
+
+"Ağ" kartı, uzlaşı satırının altında API düğümünün bildiği dalları gösterir
+(`GET /chain/status` → `chain_tips`). Tek dal varsa tek satır çıkar: "Tek
+zincir: club düğümü başka bir dal görmedi". Yan dal varsa turuncu kenarlı bir
+bölüm açılır. Her dalın uzunluğu, aktif zincirden ayrıldığı blok, hash'i ve
+durumu listelenir:
+
+| `status` | Metin |
+| --- | --- |
+| `valid-fork` | doğrulandı, düğüm bu daldan ayrıldı |
+| `valid-headers` | başlıkları geçerli, blokları eksik |
+| `headers-only` | yalnızca başlıklar |
+| `invalid` | geçersiz, düğüm reddetti (kırmızı) |
+
+Böylece bir yeniden düzenleme (reorg) sessizce geçmez. Bir mint işlemi terk
+edilen bir daldaysa, organizatör bunu bu bölümden görür. `chain_tips`
+göndermeyen eski bir API için bölüm hiç çıkmaz.
