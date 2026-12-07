@@ -133,3 +133,24 @@ Yerel ağın gerçek bloklarında (tek ve çift sayıda işlemli) da denendi.
 `BlockStrip`'e `onSelect(block)` verilirse her blok bir buton olur.
 `selected` yüksekliğindeki blok basılı görünür (`aria-pressed`, koyu çerçeve).
 `onSelect` verilmezse şerit eskisi gibi düz bir listedir.
+
+## Blok başlıkları ve iş kanıtı (MODEL-19)
+
+`chain/header.js`, bir düğümün bildirdiği blok başlıklarını tarayıcıda yeniden
+hashleyip denetler. Hafif bir istemcinin onay saymadan önce yaptığı kontrol budur:
+
+| İşlev | Ne yapar |
+| --- | --- |
+| `headerBytes(header)` | Hash'in alındığı 80 bayt: sürüm, önceki hash, Merkle kökü, zaman, bits, nonce |
+| `headerHash(header)` | Bu baytların çift SHA-256'sı, bitcoind'nin gösterdiği sırayla |
+| `targetFromBits(bits)` | Sıkıştırılmış `bits`'in kodladığı hedef (`BigInt`); işaret biti ya da boş mantis 0 verir |
+| `meetsTarget(hash, bits)` | Hash, sayı olarak, hedefi aşmıyor mu |
+| `checkHeaders(headers)` | Alttan üste sıralı başlıklar için `valid`, `bad-hash`, `bad-work` ya da `broken-link`, bozulduğu yükseklikle |
+
+Testler mainnet'in genesis ve 100000. blok başlıklarıyla ve yerel ağdan iki
+gerçek regtest başlığıyla doğrular. Yerel ağın genesis'ten uca 117 başlığı da
+`checkHeaders` ile denendi (`valid`).
+
+`createNodeRest().block()` artık `version`, `bits` ve `nonce` alanlarını da
+verir. Yeni `headers(from, count)`, `from` yüksekliğinden yukarı `count`
+başlığı alttan üste okur.
