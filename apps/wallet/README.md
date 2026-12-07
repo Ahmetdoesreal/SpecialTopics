@@ -362,3 +362,25 @@ Böylece işlem, bloğu ve üstündeki onaylar cihazın denetlediği tek bir zin
 | `other-block` | Blok 116 başlığı Merkle kanıtındaki bloğa uymuyor |
 
 Başlıklar tutmazsa kutu uyarı rengine döner (`data-state="bad-header"`).
+
+## İkinci düğüm (WALLET-20)
+
+Cüzdan, biletin çıktısını kendi düğümünün yanında ikinci bir düğüme de sorar
+(`/peer` vekili; varsayılan olarak yerel ağın `club` düğümü, 18501). Kanıtın
+altına bir satır eklenir:
+
+| Durum | Metin |
+| --- | --- |
+| aynı blok ya da ikisinde de yok | İkinci düğüm club: aynı cevap · 2/2 düğüm |
+| başka blok | İkinci düğüm club: farklı cevap · blok 115 |
+| çıktı ikinci düğümde yok | İkinci düğüm club: farklı cevap · çıktı bu düğümde yok |
+| ikinci düğümde mempool'da | İkinci düğüm club: farklı cevap · mempool'da |
+| yanıt yok | İkinci düğüm club: ulaşılamadı |
+
+Farklı cevap ya da ulaşılamama durumunda satır uyarı renginde görünür. Geride
+kalan ya da yanlış söyleyen tek bir düğüm bileti tek başına "zincirde"
+gösteremez.
+
+Ayarlar: `CAMPUS_TICKETS_PEER_NODE` ikinci düğümün REST adresini verir.
+`CAMPUS_TICKETS_NODE` verilip `CAMPUS_TICKETS_PEER_NODE` verilmezse ikinci
+düğüm kapanır (`VITE_PEER_REST=off`). Adını `VITE_PEER_NAME` belirler.
