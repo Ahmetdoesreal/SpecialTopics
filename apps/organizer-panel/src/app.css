@@ -141,6 +141,11 @@
   word-break: break-all;
 }
 
+.panel__block-checks {
+  display: grid;
+  gap: var(--ct-space-xs);
+}
+
 .panel__block-root {
   margin: 0;
   padding-left: var(--ct-space-sm);

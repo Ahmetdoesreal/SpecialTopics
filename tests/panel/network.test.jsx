@@ -4,8 +4,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMockApi } from "../../apps/organizer-panel/src/api/mockApi.js";
-import { merkleRoot } from "../../packages/ui/src/index.js";
-import { readBlock, txTag } from "../../apps/organizer-panel/src/chain/BlockDetail.jsx";
+import { headerHash, merkleRoot } from "../../packages/ui/src/index.js";
+import { BlockDetail, headerWork, readBlock, txTag, workText } from "../../apps/organizer-panel/src/chain/BlockDetail.jsx";
 import { mintTags, NetworkCard } from "../../apps/organizer-panel/src/chain/NetworkCard.jsx";
 import { consensus, PeerConsensus } from "../../apps/organizer-panel/src/chain/PeerConsensus.jsx";
 
@@ -214,6 +214,8 @@ describe("BlockDetail", () => {
     expect((await within(detail).findByRole("status")).textContent).toBe(
       "Kök panelde 2 işlemden yeniden hesaplandı, başlıkla aynı",
     );
+    // The fake node gives no header fields, so there is no proof-of-work line.
+    expect(detail.querySelector(".panel__block-work")).toBeNull();
     const txs = within(within(detail).getByRole("list", { name: "Blok 116 işlemleri" })).getAllByRole("listitem");
     expect(txs[0].textContent).toContain("Coinbase · blok ödülü");
     expect(txs[1].textContent).toContain("Mint · Bahar Şenliği");
@@ -221,6 +223,42 @@ describe("BlockDetail", () => {
     expect(buttons[2].getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(within(detail).getByRole("button", { name: "Kapat" }));
     expect(screen.queryByRole("region", { name: "Blok 116" })).toBeNull();
+  });
+
+  // PANEL-19: a real regtest header (block 110 of a localnet run).
+  const HEADER_110 = {
+    height: 110,
+    hash: "593a1b91907a5ead17ea0ae1a91a1449aedda28da4271631fdd3720e69d8cb93",
+    time: 1796746192,
+    merkleroot: "04077cf2893ae633e63c0d30a4e10037e86d786b180bd2f83f696f3e6fcbfe93",
+    previous: "18bca72447ebae37af7a82807cfd59ac07d8634c395c2bd2c41958c24bba3442",
+    version: 536870912,
+    bits: "207fffff",
+    nonce: 2,
+  };
+
+  it("re-hashes the header and checks its proof of work", async () => {
+    expect(await headerWork(HEADER_110)).toBe("valid");
+    expect(await headerWork({ ...HEADER_110, nonce: 3 })).toBe("bad-hash");
+    expect(await headerWork({ ...HEADER_110, merkleroot: "zz" })).toBe("bad-hash");
+    expect(await headerWork({ ...HEADER_110, version: undefined })).toBeNull();
+    // A hash that is right for fields claiming a harder target than the work done.
+    const hard = { ...HEADER_110, bits: "1d00ffff" };
+    expect(await headerWork({ ...hard, hash: await headerHash(hard) })).toBe("bad-work");
+    expect(workText("valid", HEADER_110)).toBe("Başlık panelde hashlendi: hash, 207fffff hedefinin altında · nonce 2");
+    expect(workText("bad-hash", HEADER_110)).toBe("Başlık alanları bildirilen hash'e uymuyor");
+    expect(workText("bad-work", HEADER_110)).toBe("Hash hedefin üstünde: iş kanıtı yok");
+  });
+
+  it("shows the proof-of-work line and the bits for a block with header fields", async () => {
+    const nodeRest = {
+      transaction: vi.fn(async () => ({ height: null })),
+      block: vi.fn(async () => ({ ...HEADER_110, txids: [COINBASE] })),
+    };
+    render(<BlockDetail nodeRest={nodeRest} height={110} nowMs={HEADER_110.time * 1000} onClose={() => {}} />);
+    const line = await screen.findByText(/Başlık panelde hashlendi/);
+    expect(line.dataset.state).toBe("match");
+    expect(screen.getByText("207fffff")).toBeTruthy();
   });
 
   it("says when the block cannot be read, and offers no buttons without a node", async () => {

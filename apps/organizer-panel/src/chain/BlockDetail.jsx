@@ -1,4 +1,4 @@
-import { Button, formatAge, formatNumber, merkleRoot, usePolled } from "@campus-tickets/ui";
+import { Button, formatAge, formatNumber, headerHash, meetsTarget, merkleRoot, usePolled } from "@campus-tickets/ui";
 import { TxLink } from "./TxLink.jsx";
 
 /**
@@ -10,7 +10,30 @@ import { TxLink } from "./TxLink.jsx";
 export async function readBlock(nodeRest, height) {
   const block = await nodeRest.block(height);
   const computed = block.txids.length ? await merkleRoot(block.txids) : null;
-  return { ...block, rootMatches: computed === block.merkleroot };
+  return { ...block, rootMatches: computed === block.merkleroot, work: await headerWork(block) };
+}
+
+/**
+ * PANEL-19: the block's header re-hashed in the panel. `valid` when its fields
+ * hash to the block hash and that hash meets the target its bits encode,
+ * `bad-hash` or `bad-work` when not, null when the node gave no header fields.
+ */
+export async function headerWork(block) {
+  if (block.version === undefined || block.bits === undefined || block.nonce === undefined) return null;
+  try {
+    if ((await headerHash(block)) !== String(block.hash).toLowerCase()) return "bad-hash";
+  } catch {
+    return "bad-hash";
+  }
+  return meetsTarget(block.hash, block.bits) ? "valid" : "bad-work";
+}
+
+export function workText(work, block) {
+  if (work === "valid") {
+    return `Başlık panelde hashlendi: hash, ${block.bits} hedefinin altında · nonce ${formatNumber(block.nonce)}`;
+  }
+  if (work === "bad-hash") return "Başlık alanları bildirilen hash'e uymuyor";
+  return "Hash hedefin üstünde: iş kanıtı yok";
 }
 
 /** The tag of each transaction of a block: the coinbase, a mint, or nothing. */
@@ -55,12 +78,27 @@ export function BlockDetail({ nodeRest, height, tags = {}, nowMs, onClose }) {
             <dd>
               <code>{block.merkleroot}</code>
             </dd>
+            {block.bits !== undefined && (
+              <>
+                <dt>Hedef (bits)</dt>
+                <dd>
+                  <code>{block.bits}</code> · nonce {formatNumber(block.nonce)}
+                </dd>
+              </>
+            )}
           </dl>
-          <p className="panel__block-root" data-state={block.rootMatches ? "match" : "mismatch"} role="status">
-            {block.rootMatches
-              ? `Kök panelde ${formatNumber(block.txids.length)} işlemden yeniden hesaplandı, başlıkla aynı`
-              : "İşlemler başlıktaki Merkle köküne uymuyor"}
-          </p>
+          <div className="panel__block-checks" role="status">
+            <p className="panel__block-root" data-state={block.rootMatches ? "match" : "mismatch"}>
+              {block.rootMatches
+                ? `Kök panelde ${formatNumber(block.txids.length)} işlemden yeniden hesaplandı, başlıkla aynı`
+                : "İşlemler başlıktaki Merkle köküne uymuyor"}
+            </p>
+            {block.work && (
+              <p className="panel__block-root panel__block-work" data-state={block.work === "valid" ? "match" : "mismatch"}>
+                {workText(block.work, block)}
+              </p>
+            )}
+          </div>
           <ol className="panel__block-txs" aria-label={`${title} işlemleri`}>
             {block.txids.map((txid, index) => {
               const tag = txTag(txid, index, tags);
