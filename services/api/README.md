@@ -422,3 +422,18 @@ düğüm kesintisini ve yetkiyi dener.
 `address`, `agent`, `height` (o eşle eşitlenen son blok, henüz yoksa -1),
 `inbound` ve `ping_ms`. Panel bununla ağın aynı uçta olup olmadığını gösterir.
 Mock zincirin eşi yoktur, liste boş döner.
+
+## Zincir uçları ve çatallar (API-17)
+
+`GET /chain/status` yanıtında `chain_tips` alanı da var: API düğümünün bildiği
+her dalın ucu (`getchaintips`). Her uçta `height`, `hash`, `branch_length`
+(dalın aktif zincirden ayrıldıktan sonraki blok sayısı; aktif uç için 0) ve
+`status` bulunur. `status` bitcoind'nin değerlerinden biridir: `active`,
+`valid-fork`, `valid-headers`, `headers-only` ya da `invalid`. Aktif uç ilk
+sıradadır, diğerleri yükseklikten aşağı sıralanır. Tek bir uç, düğümün yalnızca
+tek bir zincir gördüğü anlamına gelir. Birden fazla uç, ağın çatallandığını ve
+düğümün bunu gördüğünü gösterir. Mock zincir yalnızca aktif ucu döner.
+
+Regtest testi gerçek bir çatal kurar: ucu `invalidateblock` ile geçersiz sayar,
+yerine iki blok kazar, sonra `reconsiderblock` ile eski bloğu geri alır. Düğüm
+o bloğu `valid-fork`, `branch_length` 1 olarak listeler.
