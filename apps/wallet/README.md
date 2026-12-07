@@ -344,3 +344,21 @@ başlıkla aynı olmasını ister:
 
 Hesaplanan kök de gösterilir. Blok yalnızca bölüm açılınca okunur. Mempool'daki
 (henüz blokta olmayan) bir bilet için bu adım atlanır.
+
+## Başlık zinciri (WALLET-19)
+
+Merkle kanıtı geçince cüzdan, biletin bloğundan düğümünün ucuna kadar olan
+başlıkları (en fazla 100) okur ve her birini bu cihazda yeniden hashler.
+Her başlığın iş kanıtını taşıdığını ve bir öncekine bağlandığını denetler.
+İlk başlığın Merkle kökü, Merkle kanıtında kullanılan blokla aynı olmalıdır.
+Böylece işlem, bloğu ve üstündeki onaylar cihazın denetlediği tek bir zincir olur:
+
+| Durum | Metin |
+| --- | --- |
+| `valid` | Blok 116 ve üstündeki 2 blok bu cihazda hashlendi: hepsi iş kanıtını taşıyor ve birbirine bağlı |
+| `bad-hash` | Blok 117 başlığı bildirilen hash'e uymuyor |
+| `bad-work` | Blok 117 hash'i hedefin üstünde: iş kanıtı yok |
+| `broken-link` | Blok 118 bir önceki bloğa bağlanmıyor |
+| `other-block` | Blok 116 başlığı Merkle kanıtındaki bloğa uymuyor |
+
+Başlıklar tutmazsa kutu uyarı rengine döner (`data-state="bad-header"`).
