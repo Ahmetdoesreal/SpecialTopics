@@ -16,6 +16,7 @@ from campus_tickets_api.chain.client import (
     RECENT_BLOCKS,
     BlockSummary,
     ChainError,
+    ChainTip,
     MintedOutputs,
     NetworkStatus,
     PendingMove,
@@ -73,7 +74,10 @@ class MockChain:
             BlockSummary(height, _txid("block", str(height)), 1_700_000_000 + height * 600, 1)
             for height in range(self.height, max(self.height - RECENT_BLOCKS, -1), -1)
         )
-        return NetworkStatus("mock", "mock", self.height, blocks[0].hash, 0, 0, blocks)
+        tip = ChainTip(self.height, blocks[0].hash, 0, "active")
+        return NetworkStatus(
+            "mock", "mock", self.height, blocks[0].hash, 0, 0, blocks, chain_tips=(tip,)
+        )
 
     def mint(self, event_id: str, count: int) -> MintedOutputs:
         if count < 1:

@@ -122,6 +122,23 @@ class PeerTip:
     ping_ms: int | None
 
 
+@dataclass(frozen=True)
+class ChainTip:
+    """One tip of a branch the API's node knows (API-17), from ``getchaintips``.
+
+    ``status`` is bitcoind's: ``active`` for the chain the node follows,
+    ``valid-fork`` for a fully checked branch it left, ``valid-headers`` and
+    ``headers-only`` for branches it has (only) the headers of, ``invalid`` for a
+    branch it rejected. ``branch_length`` is how many blocks the branch has
+    since it split from the active chain (0 for the active tip).
+    """
+
+    height: int
+    hash: str
+    branch_length: int
+    status: str
+
+
 def peer_name(subver: str, address: str) -> str:
     """The role a localnet node puts in its user agent: ``/Satoshi:29.0.0(gate-north)/``."""
     start, end = subver.rfind("("), subver.rfind(")")
@@ -144,6 +161,7 @@ class NetworkStatus:
     mempool: int
     blocks: tuple[BlockSummary, ...]
     peer_tips: tuple[PeerTip, ...] = ()
+    chain_tips: tuple[ChainTip, ...] = ()
 
 
 RECENT_BLOCKS = 8

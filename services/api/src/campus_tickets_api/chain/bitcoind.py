@@ -53,6 +53,7 @@ from campus_tickets_api.chain.client import (
     BlockSummary,
     ChainClient,
     ChainError,
+    ChainTip,
     MintedOutputs,
     NetworkStatus,
     PeerTip,
@@ -180,6 +181,7 @@ class BitcoindChain:
                 mempool=int(self._read("getmempoolinfo")["size"]),
                 blocks=tuple(blocks),
                 peer_tips=self._peer_tips(),
+                chain_tips=self._chain_tips(),
             )
         except (*_FAILURES, KeyError, ValueError) as exc:
             raise ChainError(f"cannot read the network status: {exc}") from exc
@@ -201,6 +203,20 @@ class BitcoindChain:
                 )
             )
         return tuple(sorted(tips, key=lambda tip: tip.name))
+
+    def _chain_tips(self) -> tuple[ChainTip, ...]:
+        """Every branch tip the node knows (API-17): the active one first, then the
+        others from the highest down. More than one means the network forked."""
+        tips = [
+            ChainTip(
+                height=int(tip["height"]),
+                hash=str(tip["hash"]),
+                branch_length=int(tip.get("branchlen", 0)),
+                status=str(tip.get("status", "unknown")),
+            )
+            for tip in self._read("getchaintips")
+        ]
+        return tuple(sorted(tips, key=lambda t: (t.status != "active", -t.height, t.hash)))
 
     def mint(self, event_id: str, count: int) -> MintedOutputs:
         try:

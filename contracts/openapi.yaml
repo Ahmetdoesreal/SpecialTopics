@@ -1095,6 +1095,22 @@ components:
               height: { type: integer, minimum: -1, description: "Last block synced with the node; -1 if none yet" }
               inbound: { type: boolean }
               ping_ms: { type: [integer, "null"], minimum: 0 }
+        chain_tips:
+          type: array
+          description: >-
+            Every branch tip the node knows (API-17, getchaintips), the active one first.
+            One entry is a single chain; more mean the network forked and this node saw it.
+          items:
+            type: object
+            additionalProperties: false
+            required: [height, hash, branch_length, status]
+            properties:
+              height: { type: integer, minimum: 0 }
+              hash: { type: string }
+              branch_length: { type: integer, minimum: 0, description: "Blocks since the branch left the active chain; 0 for the active tip" }
+              status:
+                type: string
+                enum: [active, valid-fork, valid-headers, headers-only, invalid]
     Slug:
       type: string
       pattern: "^[A-Za-z0-9_-]{1,64}$"

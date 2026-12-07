@@ -59,6 +59,11 @@ class _CannedNode:
         "getblockchaininfo": {"blocks": 2, "chain": "regtest", "bestblockhash": "cc" * 32},
         "getconnectioncount": 2,
         "getmempoolinfo": {"size": 1},
+        "getchaintips": [
+            {"height": 1, "hash": "f1" * 32, "branchlen": 1, "status": "valid-fork"},
+            {"height": 2, "hash": "cc" * 32, "branchlen": 0, "status": "active"},
+            {"height": 2, "hash": "f2" * 32, "branchlen": 2, "status": "valid-headers"},
+        ],
         "getpeerinfo": [
             {
                 "addr": "127.0.0.1:18602",
@@ -121,6 +126,23 @@ def test_peer_name_reads_the_user_agent_comment(subver, name):
     assert peer_name(subver, "1.2.3.4:5") == name
 
 
+def test_chain_tips_list_the_active_tip_first_then_forks_highest_first():
+    body = status_of(BitcoindChain(_CannedNode(), "02" + "11" * 32)).get("/chain/status").json()
+    assert not list(SCHEMA.iter_errors(body))
+    assert body["chain_tips"] == [
+        {"height": 2, "hash": "cc" * 32, "branch_length": 0, "status": "active"},
+        {"height": 2, "hash": "f2" * 32, "branch_length": 2, "status": "valid-headers"},
+        {"height": 1, "hash": "f1" * 32, "branch_length": 1, "status": "valid-fork"},
+    ]
+
+
+def test_the_mock_has_one_active_tip():
+    body = status_of(MockChain(height=7)).get("/chain/status").json()
+    assert body["chain_tips"] == [
+        {"height": 7, "hash": body["tip"], "branch_length": 0, "status": "active"}
+    ]
+
+
 def test_the_mock_has_no_peers():
     assert status_of(MockChain()).get("/chain/status").json()["peer_tips"] == []
 
@@ -148,3 +170,28 @@ def test_a_real_node_reports_its_chain_tip_and_block_contents(regtest):
     assert body["blocks"][0]["tx_count"] == 2  # coinbase + the payment
     assert body["peers"] == 0 and body["mempool"] == 0
     assert body["peer_tips"] == []
+    assert [tip["status"] for tip in body["chain_tips"]] == ["active"]
+    assert body["chain_tips"][0]["hash"] == body["tip"]
+
+
+@pytest.mark.regtest
+def test_a_real_fork_shows_as_a_second_tip(regtest):
+    """Invalidate the tip, mine a different block in its place: the node now
+    knows two branches, and the one it left is listed as a fork."""
+    chain = BitcoindChain(_Wallet(regtest), "02" + "11" * 32, node_name="club")
+    miner = _Wallet(regtest, "miner")
+    address = miner.call("getnewaddress")
+    regtest.call("generatetoaddress", 1, address)
+    left = regtest.call("getbestblockhash")
+    regtest.call("invalidateblock", left)
+    try:
+        regtest.call("generatetoaddress", 2, miner.call("getnewaddress"))
+        regtest.call("reconsiderblock", left)
+        body = status_of(chain).get("/chain/status").json()
+        assert not list(SCHEMA.iter_errors(body))
+        tips = body["chain_tips"]
+        assert tips[0]["status"] == "active" and tips[0]["hash"] == body["tip"]
+        fork = next(tip for tip in tips if tip["hash"] == left)
+        assert fork["status"] == "valid-fork" and fork["branch_length"] == 1
+    finally:
+        regtest.call("reconsiderblock", left)

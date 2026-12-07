@@ -4,9 +4,11 @@ The organizer panel shows it next to everything it sends to the chain: which
 node the API uses, the network, the tip, how many peers the node has, the
 mempool size and the last few blocks (the block strip). API-16 adds each peer
 with the last block it has synced with the node, so the panel can show whether
-the network agrees on the tip. It is public chain
-data, so the route needs no token. When the node does not answer, the answer
-is a 502 problem with code ``chain_error``, as for every other chain failure.
+the network agrees on the tip. API-17 adds every branch tip the node knows
+(``getchaintips``): one active tip normally, more when the network forked. It
+is public chain data, so the route needs no token. When the node does not
+answer, the answer is a 502 problem with code ``chain_error``, as for every
+other chain failure.
 """
 
 from __future__ import annotations
@@ -37,4 +39,5 @@ def chain_status(request: Request) -> dict[str, Any]:
     body = asdict(status)
     body["blocks"] = list(body["blocks"])
     body["peer_tips"] = list(body["peer_tips"])
+    body["chain_tips"] = list(body["chain_tips"])
     return body
