@@ -20,6 +20,10 @@ import {
   formatAge,
   formatNumber,
   formatSats,
+  checkHeaders,
+  headerBytes,
+  headerHash,
+  meetsTarget,
   merkleBranch,
   merkleRoot,
   networkLabel,
@@ -27,6 +31,7 @@ import {
   proveInclusion,
   rootFromBranch,
   shortHash,
+  targetFromBits,
   usePolled,
 } from "../../packages/ui/src/index.js";
 
@@ -434,10 +439,23 @@ describe("merkle", () => {
         merkleroot: "r",
         tx: ["a", "b"],
         previousblockhash: "h107",
+        version: 536870912,
+        bits: "207fffff",
+        nonce: 3,
       },
     });
     const rest = createNodeRest({ baseUrl: "/node/rest", fetch: node.fetch });
-    const expected = { height: 108, hash: "h108", time: 1700, merkleroot: "r", txids: ["a", "b"], previous: "h107" };
+    const expected = {
+      height: 108,
+      hash: "h108",
+      time: 1700,
+      merkleroot: "r",
+      txids: ["a", "b"],
+      previous: "h107",
+      version: 536870912,
+      bits: "207fffff",
+      nonce: 3,
+    };
     expect(await rest.block(108)).toEqual(expected);
     expect(await rest.block("h108")).toEqual(expected);
     expect(node.calls.filter((url) => url.includes("blockhashbyheight"))).toHaveLength(1);
@@ -466,5 +484,117 @@ describe("BlockStrip with onSelect", () => {
   it("has no buttons without onSelect", () => {
     render(<BlockStrip blocks={blocks} selected={117} />);
     expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+});
+
+// MODEL-19: mainnet headers as test vectors: the genesis block and block 100000
+// (whose Merkle root the merkle tests above recompute), then a real regtest
+// pair from the localnet.
+const GENESIS = {
+  height: 0,
+  hash: "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f",
+  version: 1,
+  previous: null,
+  merkleroot: "4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b",
+  time: 1231006505,
+  bits: "1d00ffff",
+  nonce: 2083236893,
+};
+const BLOCK_100000 = {
+  height: 100000,
+  hash: "000000000003ba27aa200b1cecaad478d2b00432346c3f1f3986da1afd33e506",
+  version: 1,
+  previous: "000000000002d01c1fccc21636b607dfd930d31d01c3a62104612a1719011250",
+  merkleroot: "f3e94742aca4b5ef85488dc37c06c3282295ffec960994b2c0d5ac2a25a95766",
+  time: 1293623863,
+  bits: "1b04864c",
+  nonce: 274148111,
+};
+const REGTEST = [
+  {
+    height: 110,
+    hash: "593a1b91907a5ead17ea0ae1a91a1449aedda28da4271631fdd3720e69d8cb93",
+    version: 536870912,
+    previous: "18bca72447ebae37af7a82807cfd59ac07d8634c395c2bd2c41958c24bba3442",
+    merkleroot: "04077cf2893ae633e63c0d30a4e10037e86d786b180bd2f83f696f3e6fcbfe93",
+    time: 1796746192,
+    bits: "207fffff",
+    nonce: 2,
+  },
+  {
+    height: 111,
+    hash: "5215247bd433ce8ddde82b40f3c272832fedbdb7c76e814aa3063362afd6c4ac",
+    version: 536870912,
+    previous: "593a1b91907a5ead17ea0ae1a91a1449aedda28da4271631fdd3720e69d8cb93",
+    merkleroot: "fd1730340660dda13571d41e56aebd138e385f3836fe530ee9371aff2fc78404",
+    time: 1796746202,
+    bits: "207fffff",
+    nonce: 1,
+  },
+];
+
+describe("block headers", () => {
+  it("hashes 80 header bytes to the block hash", async () => {
+    expect(headerBytes(GENESIS)).toHaveLength(80);
+    expect(await headerHash(GENESIS)).toBe(GENESIS.hash);
+    expect(await headerHash(BLOCK_100000)).toBe(BLOCK_100000.hash);
+    expect(await headerHash(REGTEST[0])).toBe(REGTEST[0].hash);
+    expect(await headerHash({ ...GENESIS, nonce: GENESIS.nonce + 1 })).not.toBe(GENESIS.hash);
+  });
+
+  it("reads the target from the compact bits", () => {
+    expect(targetFromBits("1d00ffff")).toBe(0xffffn << 208n);
+    expect(targetFromBits("207fffff").toString(16)).toBe("7fffff" + "0".repeat(58));
+    expect(targetFromBits(0x03123456)).toBe(0x123456n);
+    expect(targetFromBits(0x01123456)).toBe(0x12n);
+    // A sign bit or an empty mantissa is no target at all.
+    expect(targetFromBits(0x04923456)).toBe(0n);
+    expect(targetFromBits(0x1d000000)).toBe(0n);
+    expect(() => targetFromBits("xyz")).toThrow();
+  });
+
+  it("checks the hash against its target", () => {
+    expect(meetsTarget(GENESIS.hash, GENESIS.bits)).toBe(true);
+    expect(meetsTarget(BLOCK_100000.hash, BLOCK_100000.bits)).toBe(true);
+    // Genesis meets the easy regtest target, but no hash meets a harder one than its own.
+    expect(meetsTarget(GENESIS.hash, "207fffff")).toBe(true);
+    expect(meetsTarget(REGTEST[0].hash, "1d00ffff")).toBe(false);
+    expect(meetsTarget(GENESIS.hash, 0x1d000000)).toBe(false);
+  });
+
+  it("accepts a linked run of valid headers and names where a bad one fails", async () => {
+    expect(await checkHeaders(REGTEST)).toEqual({ state: "valid", count: 2, failedAt: null });
+    expect(await checkHeaders([GENESIS])).toEqual({ state: "valid", count: 1, failedAt: null });
+    const relinked = [REGTEST[0], { ...REGTEST[1], previous: GENESIS.hash }];
+    expect(await checkHeaders(relinked)).toMatchObject({ state: "broken-link", failedAt: 111 });
+    const edited = [REGTEST[0], { ...REGTEST[1], merkleroot: BLOCK_100000.merkleroot }];
+    expect(await checkHeaders(edited)).toMatchObject({ state: "bad-hash", failedAt: 111 });
+    // Right hash, but the claimed target is harder than the work done.
+    const unworked = [{ ...REGTEST[0], bits: "1d00ffff" }];
+    expect(await checkHeaders(unworked)).toMatchObject({ state: "bad-hash", failedAt: 110 });
+    await expect(checkHeaders([])).rejects.toThrow();
+  });
+
+  it("reports missing work for a header whose own fields claim a target it misses", async () => {
+    // Build a header whose hash is right for its fields but misses a hard target.
+    const header = { ...REGTEST[0], bits: "1d00ffff" };
+    const hash = await headerHash(header);
+    expect(await checkHeaders([{ ...header, hash }])).toMatchObject({ state: "bad-work", failedAt: 110 });
+  });
+
+  it("reads headers upward from a height, lowest first", async () => {
+    const node = fakeNode({
+      "blockhashbyheight/110.json": { blockhash: REGTEST[0].hash },
+      [`headers/${REGTEST[0].hash}.json?count=2`]: REGTEST.map((h) => ({
+        ...h,
+        previous: undefined,
+        previousblockhash: h.previous,
+        nTx: 1,
+      })).reverse(),
+    });
+    const rest = createNodeRest({ baseUrl: "/node/rest", fetch: node.fetch });
+    const read = await rest.headers(110, 2);
+    expect(read).toEqual(REGTEST);
+    expect(await checkHeaders(read)).toMatchObject({ state: "valid" });
   });
 });

@@ -97,23 +97,42 @@ export function createNodeRest({ baseUrl = "/node/rest", fetch: fetchImpl = glob
 
   /**
    * MODEL-18: one block by height or hash, without its transactions' details:
-   * `{height, hash, time, merkleroot, txids, previous}`. Enough to recompute the
-   * Merkle root and to prove a txid is in the block (see merkle.js).
+   * `{height, hash, time, merkleroot, txids, previous}` plus (MODEL-19) the rest
+   * of its header: `version`, `bits` and `nonce`. Enough to recompute the Merkle
+   * root, prove a txid is in the block (merkle.js) and re-hash its header
+   * (header.js).
    */
   async function block(at) {
     const hash = typeof at === "number" ? (await get(`blockhashbyheight/${at}.json`)).blockhash : at;
     const b = await get(`block/notxdetails/${hash}.json`);
-    return {
-      height: b.height,
-      hash: b.hash,
-      time: b.time,
-      merkleroot: b.merkleroot,
-      txids: b.tx ?? [],
-      previous: b.previousblockhash ?? null,
-    };
+    return { ...headerFields(b), txids: b.tx ?? [] };
   }
 
-  return { chainInfo, recentBlocks, transaction, output, block };
+  /**
+   * MODEL-19: `count` headers from height `from` upward, lowest first, each with
+   * every field its hash is taken over (see header.js). Stops at the tip.
+   */
+  async function headers(from, count) {
+    const { blockhash } = await get(`blockhashbyheight/${from}.json`);
+    const list = await get(`headers/${blockhash}.json?count=${count}`);
+    return list.map(headerFields).sort((a, b) => a.height - b.height);
+  }
+
+  return { chainInfo, recentBlocks, transaction, output, block, headers };
+}
+
+/** The header fields of a REST block or header answer. */
+function headerFields(h) {
+  return {
+    height: h.height,
+    hash: h.hash,
+    time: h.time,
+    merkleroot: h.merkleroot,
+    previous: h.previousblockhash ?? null,
+    version: h.version,
+    bits: h.bits,
+    nonce: h.nonce,
+  };
 }
 
 const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
