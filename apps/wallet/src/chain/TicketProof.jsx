@@ -22,7 +22,56 @@ export function defaultNode(env = import.meta.env ?? {}) {
   return {
     rest: createNodeRest({ baseUrl: env.VITE_NODE_REST || "/node/rest" }),
     name: env.VITE_NODE_NAME || "cüzdan düğümü",
+    peer: defaultPeer(env),
   };
+}
+
+/**
+ * WALLET-20: a second node the wallet asks the same question (`/peer` proxy,
+ * VITE_PEER_REST; "off" for none). One node can be behind, or lie; two that
+ * give the same answer are much harder to fool.
+ */
+export function defaultPeer(env = import.meta.env ?? {}) {
+  if (env.VITE_PEER_REST === "off") return null;
+  return {
+    rest: createNodeRest({ baseUrl: env.VITE_PEER_REST || "/peer/rest" }),
+    name: env.VITE_PEER_NAME || "ikinci düğüm",
+  };
+}
+
+/**
+ * WALLET-20: do the two nodes say the same about the ticket's output? Both must
+ * have it unspent in the same block (or both in the mempool), or both not have
+ * it. `unknown` while either has not answered or cannot be reached.
+ */
+export function outputsAgree(own, other) {
+  if (!own || !other) return "unknown";
+  if (own.unspent !== other.unspent) return "disagree";
+  if (!own.unspent) return "agree";
+  return (own.height ?? null) === (other.height ?? null) ? "agree" : "disagree";
+}
+
+/** The second node's line under the proof. */
+export function peerProofText(name, own, other, error) {
+  const who = `İkinci düğüm ${name}`;
+  if (error) return `${who}: ulaşılamadı`;
+  if (!other) return `${who}: okunuyor…`;
+  const agrees = outputsAgree(own, other);
+  if (agrees === "agree") return `${who}: aynı cevap · 2/2 düğüm`;
+  if (!other.unspent) return `${who}: farklı cevap · çıktı bu düğümde yok`;
+  if (other.height === null) return `${who}: farklı cevap · mempool'da`;
+  if (agrees === "unknown") return `${who}: blok ${formatNumber(other.height)}`;
+  return `${who}: farklı cevap · blok ${formatNumber(other.height)}`;
+}
+
+function PeerProof({ peer, outpoint, own, pollMs }) {
+  const answer = usePolled(() => peer.rest.output(outpoint), pollMs, [peer, outpoint]);
+  const agrees = answer.error ? "unknown" : outputsAgree(own, answer.data);
+  return (
+    <p className="wallet__proof-peer" data-agrees={answer.error ? "unreachable" : agrees}>
+      {peerProofText(peer.name, own, answer.data, answer.error)}
+    </p>
+  );
 }
 
 /** What the proof says, from the node's answer about the ticket's output. */
@@ -204,6 +253,7 @@ export function TicketProof({ outpoint, pollMs = PROOF_POLL_MS }) {
         <>
           {confirmations !== null && <ConfirmationMeter confirmations={confirmations} />}
           <p className="wallet__proof-where">{proofText(output, proof.error, node.name)}</p>
+          {node.peer && <PeerProof peer={node.peer} outpoint={outpoint} own={output} pollMs={pollMs} />}
           {output?.unspent && <VerifyYourself outpoint={outpoint} output={output} />}
         </>
       )}

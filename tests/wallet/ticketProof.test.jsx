@@ -8,7 +8,11 @@ import { headerHash, meetsTarget, merkleRoot } from "../../packages/ui/src/index
 import {
   TicketProof,
   WalletNode,
+  defaultNode,
+  defaultPeer,
   headerProof,
+  outputsAgree,
+  peerProofText,
   headerText,
   merkleProof,
   merkleText,
@@ -267,5 +271,72 @@ describe("header chain", () => {
     fireEvent(again, new Event("toggle"));
     await waitFor(() => expect(again.querySelector(".wallet__merkle").dataset.state).toBe("bad-header"));
     expect(again.querySelector("[data-headers]").textContent).toBe("Blok 118 bir önceki bloğa bağlanmıyor");
+  });
+});
+
+// WALLET-20: the same question asked of a second node.
+describe("second node", () => {
+  const MISSING = { unspent: false, tip: 118 };
+  const POOL = { ...MINED, height: null, confirmations: 0 };
+
+  it("agrees only on the same block, or on both not having the output", () => {
+    expect(outputsAgree(MINED, { ...MINED, confirmations: 4, tip: 119 })).toBe("agree");
+    expect(outputsAgree(MISSING, { unspent: false, tip: 117 })).toBe("agree");
+    expect(outputsAgree(POOL, POOL)).toBe("agree");
+    expect(outputsAgree(MINED, { ...MINED, height: 117 })).toBe("disagree");
+    expect(outputsAgree(MINED, MISSING)).toBe("disagree");
+    expect(outputsAgree(MINED, POOL)).toBe("disagree");
+    expect(outputsAgree(undefined, MINED)).toBe("unknown");
+    expect(outputsAgree(MINED, undefined)).toBe("unknown");
+  });
+
+  it("says what the second node answered", () => {
+    expect(peerProofText("club", MINED, MINED)).toBe("İkinci düğüm club: aynı cevap · 2/2 düğüm");
+    expect(peerProofText("club", MINED, { ...MINED, height: 115 })).toBe("İkinci düğüm club: farklı cevap · blok 115");
+    expect(peerProofText("club", MINED, MISSING)).toBe("İkinci düğüm club: farklı cevap · çıktı bu düğümde yok");
+    expect(peerProofText("club", MINED, POOL)).toBe("İkinci düğüm club: farklı cevap · mempool'da");
+    expect(peerProofText("club", undefined, MINED)).toBe("İkinci düğüm club: blok 116");
+    expect(peerProofText("club", MINED, undefined)).toBe("İkinci düğüm club: okunuyor…");
+    expect(peerProofText("club", MINED, undefined, new Error("x"))).toBe("İkinci düğüm club: ulaşılamadı");
+  });
+
+  it("is on by default at /peer and can be switched off", () => {
+    expect(defaultPeer({ VITE_PEER_REST: "off" })).toBeNull();
+    expect(defaultPeer({}).name).toBe("ikinci düğüm");
+    expect(defaultPeer({ VITE_PEER_NAME: "club" }).name).toBe("club");
+    expect(defaultNode({ VITE_PEER_REST: "off" }).peer).toBeNull();
+    expect(defaultNode({}).peer.rest.output).toBeTypeOf("function");
+  });
+
+  it("shows the second node's answer under the proof", async () => {
+    const peer = { name: "club", rest: { output: vi.fn(async () => MINED) } };
+    const node = { name: "campus", rest: { output: vi.fn(async () => MINED), block: vi.fn() }, peer };
+    render(
+      <WalletNode.Provider value={node}>
+        <TicketProof outpoint={OUTPOINT} pollMs={0} />
+      </WalletNode.Provider>,
+    );
+    await settle();
+    expect(peer.rest.output).toHaveBeenCalledWith(OUTPOINT);
+    const line = document.querySelector(".wallet__proof-peer");
+    expect(line.dataset.agrees).toBe("agree");
+    expect(line.textContent).toBe("İkinci düğüm club: aynı cevap · 2/2 düğüm");
+    cleanup();
+
+    const liar = { name: "club", rest: { output: vi.fn(async () => MISSING) } };
+    render(
+      <WalletNode.Provider value={{ ...node, peer: liar }}>
+        <TicketProof outpoint={OUTPOINT} pollMs={0} />
+      </WalletNode.Provider>,
+    );
+    await settle();
+    expect(document.querySelector(".wallet__proof-peer").dataset.agrees).toBe("disagree");
+    expect((await axe.run(document.querySelector(".wallet__proof"))).violations).toEqual([]);
+  });
+
+  it("has no second line without a second node", async () => {
+    renderProof(async () => MINED);
+    await settle();
+    expect(document.querySelector(".wallet__proof-peer")).toBeNull();
   });
 });

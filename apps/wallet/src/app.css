@@ -180,6 +180,25 @@
   color: var(--ct-color-warning);
 }
 
+/* WALLET-20: the second node's answer to the same question. */
+.wallet__proof-peer {
+  margin: 0;
+  padding-left: var(--ct-space-sm);
+  border-left: 3px solid var(--ct-color-border-strong);
+  font-size: 0.9375rem;
+  color: var(--ct-color-text-muted);
+}
+
+.wallet__proof-peer[data-agrees="agree"] {
+  border-left-color: var(--ct-color-success);
+}
+
+.wallet__proof-peer[data-agrees="disagree"],
+.wallet__proof-peer[data-agrees="unreachable"] {
+  border-left-color: var(--ct-color-warning);
+  color: var(--ct-color-warning);
+}
+
 .wallet__actions {
   display: flex;
   gap: var(--ct-space-sm);
