@@ -458,7 +458,8 @@ export function createMockApi({
       for (let h = height; h > Math.max(height - 8, -1); h -= 1) {
         blocks.push({ height: h, hash: h.toString(16).padStart(64, "0"), time: 1_700_000_000 + h * 600, tx_count: 1 });
       }
-      return { network: "mock", node: "mock", height, tip: blocks[0].hash, peers: 0, mempool: 0, blocks };
+      const chain_tips = [{ height, hash: blocks[0].hash, branch_length: 0, status: "active" }];
+      return { network: "mock", node: "mock", height, tip: blocks[0].hash, peers: 0, mempool: 0, blocks, chain_tips };
     },
 
     /** Mock-only: put a transfer request in (e.g. a flagged one for the review card). */

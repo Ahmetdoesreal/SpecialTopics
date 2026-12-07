@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMockApi } from "../../apps/organizer-panel/src/api/mockApi.js";
 import { headerHash, merkleRoot } from "../../packages/ui/src/index.js";
+import { BRANCH_TEXT, ChainForks, sideBranches } from "../../apps/organizer-panel/src/chain/ChainForks.jsx";
 import { BlockDetail, headerWork, readBlock, txTag, workText } from "../../apps/organizer-panel/src/chain/BlockDetail.jsx";
 import { mintTags, NetworkCard } from "../../apps/organizer-panel/src/chain/NetworkCard.jsx";
 import { consensus, PeerConsensus } from "../../apps/organizer-panel/src/chain/PeerConsensus.jsx";
@@ -272,5 +273,49 @@ describe("BlockDetail", () => {
     render(<NetworkCard api={api} events={[]} pollMs={0} />);
     await settle();
     expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+});
+
+// PANEL-20: side branches from the API node's chain tips.
+describe("ChainForks", () => {
+  const ACTIVE = { height: 118, hash: block(118).hash, branch_length: 0, status: "active" };
+  const FORK = { height: 116, hash: "f1".repeat(32), branch_length: 1, status: "valid-fork" };
+  const BAD = { height: 117, hash: "ba".repeat(32), branch_length: 3, status: "invalid" };
+
+  it("finds the side branches and where each split off", () => {
+    expect(sideBranches(undefined)).toEqual([]);
+    expect(sideBranches({ ...STATUS, chain_tips: [ACTIVE] })).toEqual([]);
+    expect(sideBranches({ ...STATUS, chain_tips: [ACTIVE, FORK, BAD] })).toEqual([
+      { ...FORK, splitAt: 115 },
+      { ...BAD, splitAt: 114 },
+    ]);
+    expect(Object.keys(BRANCH_TEXT)).toEqual(["valid-fork", "valid-headers", "headers-only", "invalid"]);
+  });
+
+  it("says nothing for an older API, one line for a single chain", () => {
+    const { container } = render(<ChainForks status={STATUS} />);
+    expect(container.innerHTML).toBe("");
+    cleanup();
+    render(<ChainForks status={{ ...STATUS, chain_tips: [ACTIVE] }} />);
+    expect(screen.getByText("Tek zincir: club düğümü başka bir dal görmedi")).toBeTruthy();
+  });
+
+  it("lists every side branch with its length, split block and status", () => {
+    render(<ChainForks status={{ ...STATUS, chain_tips: [ACTIVE, FORK, BAD] }} />);
+    const region = screen.getByRole("region", { name: "Zincir dalları" });
+    expect(within(region).getByRole("status").textContent).toBe(
+      "club düğümü 2 yan dal gördü · aktif zincirin ucu blok 118",
+    );
+    const items = within(region).getAllByRole("listitem");
+    expect(items[0].textContent).toContain("1 bloklu dal · ayrıldığı blok 115");
+    expect(items[0].textContent).toContain("doğrulandı, düğüm bu daldan ayrıldı");
+    expect(items[1].dataset.status).toBe("invalid");
+    expect(items[1].textContent).toContain("geçersiz, düğüm reddetti");
+  });
+
+  it("shows under the consensus row in the network card", async () => {
+    const api = { getChainStatus: async () => ({ ...STATUS, chain_tips: [ACTIVE, FORK] }) };
+    render(<NetworkCard api={api} events={[]} pollMs={0} />);
+    expect(await screen.findByRole("region", { name: "Zincir dalları" })).toBeTruthy();
   });
 });

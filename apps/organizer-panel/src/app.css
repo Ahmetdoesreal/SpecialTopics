@@ -173,6 +173,54 @@
   box-shadow: inset 3px 0 0 var(--ct-color-chain);
 }
 
+/* PANEL-20: side branches the API's node knows besides its active chain. */
+.panel__forks-none {
+  margin: 0;
+  color: var(--ct-color-text-muted);
+}
+
+.panel__forks {
+  display: grid;
+  gap: var(--ct-space-sm);
+  padding: var(--ct-space-sm) var(--ct-space-md);
+  border-left: 3px solid var(--ct-color-warning);
+  background: var(--ct-color-surface-raised);
+  border-radius: var(--ct-radius-sm);
+}
+
+.panel__forks-summary {
+  margin: 0;
+  font-weight: 500;
+}
+
+.panel__forks-list {
+  display: grid;
+  gap: var(--ct-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel__fork {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ct-space-xs) var(--ct-space-sm);
+  align-items: baseline;
+}
+
+.panel__fork-hash {
+  font-family: var(--ct-font-family-mono);
+  color: var(--ct-color-text-muted);
+}
+
+.panel__fork-status {
+  color: var(--ct-color-text-muted);
+}
+
+.panel__fork[data-status="invalid"] .panel__fork-status {
+  color: var(--ct-color-danger);
+}
+
 /* PANEL-17: one row per node of the network, with the block it is at. */
 .panel__consensus {
   display: grid;
