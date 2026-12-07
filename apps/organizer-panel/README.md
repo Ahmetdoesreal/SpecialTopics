@@ -360,3 +360,12 @@ düğümünün REST arayüzünden okunur ve altında açılır:
 
 Aynı bloğa yeniden tıklamak ya da "Kapat" bölümü kapatır. Kulüp düğümüne
 bağlantı yoksa (`nodeRest` verilmediyse) bloklar tıklanmaz.
+
+## İş kanıtı (PANEL-19)
+
+Açılan bloğun başlığı panelde yeniden hashlenir. Panel, alanların bloğun
+hash'ini verdiğini ve bu hash'in `bits`'in kodladığı hedefin altında kaldığını
+denetler. Kökün altında ikinci bir satır çıkar: "Başlık panelde hashlendi: hash,
+207fffff hedefinin altında · nonce 2". Tutmazsa "Başlık alanları bildirilen
+hash'e uymuyor" ya da "Hash hedefin üstünde: iş kanıtı yok" yazar ve uyarı
+rengine döner. Bilgi listesinde "Hedef (bits)" ve nonce da gösterilir.
