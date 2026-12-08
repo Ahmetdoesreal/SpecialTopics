@@ -28,6 +28,13 @@ export {
 } from "./chain/format.js";
 export { createNodeRest, NodeError, p2wshScriptHex } from "./chain/nodeRest.js";
 export { checkHeaders, headerBytes, headerHash, meetsTarget, targetFromBits } from "./chain/header.js";
+export {
+  BUNDLE_FORMAT,
+  buildBundle,
+  bundleFileName,
+  parseBundle,
+  verifyBundle,
+} from "./chain/proofBundle.js";
 export { merkleBranch, merkleRoot, proveInclusion, rootFromBranch } from "./chain/merkle.js";
 export { NodeStatus } from "./chain/NodeStatus.jsx";
 export { TxId } from "./chain/TxId.jsx";
