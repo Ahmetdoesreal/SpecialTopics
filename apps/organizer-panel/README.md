@@ -403,3 +403,14 @@ kanıt dosyasını (WALLET-21) denetler. Dosya hiçbir yere gönderilmez:
    Başka bir blok varsa kanıtın terk edilmiş bir dalda olduğunu söyler.
 
 Kenar çubuğunda "Kanıt" bağlantısı bu karta gider.
+
+## Bekleyen işlemler (PANEL-22)
+
+"Ağ" kartında blok şeridinin altında "Bekleyen işlemler (N)" düğmesi var.
+Düğme, kulüp düğümünün mempool'unu açar (MODEL-21). Mempool yalnızca bölüm
+açıkken okunur. Her işlem ücret oranı sırasıyla listelenir: ücret oranı
+("2,0 sat/vB"), toplam ücret, boyut (vB) ve ne kadar süredir beklediği.
+Başka bir bekleyen işleme bağlı işlemler bunu ayrıca belirtir. Panelin mint
+işlemleri "Mint · etkinlik adı" etiketiyle ve turuncu kenarla gösterilir.
+Böylece organizatör, blok bekleyen bir mint'i ve sıradaki bloğa girmek için ne
+ödediğini görür.
