@@ -396,3 +396,24 @@ olmayan biri de bu dosyayı doğrulayabilir; örneğin organizatör panelin
 Düğmenin altındaki not, dosyanın neyi göstermediğini de söyler: işlemin
 blokta olduğunu gösterir, çıktının hâlâ harcanmamış olduğunu göstermez.
 Başlık zinciri tutmazsa düğme çıkmaz.
+
+## Satıcının kanıtı (WALLET-22)
+
+"Bilet al" kartının altındaki "Satıcının kanıtı" kartı, alıcının ödemeden önce
+satıcının kanıt dosyasını (WALLET-21) denetlemesini sağlar:
+
+1. Dosya bu cihazda doğrulanır (MODEL-20 `verifyBundle`). Dosya, işlemin hangi
+   blokta ve kaç bloğun iş kanıtı altında olduğunu söyler.
+2. Dosyanın gösteremediği şeyi alıcının kendi düğümü söyler: çıktı hâlâ
+   harcanmamış mı? Satıcı bileti başkasına devretmişse çıktı harcanmıştır.
+
+| Durum | Metin (sonu) |
+| --- | --- |
+| harcanmamış, aynı blok | Cüzdanın düğümü (campus): bilet hâlâ bu çıktıda, harcanmamış |
+| harcanmış | … çıktı harcanmış, bilet başkasına geçmiş olabilir |
+| başka blokta | … çıktı başka bir blokta, kanıt eski bir dalda |
+| düğüm yanıt vermedi | … yanıt vermedi; çıktının harcanmadığı denetlenemedi |
+
+Yalnızca ilk durum yeşil kenarla ve `role="status"` ile gösterilir. Geri
+kalanlar ve tutmayan dosyalar uyarı rengindedir ve `role="alert"` ile
+duyurulur.
