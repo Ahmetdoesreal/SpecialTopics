@@ -45,6 +45,18 @@
 }
 
 /* GATE-17: the second node's answer, on its own line under the chain check. */
+/* GATE-18: the headers from the ticket's block up, re-hashed on the gate. */
+.gate-result__work {
+  flex-basis: 100%;
+  color: var(--ct-color-text-muted);
+  font-size: 0.9375rem;
+}
+
+.gate-result__work[data-state]:not([data-state="valid"]) {
+  color: var(--ct-color-warning);
+  font-weight: 500;
+}
+
 .gate-result__peer {
   flex-basis: 100%;
   color: var(--ct-color-text-muted);

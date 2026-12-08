@@ -6,7 +6,7 @@
 // really locks to it (P2WSH: 0020 + sha256(script)). The API's verdict stays the
 // verdict; this line says whether the chain, read from another node, agrees.
 
-import { p2wshScriptHex } from "@campus-tickets/ui";
+import { FINAL_CONFIRMATIONS, checkHeaders, p2wshScriptHex } from "@campus-tickets/ui";
 
 /**
  * `{state, node, height, confirmations}` where state is
@@ -26,9 +26,44 @@ export async function checkOnChain({ nodeRest, nodeName, outpoint, witnessScript
   }
   if (!output.unspent) return { ...base, state: "missing" };
   const found = { ...base, height: output.height, confirmations: output.confirmations };
-  if (!witnessScriptHex) return { ...found, state: "unspent" };
-  const expected = await p2wshScriptHex(witnessScriptHex);
-  return { ...found, state: output.scriptHex === expected ? "verified" : "mismatch" };
+  // GATE-18: the work on the ticket's block, read and checked alongside the script.
+  const [work, scriptOk] = await Promise.all([
+    checkWork(nodeRest, output),
+    witnessScriptHex ? p2wshScriptHex(witnessScriptHex).then((expected) => output.scriptHex === expected) : null,
+  ]);
+  const withWork = work ? { ...found, work } : found;
+  if (scriptOk === null) return { ...withWork, state: "unspent" };
+  return { ...withWork, state: scriptOk ? "verified" : "mismatch" };
+}
+
+/**
+ * GATE-18: the ticket's confirmations, checked on the gate instead of counted
+ * by the node. The headers from the ticket's block up (at most
+ * FINAL_CONFIRMATIONS of them) are re-hashed here: each must carry its proof of
+ * work and name the one before it. `{state, count, failedAt}` (see
+ * checkHeaders), or null for an output still in the mempool or when the node
+ * does not give its headers; a missing header check never holds up the gate.
+ */
+export async function checkWork(nodeRest, output) {
+  if (!output.height || typeof nodeRest.headers !== "function") return null;
+  const count = Math.max(1, Math.min(output.tip - output.height + 1, FINAL_CONFIRMATIONS));
+  try {
+    const headers = await nodeRest.headers(output.height, count);
+    if (headers.length === 0 || headers[0].height !== output.height) return null;
+    return await checkHeaders(headers);
+  } catch {
+    return null;
+  }
+}
+
+/** The proof-of-work line under the chain check. */
+export function workText(work) {
+  if (work.state === "valid") {
+    return work.count === 1
+      ? "İş kanıtı: bloğun başlığı bu cihazda hashlendi"
+      : `İş kanıtı: ${work.count} başlık bu cihazda hashlendi, birbirine bağlı`;
+  }
+  return `İş kanıtı tutmuyor · blok ${work.failedAt}`;
 }
 
 /** What the result screen says about the chain check. */

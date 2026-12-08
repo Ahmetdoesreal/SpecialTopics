@@ -1,7 +1,7 @@
 import { Button, ConfirmationMeter, formatNumber } from "@campus-tickets/ui";
 import { Check, KeyRound, Link2, LoaderCircle, ScanLine, TriangleAlert, Unlink, X } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { CHAIN_TEXT, peerText } from "../chain/chainCheck.js";
+import { CHAIN_TEXT, peerText, workText } from "../chain/chainCheck.js";
 import { REASON_TEXT, formatTime } from "./parseResponse.js";
 
 /** How long each verdict stays up; rejections longer, the operator may need to talk. */
@@ -41,6 +41,11 @@ export function ChainLine({ chain }) {
       <span>{[text, ...where].join(" · ")}</span>
       {chain.confirmations !== null && chain.confirmations !== undefined && (
         <ConfirmationMeter confirmations={chain.confirmations} />
+      )}
+      {chain.work && (
+        <span className="gate-result__work" data-state={chain.work.state}>
+          {workText(chain.work)}
+        </span>
       )}
       {chain.peer && (
         <span className="gate-result__peer" data-agrees={chain.peer.agrees}>

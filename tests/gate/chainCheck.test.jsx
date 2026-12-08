@@ -7,14 +7,16 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { qrMatrix } from "../../packages/ui/src/index.js";
+import { headerHash, meetsTarget, qrMatrix } from "../../packages/ui/src/index.js";
 import { App, defaultPeer } from "../../apps/gate-scanner/src/App.jsx";
 import {
   CHAIN_TEXT,
   agreement,
   checkOnChain,
   checkWithPeer,
+  checkWork,
   peerText,
+  workText,
 } from "../../apps/gate-scanner/src/chain/chainCheck.js";
 import {
   CHAIN_HOLD_MS,
@@ -301,5 +303,84 @@ describe("ResultScreen hold with a chain line", () => {
     expect(onDismiss).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1));
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+});
+
+// GATE-18: the headers from the ticket's block up, re-hashed on the gate.
+describe("proof of work at the gate", () => {
+  afterEach(cleanup);
+
+  async function mine(fromHeight, count) {
+    const headers = [];
+    let previous = "00".repeat(32);
+    for (let i = 0; i < count; i++) {
+      const fields = {
+        height: fromHeight + i,
+        version: 536870912,
+        previous,
+        merkleroot: String(i).padStart(2, "0").repeat(32),
+        time: 1796746192 + i,
+        bits: "207fffff",
+      };
+      let nonce = 0;
+      let hash = await headerHash({ ...fields, nonce });
+      while (!meetsTarget(hash, fields.bits)) hash = await headerHash({ ...fields, nonce: ++nonce });
+      headers.push({ ...fields, nonce, hash });
+      previous = hash;
+    }
+    return headers;
+  }
+
+  const nodeWith = (headers, output = unspentAt(P2WSH)) => ({
+    output,
+    headers: vi.fn(async (from, count) => headers.filter((h) => h.height >= from).slice(0, count)),
+  });
+
+  it("checks the headers from the ticket's block to the tip, at most six", async () => {
+    const headers = await mine(116, 3);
+    const node = nodeWith(headers);
+    const result = await checkOnChain({ nodeRest: node, nodeName: "gate-north", outpoint: RESPONSE.outpoint, witnessScriptHex: WITNESS });
+    expect(node.headers).toHaveBeenCalledWith(116, 3);
+    expect(result).toEqual({
+      state: "verified",
+      node: "gate-north",
+      height: 116,
+      confirmations: 3,
+      work: { state: "valid", count: 3, failedAt: null },
+    });
+    const deep = nodeWith(await mine(100, 6), async () => ({ unspent: true, tip: 140, height: 100, confirmations: 41 }));
+    await checkWork(deep, await deep.output());
+    expect(deep.headers).toHaveBeenCalledWith(100, 6);
+  });
+
+  it("names the block where the headers fail, and skips what it cannot check", async () => {
+    const headers = await mine(116, 3);
+    const broken = [headers[0], { ...headers[1], nonce: headers[1].nonce + 1 }, headers[2]];
+    const output = await unspentAt(P2WSH)();
+    expect(await checkWork(nodeWith(broken), output)).toMatchObject({ state: "bad-hash", failedAt: 117 });
+    expect(await checkWork(nodeWith(headers), { ...output, height: null })).toBeNull();
+    expect(await checkWork({ output: unspentAt(P2WSH) }, output)).toBeNull();
+    expect(await checkWork({ headers: async () => Promise.reject(new Error("down")) }, output)).toBeNull();
+    expect(await checkWork(nodeWith(await mine(117, 2)), output)).toBeNull();
+  });
+
+  it("says what the headers showed under the chain line", () => {
+    expect(workText({ state: "valid", count: 3 })).toBe("İş kanıtı: 3 başlık bu cihazda hashlendi, birbirine bağlı");
+    expect(workText({ state: "valid", count: 1 })).toBe("İş kanıtı: bloğun başlığı bu cihazda hashlendi");
+    expect(workText({ state: "broken-link", failedAt: 118 })).toBe("İş kanıtı tutmuyor · blok 118");
+    const { container } = render(
+      <ChainLine
+        chain={{
+          state: "verified",
+          node: "gate-north",
+          height: 116,
+          confirmations: 3,
+          work: { state: "bad-work", count: 3, failedAt: 117 },
+        }}
+      />,
+    );
+    const line = container.querySelector(".gate-result__work");
+    expect(line.dataset.state).toBe("bad-work");
+    expect(line.textContent).toBe("İş kanıtı tutmuyor · blok 117");
   });
 });
