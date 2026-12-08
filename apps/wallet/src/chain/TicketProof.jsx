@@ -2,6 +2,8 @@ import {
   Button,
   ConfirmationMeter,
   TxId,
+  buildBundle,
+  bundleFileName,
   checkHeaders,
   createNodeRest,
   formatNumber,
@@ -105,7 +107,7 @@ export async function merkleProof(rest, outpoint, height) {
   const [txid] = String(outpoint).split(":");
   const block = await rest.block(height);
   const proof = await proveInclusion({ txid, txids: block.txids, root: block.merkleroot });
-  return { ...proof, height: block.height, blockRoot: block.merkleroot };
+  return { ...proof, height: block.height, blockRoot: block.merkleroot, block };
 }
 
 /** What the Merkle check says. */
@@ -136,7 +138,53 @@ export async function headerProof(rest, height, merkleroot) {
   if (headers[0]?.height !== height || headers[0]?.merkleroot !== merkleroot) {
     return { state: "other-block", count: headers.length, failedAt: height };
   }
-  return { ...(await checkHeaders(headers)), from: height };
+  return { ...(await checkHeaders(headers)), from: height, headers };
+}
+
+/**
+ * WALLET-21: saves the proof the device just checked as a file (see
+ * proofBundle.js): the block header, the transaction's Merkle path and the
+ * headers on top. Anyone can check it later without a node.
+ */
+export async function saveBundle({ outpoint, block, headers, network = null, save = downloadJson }) {
+  const bundle = await buildBundle({ outpoint, block, headers, network });
+  save(bundleFileName(bundle), bundle);
+  return bundle;
+}
+
+function downloadJson(name, value) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+function SaveBundle({ outpoint, block, headers, save }) {
+  const [saved, setSaved] = useState(null);
+  async function onClick() {
+    try {
+      const bundle = await saveBundle({ outpoint, block, headers, save });
+      setSaved(bundleFileName(bundle));
+    } catch {
+      setSaved(false);
+    }
+  }
+  return (
+    <div className="wallet__bundle">
+      <Button variant="secondary" onClick={onClick}>
+        Kanıtı indir
+      </Button>
+      <p className="wallet__hint" aria-live="polite">
+        {saved
+          ? `${saved} kaydedildi. Düğümü olmayan biri de bu dosyayı doğrulayabilir.`
+          : saved === false
+            ? "Kanıt dosyası yazılamadı"
+            : "İşlemin bu blokta ve üstündeki blokların altında olduğunu gösterir; çıktının hâlâ harcanmamış olduğunu göstermez."}
+      </p>
+    </div>
+  );
 }
 
 /** What the header check says. */
@@ -153,7 +201,7 @@ export function headerText(check, error) {
   return `${from} ve üstündeki ${formatNumber(check.count - 1)} blok bu cihazda hashlendi: hepsi iş kanıtını taşıyor ve birbirine bağlı`;
 }
 
-function MerkleProof({ outpoint, height }) {
+function MerkleProof({ outpoint, height, save }) {
   const node = useContext(WalletNode);
   const proof = usePolled(() => merkleProof(node.rest, outpoint, height), 0, [node, outpoint, height]);
   const included = proof.data?.state === "included" ? proof.data : null;
@@ -175,6 +223,9 @@ function MerkleProof({ outpoint, height }) {
           <p className="wallet__hint">
             Merkle kökü bu cihazda hesaplandı: <code className="wallet__verify-code">{included.root}</code>
           </p>
+          {headers.data?.state === "valid" && (
+            <SaveBundle outpoint={outpoint} block={included.block} headers={headers.data.headers} save={save} />
+          )}
         </>
       )}
     </div>
@@ -185,7 +236,7 @@ function MerkleProof({ outpoint, height }) {
  * WALLET-17: check the proof yourself. The output's script and value as the node
  * gave them, and the command that asks any other node the same question.
  */
-function VerifyYourself({ outpoint, output }) {
+function VerifyYourself({ outpoint, output, save }) {
   const [copied, setCopied] = useState(false);
   // WALLET-18: the block is read only once the holder opens the check.
   const [open, setOpen] = useState(false);
@@ -202,7 +253,7 @@ function VerifyYourself({ outpoint, output }) {
     <details className="wallet__verify" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>Kendin doğrula</summary>
       {open && output.height !== null && output.height !== undefined && (
-        <MerkleProof outpoint={outpoint} height={output.height} />
+        <MerkleProof outpoint={outpoint} height={output.height} save={save} />
       )}
       <dl className="wallet__verify-facts">
         {output?.scriptHex && (
@@ -236,7 +287,7 @@ function VerifyYourself({ outpoint, output }) {
  * the wallet's own node, not from the API. Where it is (block) and how deep
  * (confirmations), so the holder can see the ticket is really on the chain.
  */
-export function TicketProof({ outpoint, pollMs = PROOF_POLL_MS }) {
+export function TicketProof({ outpoint, pollMs = PROOF_POLL_MS, save }) {
   const node = useContext(WalletNode);
   const proof = usePolled(() => (node ? node.rest.output(outpoint) : Promise.resolve(null)), pollMs, [node, outpoint]);
   if (!outpoint) return null;
@@ -254,7 +305,7 @@ export function TicketProof({ outpoint, pollMs = PROOF_POLL_MS }) {
           {confirmations !== null && <ConfirmationMeter confirmations={confirmations} />}
           <p className="wallet__proof-where">{proofText(output, proof.error, node.name)}</p>
           {node.peer && <PeerProof peer={node.peer} outpoint={outpoint} own={output} pollMs={pollMs} />}
-          {output?.unspent && <VerifyYourself outpoint={outpoint} output={output} />}
+          {output?.unspent && <VerifyYourself outpoint={outpoint} output={output} save={save} />}
         </>
       )}
     </div>

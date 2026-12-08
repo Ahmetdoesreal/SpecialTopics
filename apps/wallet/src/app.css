@@ -180,6 +180,14 @@
   color: var(--ct-color-warning);
 }
 
+/* WALLET-21: the proof saved as a file, under the header chain. */
+.wallet__bundle {
+  display: grid;
+  gap: var(--ct-space-xs);
+  justify-items: start;
+  margin-top: var(--ct-space-sm);
+}
+
 /* WALLET-20: the second node's answer to the same question. */
 .wallet__proof-peer {
   margin: 0;

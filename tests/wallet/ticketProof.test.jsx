@@ -4,7 +4,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { headerHash, meetsTarget, merkleRoot } from "../../packages/ui/src/index.js";
+import { headerHash, meetsTarget, merkleRoot, verifyBundle } from "../../packages/ui/src/index.js";
 import {
   TicketProof,
   WalletNode,
@@ -13,6 +13,7 @@ import {
   headerProof,
   outputsAgree,
   peerProofText,
+  saveBundle,
   headerText,
   merkleProof,
   merkleText,
@@ -218,7 +219,7 @@ describe("header chain", () => {
     const rest = restWith(headers, 118);
     const check = await headerProof(rest, 116, root);
     expect(rest.headers).toHaveBeenCalledWith(116, 3);
-    expect(check).toEqual({ state: "valid", count: 3, failedAt: null, from: 116 });
+    expect(check).toEqual({ state: "valid", count: 3, failedAt: null, from: 116, headers });
     expect(headerText(check)).toBe(
       "Blok 116 ve üstündeki 2 blok bu cihazda hashlendi: hepsi iş kanıtını taşıyor ve birbirine bağlı",
     );
@@ -338,5 +339,91 @@ describe("second node", () => {
     renderProof(async () => MINED);
     await settle();
     expect(document.querySelector(".wallet__proof-peer")).toBeNull();
+  });
+});
+
+// WALLET-21: the checked proof saved as a file.
+describe("proof file", () => {
+  const TXID = "cd".repeat(32);
+
+  async function mined(fromHeight, roots) {
+    const headers = [];
+    let previous = "00".repeat(32);
+    for (const [i, merkleroot] of roots.entries()) {
+      const fields = { height: fromHeight + i, version: 536870912, previous, merkleroot, time: 1796746192 + i, bits: "207fffff" };
+      let nonce = 0;
+      let hash = await headerHash({ ...fields, nonce });
+      while (!meetsTarget(hash, fields.bits)) hash = await headerHash({ ...fields, nonce: ++nonce });
+      headers.push({ ...fields, nonce, hash });
+      previous = hash;
+    }
+    return headers;
+  }
+
+  it("writes a file that verifies on its own", async () => {
+    const txids = ["01".repeat(32), TXID];
+    const headers = await mined(116, [await merkleRoot(txids), "11".repeat(32)]);
+    const save = vi.fn();
+    const bundle = await saveBundle({ outpoint: OUTPOINT, block: { ...headers[0], txids }, headers, save });
+    expect(save).toHaveBeenCalledWith("bilet-kaniti-cdcdcdcd-1.json", bundle);
+    expect(await verifyBundle(JSON.parse(JSON.stringify(bundle)))).toMatchObject({ state: "valid", confirmations: 2 });
+  });
+
+  it("offers the file only once the header chain holds", async () => {
+    const txids = [TXID];
+    const headers = await mined(116, [await merkleRoot(txids), "11".repeat(32), "22".repeat(32)]);
+    const save = vi.fn();
+    const node = {
+      name: "campus",
+      rest: {
+        output: vi.fn(async () => MINED),
+        block: vi.fn(async () => ({ ...headers[0], txids })),
+        chainInfo: vi.fn(async () => ({ height: 118 })),
+        headers: vi.fn(async (from, count) => headers.filter((h) => h.height >= from).slice(0, count)),
+      },
+    };
+    render(
+      <WalletNode.Provider value={node}>
+        <TicketProof outpoint={OUTPOINT} pollMs={0} save={save} />
+      </WalletNode.Provider>,
+    );
+    await settle();
+    const details = document.querySelector(".wallet__verify");
+    details.open = true;
+    fireEvent(details, new Event("toggle"));
+    const button = await screen.findByRole("button", { name: "Kanıtı indir" });
+    expect(screen.getByText(/çıktının hâlâ harcanmamış olduğunu göstermez/)).toBeTruthy();
+    fireEvent.click(button);
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    const [name, bundle] = save.mock.calls[0];
+    expect(name).toBe("bilet-kaniti-cdcdcdcd-1.json");
+    expect(bundle.headers.map((h) => h.height)).toEqual([117, 118]);
+    expect(await screen.findByText(/bilet-kaniti-cdcdcdcd-1.json kaydedildi/)).toBeTruthy();
+  });
+
+  it("offers no file while the header chain fails", async () => {
+    const txids = [TXID];
+    const headers = await mined(116, [await merkleRoot(txids), "11".repeat(32)]);
+    const broken = [headers[0], { ...headers[1], previous: "00".repeat(32) }];
+    const node = {
+      name: "campus",
+      rest: {
+        output: vi.fn(async () => MINED),
+        block: vi.fn(async () => ({ ...headers[0], txids })),
+        chainInfo: vi.fn(async () => ({ height: 117 })),
+        headers: vi.fn(async () => broken),
+      },
+    };
+    render(
+      <WalletNode.Provider value={node}>
+        <TicketProof outpoint={OUTPOINT} pollMs={0} />
+      </WalletNode.Provider>,
+    );
+    await settle();
+    const details = document.querySelector(".wallet__verify");
+    details.open = true;
+    fireEvent(details, new Event("toggle"));
+    await waitFor(() => expect(details.querySelector(".wallet__merkle").dataset.state).toBe("bad-header"));
+    expect(screen.queryByRole("button", { name: "Kanıtı indir" })).toBeNull();
   });
 });
