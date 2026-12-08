@@ -351,3 +351,19 @@ yaklaşık 1 sn sürdü. Bu yüzden onay ekranı artık kendi süresi (2,5 sn) d
 zincir cevabı en az 2 sn okunabilir kalana kadar açık durur (`CHAIN_HOLD_MS`).
 Düğümler hiç cevap vermezse ekran en fazla 4 sn daha bekler (`CHAIN_WAIT_MAX_MS`).
 "Devam" her zaman hemen kapatır.
+
+## Kapıda iş kanıtı (GATE-18)
+
+Kapı düğümü çıktının bir blokta olduğunu söylediğinde kapı, onay sayısını
+düğümün sözüne bırakmaz. Biletin bloğundan yukarı en fazla 6 başlığı okur ve
+bu cihazda yeniden hashler. Her başlığın iş kanıtını taşıdığını ve bir
+öncekine bağlandığını denetler (MODEL-19 `checkHeaders`). Başlıklar betik
+karşılaştırmasıyla aynı anda okunur, kararı geciktirmez.
+
+Zincir satırının altında:
+
+- tutarsa: "İş kanıtı: 3 başlık bu cihazda hashlendi, birbirine bağlı";
+- tutmazsa: "İş kanıtı tutmuyor · blok 117" (uyarı renginde, kalın).
+
+Mempool'daki bir çıktı için ya da düğüm başlıkları vermezse satır çıkmaz. Bu
+denetim hiçbir zaman girişi bekletmez.
