@@ -4,6 +4,7 @@ import { createHttpApi } from "./api/httpApi.js";
 import { createMockApi } from "./api/mockApi.js";
 import { AssignPanel } from "./assign/AssignPanel.jsx";
 import { NetworkCard } from "./chain/NetworkCard.jsx";
+import { ProofCheck } from "./chain/ProofCheck.jsx";
 import { defaultApiUrl, loadToken, saveToken } from "./auth/organizerToken.js";
 import { TokenCard } from "./auth/TokenCard.jsx";
 import { LostTicket } from "./reissue/LostTicket.jsx";
@@ -18,6 +19,7 @@ import { ResaleRuleEditor } from "./resale/ResaleRuleEditor.jsx";
 /** The page's cards, in order: id (link target) and the short name in the section bar. */
 export const SECTIONS = [
   ["ag", "Ağ"],
+  ["kanit", "Kanıt"],
   ["yeni-etkinlik", "Yeni etkinlik"],
   ["etkinlikler", "Etkinlikler"],
   ["etkinlik-detayi", "Detay"],
@@ -132,6 +134,9 @@ export function App({
         )}
         <Card title="Ağ" id="ag" className="panel__card--chain">
           <NetworkCard api={api} events={events.events} nodeRest={nodeRest} pollMs={networkPollMs} />
+        </Card>
+        <Card title="Bilet kanıtı doğrula" id="kanit" className="panel__card--chain">
+          <ProofCheck nodeRest={nodeRest} />
         </Card>
         <Card title="Yeni etkinlik" id="yeni-etkinlik">
           <EventForm api={api} onCreated={events.refresh} />

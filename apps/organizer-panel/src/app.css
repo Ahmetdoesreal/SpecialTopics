@@ -173,6 +173,40 @@
   box-shadow: inset 3px 0 0 var(--ct-color-chain);
 }
 
+/* PANEL-21: a ticket proof file checked in the panel. */
+.panel__proof {
+  display: grid;
+  gap: var(--ct-space-sm);
+  justify-items: start;
+}
+
+.panel__proof-intro,
+.panel__proof-note,
+.panel__proof-club {
+  margin: 0;
+  color: var(--ct-color-text-muted);
+}
+
+.panel__proof-file {
+  font-weight: 500;
+}
+
+.panel__proof-result {
+  display: grid;
+  gap: var(--ct-space-sm);
+  justify-self: stretch;
+}
+
+.panel__proof-club {
+  padding-left: var(--ct-space-sm);
+  border-left: 3px solid var(--ct-color-success);
+}
+
+.panel__proof-club[data-state="other"],
+.panel__proof-club[data-state="unreachable"] {
+  border-left-color: var(--ct-color-warning);
+}
+
 /* PANEL-20: side branches the API's node knows besides its active chain. */
 .panel__forks-none {
   margin: 0;

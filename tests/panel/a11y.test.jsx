@@ -98,7 +98,7 @@ describe("keyboard navigation", () => {
     await settle();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     const h2 = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(h2.slice(0, 2)).toEqual(["Ağ", "Yeni etkinlik"]);
+    expect(h2.slice(0, 3)).toEqual(["Ağ", "Bilet kanıtı doğrula", "Yeni etkinlik"]);
     expect(h2).toHaveLength(SECTIONS.length);
   });
 });
