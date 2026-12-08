@@ -154,3 +154,24 @@ gerçek regtest başlığıyla doğrular. Yerel ağın genesis'ten uca 117 başl
 `createNodeRest().block()` artık `version`, `bits` ve `nonce` alanlarını da
 verir. Yeni `headers(from, count)`, `from` yüksekliğinden yukarı `count`
 başlığı alttan üste okur.
+
+## Taşınabilir bilet kanıtı (MODEL-20)
+
+`chain/proofBundle.js`, cüzdanın cihazda yaptığı denetimlerin kullandığı her
+şeyi bir JSON dosyasına yazar ve bu dosyayı düğüm olmadan yeniden denetler.
+Dosyada şunlar bulunur: biletin işlemi, bloğun başlığı, işlemin Merkle yolu ve
+bloğun üstündeki başlıklar.
+
+| İşlev | Ne yapar |
+| --- | --- |
+| `buildBundle({outpoint, block, headers, network})` | Dosyayı yazar. İşlem blokta yoksa hata verir. İşlem kimlikleri dosyaya konmaz, yalnızca Merkle yolu konur |
+| `parseBundle(text)` | JSON'u okur, biçimi (`campus-tickets/ticket-proof@1`) denetler |
+| `verifyBundle(bundle)` | `valid` (yükseklik, onay sayısı, yol derinliği, en üstteki başlık), `bad-merkle`, `bad-block`, `bad-chain` ya da `malformed` döner |
+| `bundleFileName(bundle)` | `bilet-kaniti-<txid'in ilk 8'i>-<vout>.json` |
+
+`verifyBundle` üç şeyi denetler. İşlemin yolu bloğun Merkle köküne ulaşmalıdır.
+Bloğun başlığı kendi hash'ini vermeli ve hedefin altında kalmalıdır. Üstteki
+başlıklar iş kanıtını taşımalı ve birbirine bağlanmalıdır.
+
+Dosya, işlemin N bloğun altında olduğunu (dosyanın yazıldığı an itibarıyla)
+kanıtlar. Çıktının hâlâ harcanmamış olduğunu kanıtlamaz; bunu bir düğüm söyler.
