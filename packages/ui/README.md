@@ -175,3 +175,12 @@ başlıklar iş kanıtını taşımalı ve birbirine bağlanmalıdır.
 
 Dosya, işlemin N bloğun altında olduğunu (dosyanın yazıldığı an itibarıyla)
 kanıtlar. Çıktının hâlâ harcanmamış olduğunu kanıtlamaz; bunu bir düğüm söyler.
+
+## Mempool (MODEL-21)
+
+`createNodeRest().mempool()` düğümün blok bekleyen işlemlerini okur
+(`/rest/mempool/contents.json`). Her işlem için `{txid, vsize, feeSats, feeRate,
+time, depends}` döner; `feeRate` sat/vB cinsindendir. Liste, bir madencinin
+sıradaki bloğu doldurduğu sırayla gelir: yüksek ücret oranı önce, eşitlikte
+eski işlem önce. Yerel ağda 1, 3 ve 7 sat/vB ücretle gönderilen üç işlem
+7, 3, 1 sırasıyla listelendi.
