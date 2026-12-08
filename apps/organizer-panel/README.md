@@ -388,3 +388,18 @@ durumu listelenir:
 Böylece bir yeniden düzenleme (reorg) sessizce geçmez. Bir mint işlemi terk
 edilen bir daldaysa, organizatör bunu bu bölümden görür. `chain_tips`
 göndermeyen eski bir API için bölüm hiç çıkmaz.
+
+## Bilet kanıtı doğrula (PANEL-21)
+
+"Ağ" kartının altındaki yeni kart, bir bilet sahibinin cüzdandan indirdiği
+kanıt dosyasını (WALLET-21) denetler. Dosya hiçbir yere gönderilmez:
+
+1. Panel Merkle yolunu, blok başlığının iş kanıtını ve üstteki başlıkların
+   bağlarını dosyanın kendisinden denetler (MODEL-20 `verifyBundle`). Geçerliyse
+   "Kanıt geçerli: İşlem blok 116 içinde, üstünde 2 blok daha (3 onay) · 1
+   adımlık Merkle yolu" yazar; değilse neyin tutmadığını söyler.
+2. Kanıt geçerliyse panel, kulüp düğümüne o yükseklikteki bloğu sorar. Aynı
+   blok varsa "Kulüp düğümünün zincirinde de aynı blok · şimdi 5 onay" yazar.
+   Başka bir blok varsa kanıtın terk edilmiş bir dalda olduğunu söyler.
+
+Kenar çubuğunda "Kanıt" bağlantısı bu karta gider.
