@@ -1,7 +1,8 @@
-import { BlockStrip, Notice, NodeStatus, usePolled } from "@campus-tickets/ui";
+import { BlockStrip, Button, Notice, NodeStatus, formatNumber, usePolled } from "@campus-tickets/ui";
 import { useMemo, useRef, useState } from "react";
 import { BlockDetail } from "./BlockDetail.jsx";
 import { ChainForks } from "./ChainForks.jsx";
+import { MempoolList } from "./MempoolList.jsx";
 import { PeerConsensus } from "./PeerConsensus.jsx";
 
 export const NETWORK_POLL_MS = 5000;
@@ -28,6 +29,8 @@ export function NetworkCard({ api, events, nodeRest = null, pollMs = NETWORK_POL
   const heights = useRef(new Map());
   // PANEL-18: the block opened from the strip (only with a node to read it from).
   const [opened, setOpened] = useState(null);
+  // PANEL-22: the club node's mempool, listed on demand.
+  const [poolOpen, setPoolOpen] = useState(false);
 
   const marked = usePolled(
     async () => {
@@ -69,6 +72,14 @@ export function NetworkCard({ api, events, nodeRest = null, pollMs = NETWORK_POL
           selected={opened}
         />
       )}
+      {nodeRest && data && (
+        <div className="panel__mempool-toggle">
+          <Button variant="secondary" aria-expanded={poolOpen} onClick={() => setPoolOpen(!poolOpen)}>
+            {poolOpen ? "Bekleyen işlemleri gizle" : `Bekleyen işlemler (${formatNumber(data.mempool)})`}
+          </Button>
+        </div>
+      )}
+      {nodeRest && poolOpen && <MempoolList nodeRest={nodeRest} tags={tags} pollMs={pollMs} nowMs={nowMs} />}
       {nodeRest && opened !== null && (
         <BlockDetail
           nodeRest={nodeRest}

@@ -173,6 +173,63 @@
   box-shadow: inset 3px 0 0 var(--ct-color-chain);
 }
 
+/* PANEL-22: the club node's mempool, highest fee rate first. */
+.panel__mempool-toggle {
+  display: flex;
+}
+
+.panel__mempool {
+  display: grid;
+  gap: var(--ct-space-sm);
+  padding: var(--ct-space-md);
+  border: 1px solid var(--ct-color-border);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-color-surface-raised);
+}
+
+.panel__mempool-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+.panel__mempool-note {
+  margin: 0;
+  color: var(--ct-color-text-muted);
+}
+
+.panel__mempool-list {
+  display: grid;
+  gap: var(--ct-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel__mempool-tx {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px var(--ct-space-sm);
+  padding: var(--ct-space-xs) var(--ct-space-sm);
+  border-radius: var(--ct-radius-sm);
+}
+
+.panel__mempool-tx[data-tagged="true"] {
+  box-shadow: inset 3px 0 0 var(--ct-color-chain);
+}
+
+.panel__mempool-fee {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.panel__mempool-meta {
+  grid-column: 1 / -1;
+  color: var(--ct-color-text-muted);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
 /* PANEL-21: a ticket proof file checked in the panel. */
 .panel__proof {
   display: grid;

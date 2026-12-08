@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMockApi } from "../../apps/organizer-panel/src/api/mockApi.js";
 import { headerHash, merkleRoot } from "../../packages/ui/src/index.js";
+import { formatFeeRate, MempoolList } from "../../apps/organizer-panel/src/chain/MempoolList.jsx";
 import { BRANCH_TEXT, ChainForks, sideBranches } from "../../apps/organizer-panel/src/chain/ChainForks.jsx";
 import { BlockDetail, headerWork, readBlock, txTag, workText } from "../../apps/organizer-panel/src/chain/BlockDetail.jsx";
 import { mintTags, NetworkCard } from "../../apps/organizer-panel/src/chain/NetworkCard.jsx";
@@ -317,5 +318,56 @@ describe("ChainForks", () => {
     const api = { getChainStatus: async () => ({ ...STATUS, chain_tips: [ACTIVE, FORK] }) };
     render(<NetworkCard api={api} events={[]} pollMs={0} />);
     expect(await screen.findByRole("region", { name: "Zincir dalları" })).toBeTruthy();
+  });
+});
+
+// PANEL-22: the club node's mempool, listed from the network card.
+describe("MempoolList", () => {
+  const WAITING = [
+    { txid: MINT, vsize: 300, feeSats: 600, feeRate: 2, time: 980, depends: [] },
+    { txid: "ab".repeat(32), vsize: 141, feeSats: 141, feeRate: 1, time: 900, depends: [MINT] },
+  ];
+
+  it("formats a fee rate with one decimal", () => {
+    expect(formatFeeRate(2)).toBe("2,0 sat/vB");
+    expect(formatFeeRate(1.4142)).toBe("1,4 sat/vB");
+  });
+
+  it("lists waiting transactions with fee rate, size and age, mints tagged", async () => {
+    const nodeRest = { mempool: vi.fn(async () => WAITING) };
+    render(<MempoolList nodeRest={nodeRest} tags={{ [MINT]: "Mint · Bahar" }} pollMs={0} nowMs={1000 * 1000} />);
+    await settle();
+    const region = screen.getByRole("region", { name: "Bekleyen işlemler" });
+    expect(region.textContent).toContain("2 işlem blok bekliyor");
+    const items = within(region).getAllByRole("listitem");
+    expect(items[0].dataset.tagged).toBe("true");
+    expect(items[0].textContent).toContain("Mint · Bahar");
+    expect(items[0].textContent).toContain("2,0 sat/vB");
+    expect(items[0].textContent).toContain("600 sat ücret · 300 vB · 20 sn önce");
+    expect(items[1].textContent).toContain("1 bekleyen işleme bağlı");
+  });
+
+  it("says when the mempool is empty or cannot be read", async () => {
+    render(<MempoolList nodeRest={{ mempool: async () => [] }} pollMs={0} />);
+    expect(await screen.findByText("Mempool boş: her işlem bir blokta")).toBeTruthy();
+    cleanup();
+    render(<MempoolList nodeRest={{ mempool: async () => Promise.reject(new Error("down")) }} pollMs={0} />);
+    expect(await screen.findByText("Mempool kulüp düğümünden okunamadı")).toBeTruthy();
+  });
+
+  it("opens from the network card and reads the mempool only then", async () => {
+    const api = { getChainStatus: async () => STATUS };
+    const nodeRest = { transaction: vi.fn(async () => ({ height: null })), mempool: vi.fn(async () => WAITING) };
+    render(<NetworkCard api={api} events={[]} nodeRest={nodeRest} pollMs={0} />);
+    await settle();
+    expect(nodeRest.mempool).not.toHaveBeenCalled();
+    const toggle = screen.getByRole("button", { name: "Bekleyen işlemler (4)" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    await settle();
+    expect(nodeRest.mempool).toHaveBeenCalled();
+    expect(screen.getByRole("region", { name: "Bekleyen işlemler" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Bekleyen işlemleri gizle" }));
+    expect(screen.queryByRole("region", { name: "Bekleyen işlemler" })).toBeNull();
   });
 });
