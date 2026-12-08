@@ -12,6 +12,7 @@ import {
   stateText,
 } from "./incoming.js";
 import { MAX_TRANSFERS, formatMoney } from "./transferRules.js";
+import { BundleCheck } from "../chain/BundleCheck.jsx";
 
 const shortId = (id) => id.slice(0, 8);
 const shortTx = (txid) => `${txid.slice(0, 8)}…${txid.slice(-4)}`;
@@ -236,6 +237,7 @@ export function ReceiveTransfer({ api, publicKey, storage = globalThis.localStor
           </Button>
         </form>
       </Card>
+      <BundleCheck />
       {followed
         .slice()
         .reverse()

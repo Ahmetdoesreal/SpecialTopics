@@ -180,6 +180,24 @@
   color: var(--ct-color-warning);
 }
 
+/* WALLET-22: the seller's proof file, checked before paying. */
+.wallet__seller-proof-label {
+  display: block;
+  margin-bottom: var(--ct-space-xs);
+  font-weight: 500;
+}
+
+.wallet__seller-proof-result {
+  margin: var(--ct-space-sm) 0 0;
+  padding-left: var(--ct-space-sm);
+  border-left: 3px solid var(--ct-color-success);
+}
+
+.wallet__seller-proof-result[data-state="warning"] {
+  border-left-color: var(--ct-color-warning);
+  color: var(--ct-color-warning);
+}
+
 /* WALLET-21: the proof saved as a file, under the header chain. */
 .wallet__bundle {
   display: grid;
