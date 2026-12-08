@@ -384,3 +384,15 @@ gösteremez.
 Ayarlar: `CAMPUS_TICKETS_PEER_NODE` ikinci düğümün REST adresini verir.
 `CAMPUS_TICKETS_NODE` verilip `CAMPUS_TICKETS_PEER_NODE` verilmezse ikinci
 düğüm kapanır (`VITE_PEER_REST=off`). Adını `VITE_PEER_NAME` belirler.
+
+## Kanıtı indir (WALLET-21)
+
+Merkle kanıtı ve başlık zinciri tuttuğunda "Kendin doğrula" bölümünde bir
+"Kanıtı indir" düğmesi çıkar. Düğme, cihazın denetlediği kanıtı
+`bilet-kaniti-<txid>-<vout>.json` dosyası olarak kaydeder (MODEL-20). Düğümü
+olmayan biri de bu dosyayı doğrulayabilir; örneğin organizatör panelin
+"Bilet kanıtı doğrula" bölümünde.
+
+Düğmenin altındaki not, dosyanın neyi göstermediğini de söyler: işlemin
+blokta olduğunu gösterir, çıktının hâlâ harcanmamış olduğunu göstermez.
+Başlık zinciri tutmazsa düğme çıkmaz.
