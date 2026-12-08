@@ -598,3 +598,29 @@ describe("block headers", () => {
     expect(await checkHeaders(read)).toMatchObject({ state: "valid" });
   });
 });
+
+// MODEL-21: the node's mempool, highest fee rate first.
+describe("mempool", () => {
+  it("reads the mempool and orders it the way a miner fills a block", async () => {
+    const node = fakeNode({
+      "mempool/contents.json": {
+        ["aa".repeat(32)]: { vsize: 141, time: 1700, fees: { base: 0.0000282 }, depends: [] },
+        ["bb".repeat(32)]: { vsize: 200, time: 1690, fees: { base: 0.00002 }, depends: [] },
+        ["cc".repeat(32)]: { vsize: 100, time: 1680, fees: { base: 0.00002 }, depends: ["aa".repeat(32)] },
+      },
+    });
+    const rest = createNodeRest({ baseUrl: "/node/rest", fetch: node.fetch });
+    const pool = await rest.mempool();
+    expect(pool.map((tx) => tx.txid.slice(0, 2))).toEqual(["cc", "aa", "bb"]);
+    expect(pool[1]).toEqual({ txid: "aa".repeat(32), vsize: 141, feeSats: 2820, feeRate: 20, time: 1700, depends: [] });
+    expect(pool[0].depends).toEqual(["aa".repeat(32)]);
+    expect(pool[2].feeRate).toBe(10);
+  });
+
+  it("is empty for an empty mempool and a NodeError when the node is down", async () => {
+    const empty = createNodeRest({ baseUrl: "/node/rest", fetch: fakeNode({ "mempool/contents.json": {} }).fetch });
+    expect(await empty.mempool()).toEqual([]);
+    const down = createNodeRest({ baseUrl: "/node/rest", fetch: fakeNode({}).fetch });
+    await expect(down.mempool()).rejects.toBeInstanceOf(NodeError);
+  });
+});

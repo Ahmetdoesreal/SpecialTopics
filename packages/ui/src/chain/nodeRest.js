@@ -118,7 +118,29 @@ export function createNodeRest({ baseUrl = "/node/rest", fetch: fetchImpl = glob
     return list.map(headerFields).sort((a, b) => a.height - b.height);
   }
 
-  return { chainInfo, recentBlocks, transaction, output, block, headers };
+  /**
+   * MODEL-21: the node's mempool, the transactions waiting for a block, highest
+   * fee rate first (the order a miner fills the next block in):
+   * `{txid, vsize, feeSats, feeRate, time, depends}`. feeRate is sat/vB.
+   */
+  async function mempool() {
+    const contents = await get("mempool/contents.json");
+    return Object.entries(contents)
+      .map(([txid, entry]) => {
+        const feeSats = Math.round((entry.fees?.base ?? entry.fee ?? 0) * 1e8);
+        return {
+          txid,
+          vsize: entry.vsize,
+          feeSats,
+          feeRate: entry.vsize > 0 ? feeSats / entry.vsize : 0,
+          time: entry.time,
+          depends: entry.depends ?? [],
+        };
+      })
+      .sort((a, b) => b.feeRate - a.feeRate || a.time - b.time || a.txid.localeCompare(b.txid));
+  }
+
+  return { chainInfo, recentBlocks, transaction, output, block, headers, mempool };
 }
 
 /** The header fields of a REST block or header answer. */
