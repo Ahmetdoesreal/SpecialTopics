@@ -418,6 +418,19 @@ Yalnızca ilk durum yeşil kenarla ve `role="status"` ile gösterilir. Geri
 kalanlar ve tutmayan dosyalar uyarı rengindedir ve `role="alert"` ile
 duyurulur.
 
+## Kanıtı QR ile paylaşmak (WALLET-24)
+
+"Kanıtı indir" düğmesinin yanında "QR olarak göster" düğmesi vardır. Aynı
+kanıtı tek bir QR koduna yazar (MODEL-23 `encodeProofQr`, en fazla 3 üst
+başlık). Düğme `aria-expanded` taşır ve "QR'ı gizle" olur.
+
+Alıcı tarafında "Satıcının kanıtı" kartında, dosya seçicinin altında "Kanıt
+QR'ını okut" düğmesi kamerayı açar. Okunan `CTP1:` metni `decodeProofQr` ile
+açılır ve dosyayla aynı yoldan denetlenir: önce cihazda kanıt, sonra alıcının
+düğümüne çıktının hâlâ harcanmamış olup olmadığı. Kamera kullanılamazsa kart
+bunu söyler ve dosyayı istemeyi önerir. Sonuç satırı artık "Dosya:" yerine
+"Kanıt:" ile başlar, çünkü kanıt QR'dan da gelebilir.
+
 ## Son doğrulanan kanıt (WALLET-23)
 
 Kapıda telefonun bağlantısı olmayabilir. Cüzdan, her bilet çıktısı için
