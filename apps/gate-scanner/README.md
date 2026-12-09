@@ -367,3 +367,23 @@ Zincir satırının altında:
 
 Mempool'daki bir çıktı için ya da düğüm başlıkları vermezse satır çıkmaz. Bu
 denetim hiçbir zaman girişi bekletmez.
+
+## İki düğüm aynı zincirde mi (GATE-19)
+
+Kapı, iki düğümünü yalnızca yüksekliğe göre değil, blok hash'ine göre de
+karşılaştırır (`chain/chainSplit.js`). İki düğümün alçak olanının ucundaki
+yükseklikte her iki düğümün blok hash'i okunur:
+
+- **Aynı:** "gate-north ve gate-south aynı zincirde · blok 119" ya da, biri
+  gerideyse, "Aynı zincir; gate-south 2 blok geride" (uyarı renginde).
+- **Farklı:** iki düğüm farklı dallardadır. Kapı en fazla 64 blok aşağıya kadar
+  ikili arama yapar ve iki düğümün paylaştığı son bloğu bulur. Uyarı kutusunda
+  "Düğümler farklı zincirlerde" başlığı ve "gate-north ve gate-south blok 114
+  sonrasında ayrıldı; biri terk edilecek bir dalda" yazar.
+
+Ağ yerleşene kadar iki düğüm aynı bilet için farklı cevap verebilir. Bu uyarı,
+kapı görevlisinin bunu karar ekranından önce görmesini sağlar.
+
+Yerel ağda denendi: gate-south ağdan ayrıldı, ucu geçersiz sayıldı ve yerine
+iki blok kazıldı. Kapı "blok 150 sonrasında ayrıldı" dedi. gate-south ağa geri
+bağlanıp daha uzun zinciri alınca iki düğüm yeniden "aynı zincirde" göründü.
