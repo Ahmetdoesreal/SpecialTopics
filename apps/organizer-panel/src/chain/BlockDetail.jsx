@@ -1,4 +1,6 @@
-import { Button, formatAge, formatNumber, headerHash, meetsTarget, merkleRoot, usePolled } from "@campus-tickets/ui";
+import { Button, formatAge, formatNumber, headerHash, meetsTarget, merkleLevels, usePolled } from "@campus-tickets/ui";
+import { useState } from "react";
+import { MerkleTree } from "./MerkleTree.jsx";
 import { TxLink } from "./TxLink.jsx";
 
 /**
@@ -9,8 +11,10 @@ import { TxLink } from "./TxLink.jsx";
  */
 export async function readBlock(nodeRest, height) {
   const block = await nodeRest.block(height);
-  const computed = block.txids.length ? await merkleRoot(block.txids) : null;
-  return { ...block, rootMatches: computed === block.merkleroot, work: await headerWork(block) };
+  // PANEL-23: all levels, for the tree drawing; the last one is the root.
+  const levels = block.txids.length ? await merkleLevels(block.txids) : null;
+  const computed = levels ? levels.at(-1)[0] : null;
+  return { ...block, levels, rootMatches: computed === block.merkleroot, work: await headerWork(block) };
 }
 
 /**
@@ -46,6 +50,10 @@ export function BlockDetail({ nodeRest, height, tags = {}, nowMs, onClose }) {
   const read = usePolled(() => readBlock(nodeRest, height), 0, [nodeRest, height]);
   // Another block may still be on screen while this one loads.
   const block = read.data?.height === height ? read.data : undefined;
+  // PANEL-23: whose Merkle path is drawn: a chosen transaction, else the block's first mint.
+  const [chosen, setChosen] = useState(null);
+  const firstTagged = block ? block.txids.findIndex((txid) => tags[txid]) : -1;
+  const pathIndex = chosen?.height === height ? chosen.index : firstTagged >= 0 ? firstTagged : 0;
   const title = `Blok ${formatNumber(height)}`;
   return (
     <section className="panel__block" aria-label={title}>
@@ -105,10 +113,23 @@ export function BlockDetail({ nodeRest, height, tags = {}, nowMs, onClose }) {
               return (
                 <li key={txid} data-tagged={tags[txid] ? "true" : undefined}>
                   <TxLink txid={txid} label={tag ?? `İşlem ${index + 1}`} />
+                  {block.levels && block.txids.length > 1 && (
+                    <button
+                      type="button"
+                      className="panel__block-path"
+                      aria-pressed={pathIndex === index}
+                      onClick={() => setChosen({ height, index })}
+                    >
+                      Merkle yolu
+                    </button>
+                  )}
                 </li>
               );
             })}
           </ol>
+          {block.levels && block.rootMatches && (
+            <MerkleTree levels={block.levels} index={pathIndex} label={`${title} Merkle ağacı`} />
+          )}
         </>
       )}
     </section>

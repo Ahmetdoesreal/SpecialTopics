@@ -312,6 +312,100 @@
   color: var(--ct-color-danger);
 }
 
+/* PANEL-23: the block's Merkle tree with one transaction's path. */
+.panel__block-txs li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ct-space-xs) var(--ct-space-sm);
+}
+
+.panel__block-path {
+  margin-left: auto;
+  padding: 2px var(--ct-space-sm);
+  border: 1px solid var(--ct-color-border);
+  border-radius: var(--ct-radius-sm);
+  background: transparent;
+  color: var(--ct-color-text-muted);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.panel__block-path[aria-pressed="true"] {
+  border-color: var(--ct-color-chain);
+  color: var(--ct-color-text);
+}
+
+.panel__block-path:focus-visible {
+  outline: 2px solid var(--ct-color-focus);
+  outline-offset: 2px;
+}
+
+.panel__merkle {
+  display: grid;
+  gap: var(--ct-space-sm);
+  margin: 0;
+  overflow-x: auto;
+}
+
+.panel__merkle-svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.panel__merkle-edge {
+  stroke: var(--ct-color-border-strong);
+  stroke-width: 1.5;
+}
+
+.panel__merkle-edge[data-path="true"] {
+  stroke: var(--ct-color-chain);
+  stroke-width: 2.5;
+}
+
+.panel__merkle-node rect {
+  fill: var(--ct-color-surface);
+  stroke: var(--ct-color-border);
+  stroke-width: 1;
+}
+
+.panel__merkle-node text {
+  fill: var(--ct-color-text-muted);
+  font-family: var(--ct-font-family-mono);
+  font-size: 12px;
+}
+
+.panel__merkle-node[data-role="path"] rect {
+  fill: var(--ct-color-chain);
+  stroke: var(--ct-color-chain);
+}
+
+.panel__merkle-node[data-role="path"] text {
+  fill: var(--ct-color-on-chain);
+  font-weight: 500;
+}
+
+.panel__merkle-node[data-role="sibling"] rect {
+  stroke: var(--ct-color-chain);
+  stroke-width: 2;
+}
+
+.panel__merkle-node[data-role="sibling"] text {
+  fill: var(--ct-color-text);
+}
+
+.panel__merkle-caption {
+  color: var(--ct-color-text-muted);
+  font-size: 0.9375rem;
+}
+
+.panel__merkle-steps {
+  margin: 0;
+  padding-left: var(--ct-space-lg);
+  font-variant-numeric: tabular-nums;
+}
+
 /* PANEL-17: one row per node of the network, with the block it is at. */
 .panel__consensus {
   display: grid;

@@ -4,7 +4,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMockApi } from "../../apps/organizer-panel/src/api/mockApi.js";
-import { headerHash, merkleRoot } from "../../packages/ui/src/index.js";
+import { headerHash, merkleLevels, merkleRoot } from "../../packages/ui/src/index.js";
+import { MerkleTree, TREE_MAX_LEAVES, pathOf } from "../../apps/organizer-panel/src/chain/MerkleTree.jsx";
 import { formatFeeRate, MempoolList } from "../../apps/organizer-panel/src/chain/MempoolList.jsx";
 import { BRANCH_TEXT, ChainForks, sideBranches } from "../../apps/organizer-panel/src/chain/ChainForks.jsx";
 import { BlockDetail, headerWork, readBlock, txTag, workText } from "../../apps/organizer-panel/src/chain/BlockDetail.jsx";
@@ -371,3 +372,65 @@ describe("MempoolList", () => {
     expect(screen.queryByRole("region", { name: "Bekleyen işlemler" })).toBeNull();
   });
 });
+
+// PANEL-23: the block's Merkle tree with one transaction's path drawn in.
+describe("MerkleTree", () => {
+  const TXIDS = Array.from({ length: 5 }, (_, i) => String(i + 1).padStart(2, "0").repeat(32));
+
+  it("finds the path and the siblings, pairing a lone hash with itself", async () => {
+    const levels = await merkleLevels(TXIDS);
+    expect(levels.map((l) => l.length)).toEqual([5, 3, 2, 1]);
+    expect(pathOf(levels, 1)).toEqual([
+      { at: 1, sibling: 0 },
+      { at: 0, sibling: 1 },
+      { at: 0, sibling: 1 },
+      { at: 0, sibling: null },
+    ]);
+    // The fifth transaction is alone on its level and the next one up.
+    expect(pathOf(levels, 4).slice(0, 2)).toEqual([
+      { at: 4, sibling: 4 },
+      { at: 2, sibling: 2 },
+    ]);
+  });
+
+  it("draws every node, fills the path and outlines the siblings", async () => {
+    const levels = await merkleLevels(TXIDS);
+    const { container } = render(<MerkleTree levels={levels} index={1} label="Blok 116 Merkle ağacı" />);
+    const figure = screen.getByRole("figure", { name: "Blok 116 Merkle ağacı" });
+    expect(within(figure).getByRole("img").getAttribute("aria-label")).toBe("5 işlem · işlem 2 köke 3 adımda bağlanır");
+    expect(container.querySelectorAll(".panel__merkle-node")).toHaveLength(11);
+    expect(container.querySelectorAll(".panel__merkle-node[data-role='path']")).toHaveLength(4);
+    expect(container.querySelectorAll(".panel__merkle-node[data-role='sibling']")).toHaveLength(3);
+    expect(container.querySelectorAll(".panel__merkle-edge[data-path='true']")).toHaveLength(3);
+    expect(container.querySelector(".panel__merkle-node[data-role='path'] title").textContent).toBe(`İşlem 2: ${TXIDS[1]}`);
+  });
+
+  it("lists the path instead of drawing a block too wide for a tree", async () => {
+    const many = Array.from({ length: TREE_MAX_LEAVES + 1 }, (_, i) => i.toString(16).padStart(64, "a"));
+    const levels = await merkleLevels(many);
+    const { container } = render(<MerkleTree levels={levels} index={3} label="Blok 9 Merkle ağacı" />);
+    expect(container.querySelector("svg")).toBeNull();
+    const steps = within(screen.getByRole("figure")).getAllByRole("listitem");
+    expect(steps).toHaveLength(levels.length);
+    expect(steps.at(-1).textContent).toBe(`Kök: ${levels.at(-1)[0]}`);
+  });
+
+  it("is drawn under the block's transactions and follows the chosen one", async () => {
+    const txids = [COINBASE_TX, MINT, "ab".repeat(32)];
+    const nodeRest = {
+      transaction: vi.fn(async () => ({ height: null })),
+      block: vi.fn(async (height) => ({ height, hash: "h", time: 0, merkleroot: await merkleRoot(txids), txids, previous: null })),
+    };
+    render(<BlockDetail nodeRest={nodeRest} height={116} tags={{ [MINT]: "Mint · Bahar" }} nowMs={0} onClose={() => {}} />);
+    const figure = await screen.findByRole("figure", { name: "Blok 116 Merkle ağacı" });
+    // The mint's path is drawn first.
+    expect(within(figure).getByRole("img").getAttribute("aria-label")).toContain("işlem 2 köke");
+    const buttons = screen.getAllByRole("button", { name: "Merkle yolu" });
+    expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true", "false"]);
+    fireEvent.click(buttons[2]);
+    expect(within(figure).getByRole("img").getAttribute("aria-label")).toContain("işlem 3 köke");
+    expect(buttons[2].getAttribute("aria-pressed")).toBe("true");
+  });
+});
+
+const COINBASE_TX = "c0".repeat(32);
