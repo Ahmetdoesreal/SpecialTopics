@@ -191,3 +191,29 @@ eski işlem önce. Yerel ağda 1, 3 ve 7 sat/vB ücretle gönderilen üç işlem
 köke kadar, bitcoind'nin gösterdiği bayt sırasıyla verir. `merkleRoot` ile
 aynı hesaplamadır, yalnızca ara seviyeleri de döner. Panel ağacı çizmek için
 kullanır (PANEL-23).
+
+## Tek QR'a sığan bilet kanıtı (MODEL-23)
+
+`chain/proofQr.js`, kanıt dosyasını (MODEL-20) bir QR koduna sığacak kadar
+küçültür. Biletini satan kişi kanıtı telefon ekranında gösterir, alıcı kendi
+cüzdanıyla okutur; dosya göndermek gerekmez.
+
+`encodeProofQr(bundle, {maxHeaders})` kanıtı baytlara yazar ve
+`"CTP1:" + base45(baytlar)` döner. Base45 QR'ın Alphanumeric kipine uyar
+(GATE-06 ile aynı alfabe). Bayt düzeni:
+
+| Bayt | Alan |
+| --- | --- |
+| 1 | biçim sürümü (1) |
+| 32 + 2 + 4 | txid, vout, blok yüksekliği |
+| 80 | bloğun başlığı (hash'in alındığı baytlar) |
+| 2 + 1 + 32·d + 2 | Merkle sırası, yol uzunluğu, yol, işlem sayısı |
+| 1 + 80·n | üstteki başlıklar (en fazla `PROOF_QR_HEADERS` = 3) |
+
+Hash'ler gönderilmez: her biri kendi 80 baytının hash'idir, okuyan cihaz
+yeniden hesaplar. `decodeProofQr(text)` bir kanıt nesnesi döner (`created_at`
+ve `network` boştur); `verifyBundle` onu dosyadaki gibi denetler. İki adımlı
+yol ve 3 başlıkla kanıt 429 bayt, 649 karakterdir: L düzeyinde 14. sürüm (73
+modül) bir QR. Bozuk, eksik ya da fazladan baytlı metinler hata verir; yolun
+ya da bir başlığın değiştirilmesi `verifyBundle`'da `bad-merkle` ya da
+`bad-chain` olarak görünür.
