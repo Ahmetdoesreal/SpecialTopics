@@ -4,8 +4,14 @@ Kampüs etkinlikleri için Bitcoin signet üzerinde bilet sistemi (SEN0401).
 Biletler zincir üstü çıktılardır (UTXO); kapıda giriş, bilet sahibinin
 anahtarıyla imzalanmış tek kullanımlık bir challenge ile doğrulanır.
 
-> **Uyarı:** v3'e kadar cüzdan anahtarları şifresiz saklanır. Sistem yalnızca
-> **signet/regtest** içindir; gerçek Bitcoin (mainnet) ile kullanmayın.
+> **Uyarı:** Sistem yalnızca **signet/regtest** içindir; gerçek Bitcoin
+> (mainnet) ile kullanmayın. Cüzdanın kurtarma kelimeleri PIN ile şifrelenip
+> yalnızca o tarayıcıda saklanır (WALLET-03).
+
+**Son sürüm: v1.0.0** (10 Aralık 2026). Bkz.
+[sürüm notları](docs/releases/v1.0.0.md) ve
+[test raporu](docs/releases/test-report-v1.0.0.md). Yayınlanmış imajlarla
+çalıştırmak için: `docker/setup.sh --release v1.0.0`.
 
 ## Monorepo yapısı
 
@@ -23,6 +29,7 @@ anahtarıyla imzalanmış tek kullanımlık bir challenge ile doğrulanır.
 | `apps/reports/` | MODEL | Rapor ekranı |
 | `docker/` | INFRA / DATA | Compose dosyaları ve imajlar |
 | `tests/<modül>/` | ilgili modül | Modül testleri |
+| `docs/releases/` | INFRA / DATA | Sürüm notları ve test raporları |
 
 Modül dizinleri ilgili görevlerde oluşturulur. Görev sırası ve kurallar için
 proje planına bakın.
