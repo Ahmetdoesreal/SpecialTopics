@@ -13,7 +13,7 @@
 
 ```bash
 docker/setup.sh                    # bu checkout'tan imajları derle ve başlat
-docker/setup.sh --release v0.2.0   # derlemek yerine yayınlanmış imajları çek
+docker/setup.sh --release v1.0.0   # derlemek yerine yayınlanmış imajları çek
 docker/setup.sh --status           # ne çalışıyor, adresler
 docker/setup.sh --down             # durdur (veri kalır)
 docker/setup.sh --reset --yes      # durdur ve yığının veri hacimlerini sil
@@ -55,10 +55,10 @@ sürümlerin hepsi aynı olmalıdır (`python docker/release.py version` kontrol
 `CAMPUS_TICKETS_VERSION` ortam değişkenini bilir.
 
 ```bash
-python docker/release.py version              # 0.1.0
-python docker/release.py check-tag v0.1.0     # etiket sürümle uyuşuyor mu
-python docker/release.py tags 0.1.0 ghcr.io/ahmetdoesreal/campus-tickets
-python docker/release.py notes v0.1.0         # önceki etiketten bu yana notlar (etiket var olmalı)
+python docker/release.py version              # 1.0.0
+python docker/release.py check-tag v1.0.0     # etiket sürümle uyuşuyor mu
+python docker/release.py tags 1.0.0 ghcr.io/ahmetdoesreal/campus-tickets
+python docker/release.py notes v1.0.0         # önceki etiketten bu yana notlar (etiket var olmalı)
 ```
 
 ## Sürüm hattı (`.github/workflows/release.yml`)
