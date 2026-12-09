@@ -114,14 +114,14 @@ export function BlockDetail({ nodeRest, height, tags = {}, nowMs, onClose }) {
                 <li key={txid} data-tagged={tags[txid] ? "true" : undefined}>
                   <TxLink txid={txid} label={tag ?? `İşlem ${index + 1}`} />
                   {block.levels && block.txids.length > 1 && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
                       className="panel__block-path"
                       aria-pressed={pathIndex === index}
                       onClick={() => setChosen({ height, index })}
                     >
                       Merkle yolu
-                    </button>
+                    </Button>
                   )}
                 </li>
               );

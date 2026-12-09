@@ -320,26 +320,16 @@
   gap: var(--ct-space-xs) var(--ct-space-sm);
 }
 
-.panel__block-path {
+.panel__block-path.ct-button {
   margin-left: auto;
+  min-height: 0;
   padding: 2px var(--ct-space-sm);
-  border: 1px solid var(--ct-color-border);
-  border-radius: var(--ct-radius-sm);
-  background: transparent;
-  color: var(--ct-color-text-muted);
-  font: inherit;
   font-size: 0.875rem;
-  cursor: pointer;
 }
 
 .panel__block-path[aria-pressed="true"] {
   border-color: var(--ct-color-chain);
   color: var(--ct-color-text);
-}
-
-.panel__block-path:focus-visible {
-  outline: 2px solid var(--ct-color-focus);
-  outline-offset: 2px;
 }
 
 .panel__merkle {
