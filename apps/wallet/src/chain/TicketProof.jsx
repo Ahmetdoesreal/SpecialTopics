@@ -6,8 +6,10 @@ import {
   bundleFileName,
   checkHeaders,
   createNodeRest,
+  encodeProofQr,
   formatNumber,
   proveInclusion,
+  QrCode,
   usePolled,
 } from "@campus-tickets/ui";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -162,8 +164,22 @@ function downloadJson(name, value) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
+/** WALLET-24: the proof as one QR code, for handing it over phone to phone. */
+export async function proofQrText({ outpoint, block, headers }) {
+  return encodeProofQr(await buildBundle({ outpoint, block, headers }));
+}
+
 function SaveBundle({ outpoint, block, headers, save }) {
   const [saved, setSaved] = useState(null);
+  const [qr, setQr] = useState(null);
+  async function toggleQr() {
+    if (qr) return setQr(null);
+    try {
+      setQr(await proofQrText({ outpoint, block, headers }));
+    } catch {
+      setQr(false);
+    }
+  }
   async function onClick() {
     try {
       const bundle = await saveBundle({ outpoint, block, headers, save });
@@ -174,9 +190,23 @@ function SaveBundle({ outpoint, block, headers, save }) {
   }
   return (
     <div className="wallet__bundle">
-      <Button variant="secondary" onClick={onClick}>
-        Kanıtı indir
-      </Button>
+      <div className="wallet__bundle-actions">
+        <Button variant="secondary" onClick={onClick}>
+          Kanıtı indir
+        </Button>
+        <Button variant="secondary" aria-expanded={Boolean(qr)} onClick={toggleQr}>
+          {qr ? "QR'ı gizle" : "QR olarak göster"}
+        </Button>
+      </div>
+      {qr && (
+        <figure className="wallet__bundle-qr">
+          <QrCode value={qr} level="L" label="Bilet kanıtı QR kodu" />
+          <figcaption className="wallet__hint">
+            Alıcı bunu kendi cüzdanında “Satıcının kanıtı” bölümünden okutur; dosya göndermeye gerek yok.
+          </figcaption>
+        </figure>
+      )}
+      {qr === false && <p className="wallet__hint">Kanıt QR koduna sığmadı; dosyayı indirin.</p>}
       <p className="wallet__hint" aria-live="polite">
         {saved
           ? `${saved} kaydedildi. Düğümü olmayan biri de bu dosyayı doğrulayabilir.`

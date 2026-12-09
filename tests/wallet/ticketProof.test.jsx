@@ -4,7 +4,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { headerHash, meetsTarget, merkleRoot, verifyBundle } from "../../packages/ui/src/index.js";
+import { decodeProofQr, headerHash, meetsTarget, merkleRoot, verifyBundle } from "../../packages/ui/src/index.js";
 import {
   TicketProof,
   WalletNode,
@@ -17,6 +17,7 @@ import {
   headerText,
   merkleProof,
   merkleText,
+  proofQrText,
   proofText,
   scriptKind,
   verifyCommand,
@@ -406,6 +407,24 @@ describe("proof file", () => {
     expect(await screen.findByText(/bilet-kaniti-cdcdcdcd-1.json kaydedildi/)).toBeTruthy();
     // WALLET-23: what the device checked is kept with the ticket's last proof.
     expect(loadProof(localStorage, OUTPOINT)).toMatchObject({ seen: { height: 116 }, checked: { height: 116, count: 3 } });
+    // WALLET-24: the same proof as one QR code, shown and hidden again.
+    fireEvent.click(screen.getByRole("button", { name: "QR olarak göster" }));
+    expect(await screen.findByRole("img", { name: "Bilet kanıtı QR kodu" })).toBeTruthy();
+    const hide = screen.getByRole("button", { name: "QR'ı gizle" });
+    expect(hide.getAttribute("aria-expanded")).toBe("true");
+    expect((await axe.run(document.body, { rules: { region: { enabled: false } } })).violations).toEqual([]);
+    fireEvent.click(hide);
+    expect(screen.queryByRole("img", { name: "Bilet kanıtı QR kodu" })).toBeNull();
+  });
+
+  it("packs the proof into QR text that decodes to a valid bundle", async () => {
+    const txids = ["01".repeat(32), TXID];
+    const headers = await mined(116, [await merkleRoot(txids), "11".repeat(32), "22".repeat(32)]);
+    const text = await proofQrText({ outpoint: OUTPOINT, block: { ...headers[0], txids }, headers });
+    expect(text.startsWith("CTP1:")).toBe(true);
+    const bundle = await decodeProofQr(text);
+    expect(bundle.outpoint).toBe(OUTPOINT);
+    expect(await verifyBundle(bundle)).toMatchObject({ state: "valid", height: 116, confirmations: 3 });
   });
 
   it("offers no file while the header chain fails", async () => {

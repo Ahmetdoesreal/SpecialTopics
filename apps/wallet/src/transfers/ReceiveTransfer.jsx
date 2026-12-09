@@ -190,7 +190,15 @@ export function IncomingTransfer({ transferId, api, publicKey, onRemove, onRecei
  * the ticket is this wallet's. The followed codes are kept per key, so a reload
  * keeps following them.
  */
-export function ReceiveTransfer({ api, publicKey, storage = globalThis.localStorage, onReceived, schedule, cancel }) {
+export function ReceiveTransfer({
+  api,
+  publicKey,
+  storage = globalThis.localStorage,
+  onReceived,
+  schedule,
+  cancel,
+  cameraProps,
+}) {
   const [followed, setFollowed] = useState(() => loadFollowed(storage, publicKey));
   const [code, setCode] = useState("");
   const [error, setError] = useState(null);
@@ -237,7 +245,7 @@ export function ReceiveTransfer({ api, publicKey, storage = globalThis.localStor
           </Button>
         </form>
       </Card>
-      <BundleCheck />
+      <BundleCheck cameraProps={cameraProps} />
       {followed
         .slice()
         .reverse()

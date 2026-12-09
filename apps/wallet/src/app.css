@@ -215,6 +215,34 @@
   margin-top: var(--ct-space-sm);
 }
 
+/* WALLET-24: the proof as one QR code, phone to phone. */
+.wallet__bundle-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ct-space-xs);
+}
+
+.wallet__bundle-qr {
+  display: grid;
+  gap: var(--ct-space-xs);
+  justify-items: center;
+  width: 100%;
+  max-width: 22rem;
+  margin: 0;
+  padding: var(--ct-space-sm);
+  border: 1px solid var(--ct-color-border);
+  border-radius: var(--ct-radius-md);
+}
+
+.wallet__bundle-qr svg {
+  width: 100%;
+  height: auto;
+}
+
+.wallet__seller-proof .ct-button {
+  margin-top: var(--ct-space-sm);
+}
+
 /* WALLET-20: the second node's answer to the same question. */
 .wallet__proof-peer {
   margin: 0;

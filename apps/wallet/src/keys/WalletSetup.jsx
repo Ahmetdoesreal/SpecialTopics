@@ -171,6 +171,7 @@ export function WalletSetup({
             publicKey={wallet.wallet.publicKey}
             storage={incomingStorage}
             onReceived={() => setReceived((n) => n + 1)}
+            cameraProps={cameraProps}
           />
         )}
         <PublicKey publicKey={wallet.wallet.publicKey} clipboard={clipboard} />

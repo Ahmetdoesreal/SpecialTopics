@@ -2,8 +2,8 @@
 // WALLET-22: a buyer checks the seller's ticket proof file before paying.
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import axe from "axe-core";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildBundle, headerHash, meetsTarget, merkleRoot } from "../../packages/ui/src/index.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { buildBundle, encodeProofQr, headerHash, meetsTarget, merkleRoot } from "../../packages/ui/src/index.js";
 import {
   BundleCheck,
   checkSellerProof,
@@ -50,7 +50,7 @@ describe("checkSellerProof", () => {
     expect(result).toMatchObject({ state: "valid", height: 116, confirmations: 2, now: { state: "unspent", confirmations: 5 } });
     expect(sellerProofOk(result)).toBe(true);
     expect(sellerProofText(result, "campus")).toBe(
-      "Dosya: işlem blok 116 içinde, 2 blok iş kanıtıyla. Cüzdanın düğümü (campus): bilet hâlâ bu çıktıda, harcanmamış",
+      "Kanıt: işlem blok 116 içinde, 2 blok iş kanıtıyla. Cüzdanın düğümü (campus): bilet hâlâ bu çıktıda, harcanmamış",
     );
   });
 
@@ -67,7 +67,7 @@ describe("checkSellerProof", () => {
     const noNode = await checkSellerProof(text, null);
     expect(noNode.now).toBeNull();
     expect(sellerProofOk(noNode)).toBe(false);
-    expect(sellerProofText(noNode)).toBe("Dosya: işlem blok 116 içinde, 2 blok iş kanıtıyla");
+    expect(sellerProofText(noNode)).toBe("Kanıt: işlem blok 116 içinde, 2 blok iş kanıtıyla");
   });
 
   it("does not ask the node about a file that fails or is not a proof", async () => {
@@ -82,6 +82,15 @@ describe("checkSellerProof", () => {
     expect(sellerProofText({ state: "bad-block" })).toBe("Kanıt tutmuyor: blok başlığı ya da iş kanıtı bozuk");
     expect(sellerProofText({ state: "bad-chain", failedAt: 117 })).toBe("Kanıt tutmuyor: üstteki blok 117 zincire uymuyor");
     expect(sellerProofText({ state: "malformed" })).toBe("Kanıt dosyası eksik ya da bozuk");
+  });
+
+  it("reads the same proof from the seller's QR code", async () => {
+    const { bundle } = await proofText();
+    const node = nodeAnswering(UNSPENT);
+    const result = await checkSellerProof(` ${encodeProofQr(bundle)}\n`, node);
+    expect(result).toMatchObject({ state: "valid", height: 116, confirmations: 2, now: { state: "unspent" } });
+    expect(node.rest.output).toHaveBeenCalledWith(OUTPOINT);
+    expect(await checkSellerProof("CTP1:NOT-A-PROOF", node)).toEqual({ state: "not-a-proof" });
   });
 });
 
@@ -116,5 +125,51 @@ describe("BundleCheck", () => {
     );
     await choose(text);
     expect(screen.getByRole("alert").dataset.state).toBe("warning");
+  });
+
+  describe("scanning the seller's QR", () => {
+    let play;
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
+      play = vi.spyOn(window.HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      play.mockRestore();
+    });
+
+    it("checks the proof the camera reads and turns the camera off", async () => {
+      const { bundle } = await proofText();
+      const track = { stop: vi.fn() };
+      let frame = null;
+      const cameraProps = {
+        mediaDevices: { getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [track] }) },
+        secureContext: true,
+        scannerProps: { capture: () => frame, decode: (text) => text, intervalMs: 100 },
+      };
+      render(
+        <WalletNode.Provider value={nodeAnswering(UNSPENT)}>
+          <BundleCheck cameraProps={cameraProps} />
+        </WalletNode.Provider>,
+      );
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Kanıt QR'ını okut" })));
+      expect(screen.getByLabelText("Bilet kanıtı QR tarayıcı")).toBeTruthy();
+      frame = encodeProofQr(bundle);
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      vi.useRealTimers();
+      await waitFor(() => expect(screen.getByRole("status").dataset.state).toBe("ok"));
+      expect(track.stop).toHaveBeenCalled();
+      expect(screen.queryByLabelText("Bilet kanıtı QR tarayıcı")).toBeNull();
+    });
+
+    it("explains a refused camera and closes the scanner", async () => {
+      const denied = Object.assign(new Error("no"), { name: "NotAllowedError" });
+      const cameraProps = { mediaDevices: { getUserMedia: vi.fn().mockRejectedValue(denied) }, secureContext: true };
+      render(<BundleCheck cameraProps={cameraProps} />);
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Kanıt QR'ını okut" })));
+      expect(screen.getByText(/kanıt dosyasını isteyebilirsiniz/)).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Taramayı kapat" }));
+      expect(screen.getByRole("button", { name: "Kanıt QR'ını okut" })).toBeTruthy();
+    });
   });
 });

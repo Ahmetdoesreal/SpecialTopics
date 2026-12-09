@@ -1,5 +1,16 @@
-import { Card, formatNumber, parseBundle, verifyBundle } from "@campus-tickets/ui";
-import { useContext, useId, useState } from "react";
+import {
+  Button,
+  Card,
+  Notice,
+  PROOF_QR_PREFIX,
+  QrScanner,
+  decodeProofQr,
+  formatNumber,
+  parseBundle,
+  verifyBundle,
+} from "@campus-tickets/ui";
+import { useContext, useEffect, useId, useState } from "react";
+import { CAMERA_TEXT, useCameraStream } from "../gate/useCameraStream.js";
 import { WalletNode } from "./TicketProof.jsx";
 
 /**
@@ -12,7 +23,8 @@ import { WalletNode } from "./TicketProof.jsx";
 export async function checkSellerProof(text, node) {
   let bundle;
   try {
-    bundle = parseBundle(text);
+    // WALLET-24: the same proof read from the seller's screen as a QR code.
+    bundle = String(text).trim().startsWith(PROOF_QR_PREFIX) ? await decodeProofQr(String(text).trim()) : parseBundle(text);
   } catch {
     return { state: "not-a-proof" };
   }
@@ -39,7 +51,7 @@ export function sellerProofText(result, nodeName = null) {
   if (result.state === "bad-block") return "Kanıt tutmuyor: blok başlığı ya da iş kanıtı bozuk";
   if (result.state === "bad-chain") return `Kanıt tutmuyor: üstteki blok ${formatNumber(result.failedAt)} zincire uymuyor`;
   if (result.state !== "valid") return "Kanıt dosyası eksik ya da bozuk";
-  const file = `Dosya: işlem blok ${formatNumber(result.height)} içinde, ${formatNumber(result.confirmations)} blok iş kanıtıyla`;
+  const file = `Kanıt: işlem blok ${formatNumber(result.height)} içinde, ${formatNumber(result.confirmations)} blok iş kanıtıyla`;
   const now = result.now;
   if (!now) return file;
   const node = nodeName ? `Cüzdanın düğümü (${nodeName})` : "Cüzdanın düğümü";
@@ -54,33 +66,90 @@ export function sellerProofOk(result) {
   return result.state === "valid" && result.now?.state === "unspent";
 }
 
-export function BundleCheck() {
+function ProofScanner({ cameraProps, onText, onClose }) {
+  const { mediaDevices, secureContext, scannerProps } = cameraProps;
+  const camera = useCameraStream({ mediaDevices, secureContext });
+  const { start } = camera;
+  useEffect(() => {
+    start();
+  }, [start]);
+  return (
+    <div className="wallet__scan">
+      {camera.status === "active" && (
+        <QrScanner
+          stream={camera.stream}
+          onDecode={(text) => {
+            camera.stop();
+            onText(text);
+          }}
+          label="Bilet kanıtı QR tarayıcı"
+          className="wallet__scanner"
+          {...scannerProps}
+        />
+      )}
+      {camera.status === "error" && (
+        <Notice tone="warning" title="Kamera kullanılamıyor.">
+          {CAMERA_TEXT[camera.error]} Satıcıdan kanıt dosyasını isteyebilirsiniz.
+        </Notice>
+      )}
+      <Button
+        variant="secondary"
+        onClick={() => {
+          camera.stop();
+          onClose();
+        }}
+      >
+        Taramayı kapat
+      </Button>
+    </div>
+  );
+}
+
+export function BundleCheck({ cameraProps = {} }) {
   const node = useContext(WalletNode);
   const id = useId();
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [scanning, setScanning] = useState(false);
 
-  async function onFile(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  async function check(text) {
     setBusy(true);
     try {
-      setResult(await checkSellerProof(await file.text(), node));
+      setResult(await checkSellerProof(text, node));
     } finally {
       setBusy(false);
     }
   }
 
+  async function onFile(event) {
+    const file = event.target.files?.[0];
+    if (file) await check(await file.text());
+  }
+
   return (
     <Card title="Satıcının kanıtı" className="wallet__seller-proof">
       <p className="wallet__hint">
-        Ödemeden önce satıcıdan biletin kanıt dosyasını isteyin. Cüzdan dosyayı bu cihazda doğrular ve biletin hâlâ
-        harcanmamış olduğunu kendi düğümüne sorar.
+        Ödemeden önce satıcıdan biletin kanıtını isteyin: dosya olarak ya da ekranındaki QR kodu. Cüzdan kanıtı bu
+        cihazda doğrular ve biletin hâlâ harcanmamış olduğunu kendi düğümüne sorar.
       </p>
       <label className="wallet__seller-proof-label" htmlFor={id}>
         Kanıt dosyası (.json)
       </label>
       <input id={id} type="file" accept="application/json,.json" onChange={onFile} />
+      {scanning ? (
+        <ProofScanner
+          cameraProps={cameraProps}
+          onText={(text) => {
+            setScanning(false);
+            check(text);
+          }}
+          onClose={() => setScanning(false)}
+        />
+      ) : (
+        <Button variant="secondary" onClick={() => setScanning(true)}>
+          Kanıt QR&apos;ını okut
+        </Button>
+      )}
       {busy && <p className="wallet__hint">Denetleniyor…</p>}
       {!busy && result && (
         <p
