@@ -35,6 +35,7 @@ export {
   parseBundle,
   verifyBundle,
 } from "./chain/proofBundle.js";
+export { decodeProofQr, encodeProofQr, PROOF_QR_HEADERS, PROOF_QR_PREFIX } from "./chain/proofQr.js";
 export { merkleBranch, merkleLevels, merkleRoot, proveInclusion, rootFromBranch } from "./chain/merkle.js";
 export { NodeStatus } from "./chain/NodeStatus.jsx";
 export { TxId } from "./chain/TxId.jsx";
