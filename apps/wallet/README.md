@@ -417,3 +417,18 @@ satıcının kanıt dosyasını (WALLET-21) denetlemesini sağlar:
 Yalnızca ilk durum yeşil kenarla ve `role="status"` ile gösterilir. Geri
 kalanlar ve tutmayan dosyalar uyarı rengindedir ve `role="alert"` ile
 duyurulur.
+
+## Son doğrulanan kanıt (WALLET-23)
+
+Kapıda telefonun bağlantısı olmayabilir. Cüzdan, her bilet çıktısı için
+düğümün son cevabını (blok, onay, uç) localStorage'da tutar
+(`campus-tickets-wallet-proof:<outpoint>`). "Kendin doğrula" çalıştıysa,
+cihazın kendisinin denetlediklerini de saklar: Merkle yolu ve başlık sayısı.
+
+Düğüm yanıt vermediğinde kanıtın altında tarihli bir satır çıkar:
+
+> Son doğrulama 12 dk önce: blok 116, 3 onay (campus) · Merkle yolu ve 3 başlık bu cihazda denetlendi
+
+Cihazın denetimi başka bir bloğa aitse (örneğin bilet sonradan başka bir
+blokta yer aldıysa) bu blok için iddia edilmez. Düğüm cevap verdiği sürece
+satır görünmez.
