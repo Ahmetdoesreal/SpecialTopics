@@ -20,6 +20,22 @@
   flex-basis: 100%;
 }
 
+/* GATE-19: whether the gate's two nodes follow the same chain. */
+.gate__node-split {
+  flex-basis: 100%;
+}
+
+.gate__node-agree {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--ct-color-text-muted);
+  font-size: 0.9375rem;
+}
+
+.gate__node-agree[data-state="behind"] {
+  color: var(--ct-color-warning);
+}
+
 .gate__header h1 {
   margin: 0;
   font-size: 1.25rem;

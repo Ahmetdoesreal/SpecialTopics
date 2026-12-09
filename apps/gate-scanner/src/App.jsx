@@ -2,6 +2,7 @@ import { NodeStatus, Notice, createNodeRest, usePolled } from "@campus-tickets/u
 import { useMemo, useRef, useState } from "react";
 import { createGateApi } from "./api/gateApi.js";
 import { loadToken, saveToken } from "./auth/gateToken.js";
+import { compareChains, splitText } from "./chain/chainSplit.js";
 import { nodeHealth } from "./chain/nodeHealth.js";
 import { CheckIn } from "./checkin/CheckIn.jsx";
 
@@ -25,6 +26,29 @@ export function defaultPeer(env = import.meta.env ?? {}) {
     rest: createNodeRest({ baseUrl: env.VITE_PEER_REST || "/peer/rest" }),
     name: env.VITE_PEER_NAME || "ikinci düğüm",
   };
+}
+
+/**
+ * GATE-19: whether the gate's two nodes follow the same chain. A split is a
+ * warning: until the network settles, the two nodes can answer differently
+ * about the same ticket.
+ */
+function NodeAgreement({ node, peer }) {
+  const result = usePolled(() => compareChains(node, peer), NODE_POLL_MS, [node, peer]);
+  if (!result.data || result.data.state === "unknown") return null;
+  const text = splitText(result.data, node.name, peer.name);
+  if (result.data.state === "split") {
+    return (
+      <Notice tone="warning" title="Düğümler farklı zincirlerde" className="gate__node-split">
+        {text}
+      </Notice>
+    );
+  }
+  return (
+    <p className="gate__node-agree" data-state={result.data.state}>
+      {text}
+    </p>
+  );
 }
 
 /** Which node this gate checks tickets on, and its tip (GATE-15). */
@@ -109,6 +133,7 @@ export function App({
         <h1>Kapı tarayıcı</h1>
         {node && <GateNode node={node} now={now} />}
         {peer && <GateNode node={peer} now={now} title="İkinci düğüm" />}
+        {node && peer && <NodeAgreement node={node} peer={peer} />}
       </header>
       <main className="gate__main">
         <CheckIn
