@@ -184,3 +184,10 @@ time, depends}` döner; `feeRate` sat/vB cinsindendir. Liste, bir madencinin
 sıradaki bloğu doldurduğu sırayla gelir: yüksek ücret oranı önce, eşitlikte
 eski işlem önce. Yerel ağda 1, 3 ve 7 sat/vB ücretle gönderilen üç işlem
 7, 3, 1 sırasıyla listelendi.
+
+## Merkle ağacının seviyeleri (MODEL-22)
+
+`merkleLevels(txids)`, ağacın her seviyesini işlem kimliklerinden (seviye 0)
+köke kadar, bitcoind'nin gösterdiği bayt sırasıyla verir. `merkleRoot` ile
+aynı hesaplamadır, yalnızca ara seviyeleri de döner. Panel ağacı çizmek için
+kullanır (PANEL-23).
