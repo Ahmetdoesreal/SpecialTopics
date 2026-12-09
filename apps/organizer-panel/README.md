@@ -414,3 +414,15 @@ Başka bir bekleyen işleme bağlı işlemler bunu ayrıca belirtir. Panelin min
 işlemleri "Mint · etkinlik adı" etiketiyle ve turuncu kenarla gösterilir.
 Böylece organizatör, blok bekleyen bir mint'i ve sıradaki bloğa girmek için ne
 ödediğini görür.
+
+## Merkle ağacı (PANEL-23)
+
+Açılan bloğun işlemlerinin altında bloğun Merkle ağacı çizilir (SVG). Bir
+işlemin köke giden yolu dolu turuncu kutularla gösterilir. Kanıtın taşıdığı
+kardeş hash'ler turuncu çerçeveyle işaretlenir. Kutularda hash'in ilk dört
+karakteri, başlıklarında (`<title>`) tamamı yazar. Başlangıçta bloğun ilk mint
+işleminin yolu, mint yoksa coinbase'in yolu çizilir. Her işlemin yanındaki
+"Merkle yolu" düğmesi (`aria-pressed`) çizilen yolu o işleme çevirir.
+
+16 işlemden büyük bloklarda ağaç çizilmez. Bunun yerine yol seviye seviye
+listelenir. Ağaç yalnızca yeniden hesaplanan kök başlıkla aynıysa çizilir.
