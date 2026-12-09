@@ -21,8 +21,13 @@ import {
   scriptKind,
   verifyCommand,
 } from "../../apps/wallet/src/chain/TicketProof.jsx";
+import { cachedText, loadProof, saveProof } from "../../apps/wallet/src/chain/proofCache.js";
 
-afterEach(cleanup);
+// WALLET-23: TicketProof keeps proofs in localStorage by default; start every test clean.
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 const OUTPOINT = `${"cd".repeat(32)}:1`;
 const MINED = { unspent: true, tip: 118, height: 116, confirmations: 3, scriptHex: "0020ab", valueSats: 1000 };
@@ -399,6 +404,8 @@ describe("proof file", () => {
     expect(name).toBe("bilet-kaniti-cdcdcdcd-1.json");
     expect(bundle.headers.map((h) => h.height)).toEqual([117, 118]);
     expect(await screen.findByText(/bilet-kaniti-cdcdcdcd-1.json kaydedildi/)).toBeTruthy();
+    // WALLET-23: what the device checked is kept with the ticket's last proof.
+    expect(loadProof(localStorage, OUTPOINT)).toMatchObject({ seen: { height: 116 }, checked: { height: 116, count: 3 } });
   });
 
   it("offers no file while the header chain fails", async () => {
@@ -425,5 +432,65 @@ describe("proof file", () => {
     fireEvent(details, new Event("toggle"));
     await waitFor(() => expect(details.querySelector(".wallet__merkle").dataset.state).toBe("bad-header"));
     expect(screen.queryByRole("button", { name: "Kanıtı indir" })).toBeNull();
+  });
+});
+
+// WALLET-23: the last proof this device saw, shown while the node is out of reach.
+describe("kept proof", () => {
+  function memoryStorage() {
+    const map = new Map();
+    return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), map };
+  }
+
+  it("keeps, merges and words the last proof", () => {
+    const storage = memoryStorage();
+    expect(loadProof(storage, OUTPOINT)).toBeNull();
+    saveProof(storage, OUTPOINT, { seen: { height: 116, confirmations: 3, tip: 118, node: "campus", at: 0 } });
+    saveProof(storage, OUTPOINT, { checked: { height: 116, count: 3, at: 0 } });
+    const kept = loadProof(storage, OUTPOINT);
+    expect(kept.seen.height).toBe(116);
+    expect(cachedText(kept, 12 * 60_000)).toBe(
+      "Son doğrulama 12 dk önce: blok 116, 3 onay (campus) · Merkle yolu ve 3 başlık bu cihazda denetlendi",
+    );
+    // A device check of another block is not claimed for this one.
+    expect(cachedText({ ...kept, checked: { height: 115, count: 2 } }, 30_000)).toBe(
+      "Son doğrulama 30 sn önce: blok 116, 3 onay (campus)",
+    );
+    expect(cachedText(null)).toBeNull();
+    const broken = { getItem: () => "{", setItem: () => { throw new Error("full"); } };
+    expect(loadProof(broken, OUTPOINT)).toBeNull();
+    expect(saveProof(broken, OUTPOINT, { seen: {} })).toBeNull();
+  });
+
+  it("saves a mined answer and shows it, dated, when the node stops answering", async () => {
+    const storage = memoryStorage();
+    const now = () => 1_000_000;
+    let up = true;
+    const node = {
+      name: "campus",
+      rest: { output: vi.fn(async () => (up ? MINED : Promise.reject(new Error("offline")))), block: vi.fn() },
+    };
+    render(
+      <WalletNode.Provider value={node}>
+        <TicketProof outpoint={OUTPOINT} pollMs={0} storage={storage} now={now} />
+      </WalletNode.Provider>,
+    );
+    await settle();
+    expect(document.querySelector(".wallet__proof-cached")).toBeNull();
+    expect([...storage.map.keys()]).toEqual([`campus-tickets-wallet-proof:${OUTPOINT}`]);
+    cleanup();
+
+    // Later, offline: a fresh page with no answer from the node.
+    up = false;
+    render(
+      <WalletNode.Provider value={node}>
+        <TicketProof outpoint={OUTPOINT} pollMs={0} storage={storage} now={() => 1_000_000 + 5 * 60_000} />
+      </WalletNode.Provider>,
+    );
+    await settle();
+    expect(document.querySelector(".wallet__proof-where").textContent).toBe("campus düğümüne ulaşılamadı");
+    expect(document.querySelector(".wallet__proof-cached").textContent).toBe(
+      "Son doğrulama 5 dk önce: blok 116, 3 onay (campus)",
+    );
   });
 });

@@ -10,7 +10,8 @@ import {
   proveInclusion,
   usePolled,
 } from "@campus-tickets/ui";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import { cachedText, loadProof, saveProof } from "./proofCache.js";
 
 export const PROOF_POLL_MS = 15_000;
 
@@ -201,7 +202,7 @@ export function headerText(check, error) {
   return `${from} ve üstündeki ${formatNumber(check.count - 1)} blok bu cihazda hashlendi: hepsi iş kanıtını taşıyor ve birbirine bağlı`;
 }
 
-function MerkleProof({ outpoint, height, save }) {
+function MerkleProof({ outpoint, height, save, onChecked }) {
   const node = useContext(WalletNode);
   const proof = usePolled(() => merkleProof(node.rest, outpoint, height), 0, [node, outpoint, height]);
   const included = proof.data?.state === "included" ? proof.data : null;
@@ -211,6 +212,11 @@ function MerkleProof({ outpoint, height, save }) {
     [node, height, included?.blockRoot],
   );
   const headersBad = included && headers.data && headers.data.state !== "valid";
+  // WALLET-23: remember what the device checked itself.
+  const checkedCount = included && headers.data?.state === "valid" ? headers.data.count : null;
+  useEffect(() => {
+    if (checkedCount) onChecked?.({ height, count: checkedCount });
+  }, [checkedCount, height]);
   const state = proof.error ? "unreachable" : headersBad ? "bad-header" : (proof.data?.state ?? "checking");
   return (
     <div className="wallet__merkle" data-state={state} role="status">
@@ -236,7 +242,7 @@ function MerkleProof({ outpoint, height, save }) {
  * WALLET-17: check the proof yourself. The output's script and value as the node
  * gave them, and the command that asks any other node the same question.
  */
-function VerifyYourself({ outpoint, output, save }) {
+function VerifyYourself({ outpoint, output, save, onChecked }) {
   const [copied, setCopied] = useState(false);
   // WALLET-18: the block is read only once the holder opens the check.
   const [open, setOpen] = useState(false);
@@ -253,7 +259,7 @@ function VerifyYourself({ outpoint, output, save }) {
     <details className="wallet__verify" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>Kendin doğrula</summary>
       {open && output.height !== null && output.height !== undefined && (
-        <MerkleProof outpoint={outpoint} height={output.height} save={save} />
+        <MerkleProof outpoint={outpoint} height={output.height} save={save} onChecked={onChecked} />
       )}
       <dl className="wallet__verify-facts">
         {output?.scriptHex && (
@@ -287,11 +293,21 @@ function VerifyYourself({ outpoint, output, save }) {
  * the wallet's own node, not from the API. Where it is (block) and how deep
  * (confirmations), so the holder can see the ticket is really on the chain.
  */
-export function TicketProof({ outpoint, pollMs = PROOF_POLL_MS, save }) {
+export function TicketProof({ outpoint, pollMs = PROOF_POLL_MS, save, storage = globalThis.localStorage, now }) {
   const node = useContext(WalletNode);
   const proof = usePolled(() => (node ? node.rest.output(outpoint) : Promise.resolve(null)), pollMs, [node, outpoint]);
-  if (!outpoint) return null;
   const output = proof.data;
+  // WALLET-23: keep every mined answer, to show while the node is out of reach.
+  const [cached, setCached] = useState(() => (outpoint ? loadProof(storage, outpoint) : null));
+  const mined = output?.unspent && output.height ? output : null;
+  useEffect(() => {
+    if (!mined || !outpoint) return;
+    const seen = { height: mined.height, confirmations: mined.confirmations, tip: mined.tip, node: node?.name, at: (now ?? Date.now)() };
+    setCached(saveProof(storage, outpoint, { seen }));
+    // Only a new block or confirmation count is worth writing down.
+  }, [mined?.height, mined?.confirmations, outpoint]);
+  const onChecked = (checked) => setCached(saveProof(storage, outpoint, { checked: { ...checked, at: (now ?? Date.now)() } }));
+  if (!outpoint) return null;
   const confirmations = output?.unspent ? output.confirmations : null;
   return (
     <div
@@ -304,8 +320,11 @@ export function TicketProof({ outpoint, pollMs = PROOF_POLL_MS, save }) {
         <>
           {confirmations !== null && <ConfirmationMeter confirmations={confirmations} />}
           <p className="wallet__proof-where">{proofText(output, proof.error, node.name)}</p>
+          {proof.error && cachedText(cached, (now ?? Date.now)()) && (
+            <p className="wallet__proof-cached">{cachedText(cached, (now ?? Date.now)())}</p>
+          )}
           {node.peer && <PeerProof peer={node.peer} outpoint={outpoint} own={output} pollMs={pollMs} />}
-          {output?.unspent && <VerifyYourself outpoint={outpoint} output={output} save={save} />}
+          {output?.unspent && <VerifyYourself outpoint={outpoint} output={output} save={save} onChecked={onChecked} />}
         </>
       )}
     </div>

@@ -175,6 +175,15 @@
   color: var(--ct-color-text-muted);
 }
 
+/* WALLET-23: the last proof this device saw, while the node does not answer. */
+.wallet__proof-cached {
+  margin: 0;
+  padding-left: var(--ct-space-sm);
+  border-left: 3px solid var(--ct-color-border-strong);
+  font-size: 0.9375rem;
+  color: var(--ct-color-text);
+}
+
 .wallet__proof[data-state="missing"] .wallet__proof-where,
 .wallet__proof[data-state="unreachable"] .wallet__proof-where {
   color: var(--ct-color-warning);
