@@ -35,7 +35,7 @@ export {
   parseBundle,
   verifyBundle,
 } from "./chain/proofBundle.js";
-export { merkleBranch, merkleRoot, proveInclusion, rootFromBranch } from "./chain/merkle.js";
+export { merkleBranch, merkleLevels, merkleRoot, proveInclusion, rootFromBranch } from "./chain/merkle.js";
 export { NodeStatus } from "./chain/NodeStatus.jsx";
 export { TxId } from "./chain/TxId.jsx";
 export { usePolled } from "./chain/usePolled.js";

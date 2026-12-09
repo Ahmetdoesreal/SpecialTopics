@@ -25,6 +25,7 @@ import {
   headerHash,
   meetsTarget,
   merkleBranch,
+  merkleLevels,
   merkleRoot,
   networkLabel,
   p2wshScriptHex,
@@ -622,5 +623,20 @@ describe("mempool", () => {
     expect(await empty.mempool()).toEqual([]);
     const down = createNodeRest({ baseUrl: "/node/rest", fetch: fakeNode({}).fetch });
     await expect(down.mempool()).rejects.toBeInstanceOf(NodeError);
+  });
+});
+
+// MODEL-22: every level of the tree, for drawing it.
+describe("merkleLevels", () => {
+  it("runs from the txids up to the root merkleRoot gives", async () => {
+    const txids = ["01".repeat(32), "02".repeat(32), "03".repeat(32)];
+    const levels = await merkleLevels(txids);
+    expect(levels.map((l) => l.length)).toEqual([3, 2, 1]);
+    expect(levels[0]).toEqual(txids);
+    expect(levels[2][0]).toBe(await merkleRoot(txids));
+    // The lone third hash is paired with itself one level up.
+    expect(levels[1][1]).toBe(await rootFromBranch(txids[2], 0, [txids[2]]));
+    expect(await merkleLevels([txids[0]])).toEqual([[txids[0]]]);
+    await expect(merkleLevels([])).rejects.toThrow();
   });
 });

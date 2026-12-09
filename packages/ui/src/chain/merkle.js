@@ -69,6 +69,23 @@ export async function merkleBranch(txids, index) {
   return branch;
 }
 
+/**
+ * MODEL-22: every level of the tree, display hex, from the txids (level 0) up
+ * to the root, as merkleRoot builds it. For drawing a tree.
+ */
+export async function merkleLevels(txids) {
+  checkTxids(txids);
+  let level = txids.map(internal);
+  const levels = [level.map(display)];
+  while (level.length > 1) {
+    const next = [];
+    for (let i = 0; i < level.length; i += 2) next.push(await hashPair(level[i], level[i + 1] ?? level[i]));
+    level = next;
+    levels.push(level.map(display));
+  }
+  return levels;
+}
+
 /** The root a txid reaches through `branch` from position `index`. */
 export async function rootFromBranch(txid, index, branch) {
   let hash = internal(txid);
