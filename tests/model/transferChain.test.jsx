@@ -40,8 +40,8 @@ const RESOLD = {
   transfer_count: 2,
   moves: [
     move("assignment", 1, null, ALICE, { at: "2027-05-01T09:00:00Z", block_height: 120 }),
-    move("transfer", 2, ALICE, BOB, { price: 180, at: "2027-05-02T10:30:00Z", block_height: 131 }),
-    move("transfer", 3, BOB, CAROL, { price: 200 }),
+    move("transfer", 2, ALICE, BOB, { price: 18000, at: "2027-05-02T10:30:00Z", block_height: 131 }),
+    move("transfer", 3, BOB, CAROL, { price: 20000 }),
   ],
 };
 const ASSIGNED = { ticket_id: `${MINT}:1`, holder_pubkey: ALICE, transfer_count: 0, moves: [move("assignment", 4, null, ALICE)] };
@@ -62,8 +62,8 @@ describe("chainOf", () => {
     expect(chain.stops.map((s) => s.pubkey)).toEqual([null, ALICE, BOB, CAROL]);
     expect(chain.links.map((l) => [l.kind, l.from, l.to, l.price])).toEqual([
       ["assignment", 0, 1, null],
-      ["transfer", 1, 2, 180],
-      ["transfer", 2, 3, 200],
+      ["transfer", 1, 2, 18000],
+      ["transfer", 2, 3, 20000],
     ]);
     expect(chain.links[0]).toMatchObject({ blockHeight: 120, at: "2027-05-01T09:00:00Z", gap: false, self: false });
     expect(chain.consistent).toBe(true);
@@ -189,7 +189,7 @@ describe("transfersCsv", () => {
       event_id: "spring",
       from_pubkey: ALICE,
       to_pubkey: BOB,
-      price: "180",
+      price: "18000",
       at: "2027-05-02T10:30:00Z",
       block_height: "131",
       txid: tx(2),
@@ -246,8 +246,8 @@ describe("TransferChainChart", () => {
     const links = within(svg).getAllByRole("button");
     expect(links.map((l) => l.getAttribute("aria-label"))).toEqual([
       "Atama: Düzenleyici → Sahip 1",
-      "Devir 1 · 180: Sahip 1 → Sahip 2",
-      "Devir 2 · 200: Sahip 2 → Sahip 3",
+      "Devir 1 · 180,00: Sahip 1 → Sahip 2",
+      "Devir 2 · 200,00: Sahip 2 → Sahip 3",
     ]);
     expect(links.map((l) => l.querySelector("line").getAttribute("stroke"))).toEqual([
       LINK_COLORS.assignment,
@@ -268,7 +268,7 @@ describe("TransferChainChart", () => {
     const [, second] = within(screen.getByRole("img")).getAllByRole("button");
     fireEvent.mouseEnter(second);
     const tip = screen.getByRole("status");
-    expect(within(tip).getByText("Devir 1 · 180")).toBeTruthy();
+    expect(within(tip).getByText("Devir 1 · 180,00")).toBeTruthy();
     const rows = [...tip.querySelectorAll(".chart__tooltip-row")].map((r) => r.textContent);
     expect(rows).toContain(`İşlem${tx(2).slice(0, 8)}…`);
     expect(rows).toContain("Blok131");
@@ -302,8 +302,8 @@ describe("TransferChainTable", () => {
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows.map((r) => [...r.children].map((c) => c.textContent).slice(0, 5))).toEqual([
       ["1", "Atama", "Düzenleyici", "Sahip 1", "—"],
-      ["2", "Devir", "Sahip 1", "Sahip 2", "180"],
-      ["3", "Devir", "Sahip 2", "Sahip 3", "200"],
+      ["2", "Devir", "Sahip 1", "Sahip 2", "180,00"],
+      ["3", "Devir", "Sahip 2", "Sahip 3", "200,00"],
     ]);
     expect(within(rows[0]).getByText("Sahip 1").getAttribute("title")).toBe(ALICE);
     expect(within(rows[2]).getAllByRole("cell").at(-2).textContent).toBe("—");

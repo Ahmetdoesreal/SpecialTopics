@@ -3,13 +3,14 @@
 FROM debian:bookworm-20250428-slim@sha256:4b50eb66f977b4062683ff434ef18ac191da862dbe966961bc11990cf5791a8d
 
 # Release metadata (DATA-14): docker/release.py and the release workflow pass these.
-ARG VERSION=1.0.0
+ARG VERSION=1.0.1
 ARG REVISION=unknown
+ARG SOURCE=https://github.com/Ahmetdoesreal/SpecialTopics
 LABEL org.opencontainers.image.title="campus-tickets/bitcoind" \
       org.opencontainers.image.description="Bitcoin Core 29.0 for the Campus Tickets regtest stack" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}" \
-      org.opencontainers.image.source="https://github.com/Ahmetdoesreal/specialtopicsusernames"
+      org.opencontainers.image.source="${SOURCE}"
 
 ARG BITCOIN_VERSION=29.0
 # SHA256 of bitcoin-29.0-x86_64-linux-gnu.tar.gz from bitcoincore.org SHA256SUMS

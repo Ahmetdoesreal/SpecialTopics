@@ -5,7 +5,7 @@ import { ChartCard } from "./ChartCard.jsx";
 import { ColumnChart } from "./charts/ColumnChart.jsx";
 import { DataTable } from "./charts/DataTable.jsx";
 import { TransferChainChart, TransferChainTable } from "./charts/TransferChain.jsx";
-import { formatCount, formatDate, formatHour, formatPercent } from "./data/report.js";
+import { formatCount, formatDate, formatHour, formatPercent, formatPrice } from "./data/report.js";
 import { chainOf, csvFileName, downloadText, transfersCsv } from "./data/transferChain.js";
 
 const shortKey = (key) => (key ? `${key.slice(0, 8)}…${key.slice(-4)}` : "—");
@@ -179,7 +179,7 @@ export function EventDetail({ api, eventId, onBack, onUnauthorized, download = d
                 ),
                 holder: <code title={t.holder_pubkey ?? ""}>{shortKey(t.holder_pubkey)}</code>,
                 count: formatCount(t.transfer_count),
-                price: price === null ? "—" : formatCount(price),
+                price: price === null ? "—" : formatPrice(price),
               };
             })}
           />

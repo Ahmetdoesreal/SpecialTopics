@@ -1,6 +1,6 @@
 [project]
 name = "campus-tickets-api"
-version = "1.0.0"
+version = "1.0.1"
 description = "HTTP API for campus concert tickets (FastAPI); contract in contracts/openapi.yaml"
 readme = "README.md"
 requires-python = "==3.12.*"

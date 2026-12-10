@@ -1426,6 +1426,7 @@ components:
             - { type: integer, minimum: 0 }
             - type: "null"
         price:
+          description: Agreed price in minor units of the event currency, as on the transfer; null when none was recorded.
           oneOf:
             - { type: number, minimum: 0 }
             - type: "null"

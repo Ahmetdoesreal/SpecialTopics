@@ -13,7 +13,7 @@
 # in docker/.secrets/tokens (mode 600). Later runs keep both files.
 #
 # Options: --gate ID (the gate device, default north-1), --registry PATH (default
-# ghcr.io/ahmetdoesreal/campus-tickets), --dry-run (print the docker commands
+# ghcr.io/ahmetdoesreal/specialtopics), --dry-run (print the docker commands
 # instead of running them; files are still written), --no-wait, -h/--help.
 set -euo pipefail
 
@@ -22,7 +22,7 @@ ROOT="$(cd "$HERE/.." && pwd)"
 COMPOSE_FILE="$HERE/docker-compose.yml"
 ENV_FILE="${CAMPUS_TICKETS_ENV_FILE:-$HERE/.env}"
 SECRETS_DIR="${CAMPUS_TICKETS_SECRETS_DIR:-$HERE/.secrets}"
-REGISTRY="ghcr.io/ahmetdoesreal/campus-tickets"
+REGISTRY=""
 GATE_ID="north-1"
 RELEASE=""
 ACTION="up"
@@ -45,7 +45,7 @@ while (($#)); do
       shift
       ;;
     --registry)
-      [[ $# -ge 2 ]] || fail "--registry needs a path"
+      [[ $# -ge 2 && -n "$2" ]] || fail "--registry needs a path"
       REGISTRY="$2"
       shift
       ;;
@@ -73,6 +73,12 @@ done
 if [[ -n "$RELEASE" ]]; then
   [[ "$RELEASE" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] ||
     fail "release must be a tag like v0.2.0, got $RELEASE"
+fi
+if [[ -z "$REGISTRY" ]]; then
+  case "$RELEASE" in
+    v1.0.0) REGISTRY="ghcr.io/ahmetdoesreal/campus-tickets" ;;
+    *) REGISTRY="ghcr.io/ahmetdoesreal/specialtopics" ;;
+  esac
 fi
 [[ "$REGISTRY" =~ ^[a-z0-9][a-z0-9._/-]*[a-z0-9]$ ]] || fail "registry must be a lower-case path, got $REGISTRY"
 
@@ -181,7 +187,7 @@ if [[ -n "$RELEASE" ]]; then
 else
   version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$ROOT/pyproject.toml" | head -n1)"
   set_env CAMPUS_TICKETS_IMAGES campus-tickets
-  set_env CAMPUS_TICKETS_VERSION "${version:-1.0.0}"
+  set_env CAMPUS_TICKETS_VERSION "${version:-1.0.1}"
   set_env CAMPUS_TICKETS_REVISION "$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 fi
 

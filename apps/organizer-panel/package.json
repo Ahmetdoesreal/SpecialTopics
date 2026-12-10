@@ -1,6 +1,6 @@
 {
   "name": "@campus-tickets/organizer-panel",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Organizer panel: create events, mint and assign tickets",
@@ -10,7 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@campus-tickets/ui": "1.0.0",
+    "@campus-tickets/ui": "1.0.1",
     "react": "19.1.0",
     "react-dom": "19.1.0"
   },

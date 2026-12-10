@@ -1,6 +1,6 @@
 {
   "name": "@campus-tickets/gate-scanner",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Gate scanner: verify tickets at the door with the device camera",
@@ -11,7 +11,7 @@
     "e2e": "playwright test -c ../../tests/gate/e2e/playwright.config.mjs"
   },
   "dependencies": {
-    "@campus-tickets/ui": "1.0.0",
+    "@campus-tickets/ui": "1.0.1",
     "@noble/curves": "2.2.0",
     "@noble/hashes": "2.2.0",
     "lucide-react": "1.17.0",

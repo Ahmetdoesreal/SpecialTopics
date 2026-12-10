@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { formatCount } from "../data/report.js";
+import { formatCount, formatPrice } from "../data/report.js";
 import { KIND_LABELS, holderNames } from "../data/transferChain.js";
 import { DataTable } from "./DataTable.jsx";
 import { Legend } from "./Legend.jsx";
@@ -32,7 +32,7 @@ export function formatMoment(iso) {
   }).format(new Date(iso));
 }
 
-const priceText = (price) => (price === null || price === undefined ? "—" : formatCount(price));
+const priceText = (price) => (price === null || price === undefined ? "—" : formatPrice(price));
 
 /** "Devir 2 · 180" — the label over a link, in text ink. */
 function linkLabel(link, chain) {

@@ -4,7 +4,7 @@ name: Release
 #   1. checks that every Python and npm manifest carries that version;
 #   2. runs the whole CI and the gate e2e scenarios on the tagged commit;
 #   3. builds the api and bitcoind images with OCI labels, tags them VERSION and
-#      MAJOR.MINOR (never latest) and pushes them to ghcr.io/<owner>/campus-tickets;
+#      MAJOR.MINOR (never latest) and pushes them to ghcr.io/<owner>/<repo>;
 #   4. publishes a GitHub release whose notes list the commits since the last tag
 #      by task code, with the image digests.
 # docker/setup.sh --release vX.Y.Z then runs exactly those images.
@@ -57,7 +57,7 @@ jobs:
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
       - name: Build and push
         run: |
-          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/campus-tickets"
+          registry="ghcr.io/${GITHUB_REPOSITORY,,}"
           declare -A context=([api]=. [bitcoind]=docker/bitcoind)
           declare -A file=([api]=docker/data/api.Dockerfile [bitcoind]=docker/bitcoind/Dockerfile)
           echo "## Images $VERSION" >> "$GITHUB_STEP_SUMMARY"
@@ -66,6 +66,7 @@ jobs:
             for tag in $tags; do args+=(--tag "$tag"); done
             docker build --file "${file[$name]}" \
               --build-arg VERSION="$VERSION" --build-arg REVISION="$GITHUB_SHA" \
+              --build-arg SOURCE="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
               "${args[@]}" "${context[$name]}"
             for tag in $tags; do docker push --quiet "$tag"; done
             digest="$(docker inspect --format '{{index .RepoDigests 0}}' "${tags%% *}")"

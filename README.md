@@ -8,10 +8,12 @@ anahtarıyla imzalanmış tek kullanımlık bir challenge ile doğrulanır.
 > (mainnet) ile kullanmayın. Cüzdanın kurtarma kelimeleri PIN ile şifrelenip
 > yalnızca o tarayıcıda saklanır (WALLET-03).
 
-**Son sürüm: v1.0.0** (10 Aralık 2026). Bkz.
-[sürüm notları](docs/releases/v1.0.0.md) ve
-[test raporu](docs/releases/test-report-v1.0.0.md). Yayınlanmış imajlarla
-çalıştırmak için: `docker/setup.sh --release v1.0.0`.
+**Son sürüm: v1.0.1** (10 Aralık 2026). Bkz.
+[sürüm notları](docs/releases/v1.0.1.md) (ilk sürüm:
+[v1.0.0](docs/releases/v1.0.0.md), [test raporu](docs/releases/test-report-v1.0.0.md)). Yayınlanmış imajlarla
+çalıştırmak için: `docker/setup.sh --release v1.0.1`.
+Kurulum ve bütün özelliklerin ekran görüntülü anlatımı:
+[kullanım kılavuzu](docs/guide/README.md).
 
 ## Monorepo yapısı
 
@@ -30,6 +32,7 @@ anahtarıyla imzalanmış tek kullanımlık bir challenge ile doğrulanır.
 | `docker/` | INFRA / DATA | Compose dosyaları ve imajlar |
 | `tests/<modül>/` | ilgili modül | Modül testleri |
 | `docs/releases/` | INFRA / DATA | Sürüm notları ve test raporları |
+| `docs/guide/` | DATA | Kurulum ve kullanım kılavuzu (ekran görüntüleriyle) |
 
 Modül dizinleri ilgili görevlerde oluşturulur. Görev sırası ve kurallar için
 proje planına bakın.

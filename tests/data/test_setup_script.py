@@ -158,6 +158,20 @@ def test_two_installs_get_different_secrets(tmp_path):
     assert first.env()["BITCOIN_RPC_PASSWORD"] != second.env()["BITCOIN_RPC_PASSWORD"]
 
 
+@pytest.mark.parametrize(
+    ("tag", "registry"),
+    [
+        ("v1.0.0", "ghcr.io/ahmetdoesreal/campus-tickets"),
+        ("v1.0.1", "ghcr.io/ahmetdoesreal/specialtopics"),
+    ],
+)
+def test_release_pulls_from_the_correct_default_registry(setup, tag, registry):
+    result = setup.run("--release", tag, "--no-wait", FAKE_RUNNING="up")
+    assert result.returncode == 0, result.stderr
+    assert setup.env()["CAMPUS_TICKETS_IMAGES"] == registry
+    assert "pull api bitcoind oxigraph" in setup.compose_calls()
+
+
 def test_a_release_pulls_its_images_instead_of_building(setup):
     done = setup.run(
         "--release",

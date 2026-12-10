@@ -46,7 +46,7 @@ const TRANSFERS = {
       transfer_count: 2,
       moves: [
         { kind: "assignment", txid: "01".repeat(32), outpoint: `${"01".repeat(32)}:0`, from_pubkey: null, to_pubkey: ALICE, at: null, block_height: null, price: null },
-        { kind: "transfer", txid: "02".repeat(32), outpoint: `${"02".repeat(32)}:0`, from_pubkey: ALICE, to_pubkey: BOB, at: null, block_height: null, price: 180 },
+        { kind: "transfer", txid: "02".repeat(32), outpoint: `${"02".repeat(32)}:0`, from_pubkey: ALICE, to_pubkey: BOB, at: null, block_height: null, price: 18000 },
         { kind: "transfer", txid: "03".repeat(32), outpoint: `${"03".repeat(32)}:0`, from_pubkey: BOB, to_pubkey: BOB, at: null, block_height: null, price: null },
       ],
     },
@@ -116,7 +116,7 @@ describe("token and source", () => {
 describe("detail helpers", () => {
   it("collects gates and the last transfer price", () => {
     expect(gatesOf(EVENT.checkins_by_hour)).toEqual(["north-1", "south_2"]);
-    expect(lastPrice(TRANSFERS.tickets[0])).toBe(180);
+    expect(lastPrice(TRANSFERS.tickets[0])).toBe(18000);
     expect(lastPrice(TRANSFERS.tickets[1])).toBeNull();
   });
 });
@@ -166,7 +166,7 @@ describe("live screen", () => {
     const moved = within(moves).getAllByRole("row").slice(1);
     expect(moved).toHaveLength(1); // tickets with no moves are left out
     expect(within(moved[0]).getByText(`${MINT.slice(0, 8)}…:0`).getAttribute("title")).toBe(`${MINT}:0`);
-    expect(within(moved[0]).getAllByRole("cell").map((c) => c.textContent).slice(1)).toEqual(["2", "180"]);
+    expect(within(moved[0]).getAllByRole("cell").map((c) => c.textContent).slice(1)).toEqual(["2", "180,00"]);
     fireEvent.click(screen.getByRole("button", { name: "Tüm etkinlikler" }));
     expect(screen.getByRole("button", { name: "Bahar ayrıntısı" })).toBeTruthy();
   });
