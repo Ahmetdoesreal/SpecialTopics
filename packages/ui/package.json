@@ -1,6 +1,6 @@
 {
   "name": "@campus-tickets/ui",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Shared React UI components and dark theme for the campus ticket apps",

@@ -8,6 +8,7 @@ import shutil
 import socket
 import stat
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -124,7 +125,9 @@ def test_first_run_writes_secrets_and_builds_the_stack(setup):
         assert token in done.stdout  # shown once, to copy into the panel and the gate
     assert len(env["BITCOIN_RPC_PASSWORD"]) == 48
     assert env["CAMPUS_TICKETS_IMAGES"] == "campus-tickets"
-    assert env["CAMPUS_TICKETS_VERSION"] == "0.1.0"
+    # Without --release the version is the project's own, from the root pyproject.toml.
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    assert env["CAMPUS_TICKETS_VERSION"] == project
     # It looks whether the stack already runs (then its own ports are busy), then builds.
     assert setup.compose_calls() == ["ps -q", "up -d --build"]
     assert "Campus Tickets is up." in done.stdout

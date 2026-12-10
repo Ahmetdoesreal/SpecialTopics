@@ -6,7 +6,7 @@
 #
 # Images are built here, or pulled from a release (DATA-14): set
 # CAMPUS_TICKETS_IMAGES (e.g. ghcr.io/<owner>/campus-tickets) and
-# CAMPUS_TICKETS_VERSION (e.g. 0.2.0); docker/setup.sh --release v0.2.0 does it.
+# CAMPUS_TICKETS_VERSION (e.g. 1.0.0); docker/setup.sh --release v1.0.0 does it.
 #
 # v1 note: the API still keeps its data in memory and uses a mock chain; the
 # OXIGRAPH_URL and BITCOIN_RPC_* settings are passed in for the v2 tasks that
@@ -18,9 +18,9 @@ services:
     build:
       context: ./bitcoind
       args:
-        VERSION: ${CAMPUS_TICKETS_VERSION:-0.1.0}
+        VERSION: ${CAMPUS_TICKETS_VERSION:-1.0.0}
         REVISION: ${CAMPUS_TICKETS_REVISION:-unknown}
-    image: ${CAMPUS_TICKETS_IMAGES:-campus-tickets}/bitcoind:${CAMPUS_TICKETS_VERSION:-0.1.0}
+    image: ${CAMPUS_TICKETS_IMAGES:-campus-tickets}/bitcoind:${CAMPUS_TICKETS_VERSION:-1.0.0}
     # Regtest-only RPC credentials; override via environment, never reuse elsewhere.
     command:
       - -regtest
@@ -63,9 +63,9 @@ services:
       context: ..
       dockerfile: docker/data/api.Dockerfile
       args:
-        VERSION: ${CAMPUS_TICKETS_VERSION:-0.1.0}
+        VERSION: ${CAMPUS_TICKETS_VERSION:-1.0.0}
         REVISION: ${CAMPUS_TICKETS_REVISION:-unknown}
-    image: ${CAMPUS_TICKETS_IMAGES:-campus-tickets}/api:${CAMPUS_TICKETS_VERSION:-0.1.0}
+    image: ${CAMPUS_TICKETS_IMAGES:-campus-tickets}/api:${CAMPUS_TICKETS_VERSION:-1.0.0}
     environment:
       OXIGRAPH_URL: http://oxigraph:7878
       BITCOIN_RPC_URL: http://bitcoind:18443

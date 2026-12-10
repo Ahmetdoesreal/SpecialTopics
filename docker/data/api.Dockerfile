@@ -5,7 +5,7 @@ FROM ghcr.io/astral-sh/uv:0.7.3@sha256:87a04222b228501907f487b338ca6fc1514a93369
 FROM python:3.12.10-slim-bookworm@sha256:fd95fa221297a88e1cf49c55ec1828edd7c5a428187e67b5d1805692d11588db
 
 # Release metadata (DATA-14): docker/release.py and the release workflow pass these.
-ARG VERSION=0.1.0
+ARG VERSION=1.0.0
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="campus-tickets/api" \
       org.opencontainers.image.description="Campus Tickets API (services/api)" \

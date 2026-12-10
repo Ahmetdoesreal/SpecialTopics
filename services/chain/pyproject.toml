@@ -1,6 +1,6 @@
 [project]
 name = "campus-tickets-chain"
-version = "0.1.0"
+version = "1.0.0"
 description = "Bitcoin script, PSBT and Core RPC helpers for campus concert tickets (signet/regtest only)"
 readme = "README.md"
 requires-python = "==3.12.*"

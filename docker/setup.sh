@@ -181,7 +181,7 @@ if [[ -n "$RELEASE" ]]; then
 else
   version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$ROOT/pyproject.toml" | head -n1)"
   set_env CAMPUS_TICKETS_IMAGES campus-tickets
-  set_env CAMPUS_TICKETS_VERSION "${version:-0.1.0}"
+  set_env CAMPUS_TICKETS_VERSION "${version:-1.0.0}"
   set_env CAMPUS_TICKETS_REVISION "$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 fi
 

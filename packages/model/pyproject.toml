@@ -1,6 +1,6 @@
 [project]
 name = "campus-tickets-model"
-version = "0.1.0"
+version = "1.0.0"
 description = "Semantic model (schema.org JSON-LD, RDF, SHACL) for campus concert tickets"
 readme = "README.md"
 requires-python = "==3.12.*"

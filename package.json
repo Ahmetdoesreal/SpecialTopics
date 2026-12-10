@@ -1,6 +1,6 @@
 {
   "name": "campus-tickets",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Concert tickets on Bitcoin signet for campus events (monorepo root)",

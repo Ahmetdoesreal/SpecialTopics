@@ -3,7 +3,7 @@
 FROM debian:bookworm-20250428-slim@sha256:4b50eb66f977b4062683ff434ef18ac191da862dbe966961bc11990cf5791a8d
 
 # Release metadata (DATA-14): docker/release.py and the release workflow pass these.
-ARG VERSION=0.1.0
+ARG VERSION=1.0.0
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="campus-tickets/bitcoind" \
       org.opencontainers.image.description="Bitcoin Core 29.0 for the Campus Tickets regtest stack" \
